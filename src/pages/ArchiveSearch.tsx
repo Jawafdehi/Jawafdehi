@@ -526,11 +526,7 @@ export default function ArchiveSearch() {
           on every click and every load, nudging the tabs after it.
         */}
         <div className="mt-10 flex items-center justify-between gap-6">
-          <SearchTabs
-            activeType={selectedRecordType}
-            onChange={updateRecordType}
-            showSeries={typeof displayData?.counts?.series === "number"}
-          />
+          <SearchTabs activeType={selectedRecordType} onChange={updateRecordType} />
           <div
             aria-hidden="true"
             className="hidden shrink-0 whitespace-nowrap text-[15px] tabular-nums text-muted-foreground sm:block"
