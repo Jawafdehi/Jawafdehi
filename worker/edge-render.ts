@@ -219,3 +219,21 @@ export async function renderEdgeListing(
   }
   return { kind: 'ok', html: injectIntoTemplate(bundle.template, checked.result), tails: [] };
 }
+
+/**
+ * Render the homepage (`/`).
+ *
+ * The record-page checks hold (no failed or missing prefetch, a real title):
+ * a homepage whose stats or featured cases did not load is a skeleton, and
+ * caching it would replace a good page with a worse one. A 404 from one of the
+ * home queries is not an answer about the homepage, so it is an error here and
+ * the Worker serves the pre-rendered page instead. No record-link check: the
+ * featured-case list can legitimately be short, and a clean prefetch already
+ * proves it loaded.
+ */
+export async function renderEdgeHome(bundle: EdgeBundle, config: EdgeRenderConfig): Promise<EdgeRenderOutcome> {
+  const checked = await renderChecked(bundle, '/', config);
+  if (checked.kind === 'not_found') return { kind: 'error', reason: 'an API query for the homepage answered 404' };
+  if (checked.kind !== 'rendered') return checked;
+  return { kind: 'ok', html: injectIntoTemplate(bundle.template, checked.result), tails: [] };
+}

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Hippocratic-3.0
 import { describe, it, expect, vi } from 'vitest';
 
-import { renderEdgePage, type EdgeBundle } from '../../worker/edge-render';
+import { renderEdgeHome, renderEdgePage, type EdgeBundle } from '../../worker/edge-render';
 
 // renderEdgePage turns one render into a verdict the Worker can act on. The
 // cases that matter are the ones where caching the wrong thing for an hour is
@@ -184,5 +184,38 @@ describe('renderEdgePage', () => {
       }),
     );
     expect((await renderEdgePage(bundle, 'material', 'ag/10', '/material/ag/10', CONFIG)).kind).toBe('ok');
+  });
+});
+
+describe('renderEdgeHome', () => {
+  it('renders / in edge mode into the template, with no record tails', async () => {
+    const render = vi.fn(async () => result());
+    const outcome = await renderEdgeHome(bundleWith(render), CONFIG);
+    expect(outcome).toEqual({
+      kind: 'ok',
+      html: expect.stringContaining('<div id="root"><main>page</main></div>'),
+      tails: [],
+    });
+    expect(render).toHaveBeenCalledWith('/', undefined, { edge: true });
+  });
+
+  it('treats a 404 from a home query as an error, not a missing homepage', async () => {
+    const outcome = await renderEdgeHome(
+      bundleWith(async () => result({ prefetch: { fulfilled: [['statistics']], failed: [{ reason: 'nf', status: 404 }] } })),
+      CONFIG,
+    );
+    expect(outcome.kind).toBe('error');
+  });
+
+  it('refuses a homepage that prefetched nothing or rendered no title', async () => {
+    expect((await renderEdgeHome(bundleWith(async () => result({ prefetch: { fulfilled: [], failed: [] } })), CONFIG)).kind).toBe('error');
+    expect(
+      (
+        await renderEdgeHome(
+          bundleWith(async () => result({ helmetContext: { helmet: { title: { toString: () => '<title></title>' } } } })),
+          CONFIG,
+        )
+      ).kind,
+    ).toBe('error');
   });
 });
