@@ -54,11 +54,17 @@ const NewCases = () => {
   const weekQueries = useQueries({ queries: fetched.map((week) => newCasesWeekQuery(week)) });
   const older = useQuery(olderCasesQuery(cutoffFor(today, weeksToFetch(weeks))));
 
+  // Past weeks never wait for the current one: until its count is known (or if
+  // it fails) the current week holds its place, and only an answer of zero
+  // hides it and lets the spare week fill the window.
   const current = weekQueries[0];
-  const plan = current.data ? planWeeks(fetched, current.data.count, weeks) : null;
-  const spareCount = plan?.spare ? weekQueries[fetched.indexOf(plan.spare)]?.data?.count : undefined;
-  // A failed probe offers the button rather than hiding it: the next load finds out.
-  const hasOlder = (spareCount ?? 0) > 0 || older.data === true || older.isError;
+  const plan = planWeeks(fetched, current.data?.count ?? -1, weeks);
+  const allFailed = weekQueries.every((query) => query.isError);
+  const spare = plan.spare ? weekQueries[fetched.indexOf(plan.spare)] : undefined;
+  // A failed probe or spare week offers the button rather than hiding it: the
+  // next load finds out.
+  const hasOlder =
+    (spare?.data?.count ?? 0) > 0 || spare?.isError === true || older.data === true || older.isError;
   const isFetching = weekQueries.some((query) => query.isFetching) || older.isFetching;
   const feeds = feedUrls(lang);
 
@@ -112,10 +118,8 @@ const NewCases = () => {
         <section aria-labelledby="new-cases-title" className="pb-20 md:pb-28">
           <div className="layout-container">
             <div className="max-w-4xl">
-              {current.isError && !current.data ? (
+              {allFailed ? (
                 <EmptyState kind="couldNotLoad" title={t("newCases.errorTitle")} description={t("newCases.error")} />
-              ) : !plan ? (
-                <NewCasesSkeleton />
               ) : (
                 <>
                   <div className="space-y-12">
@@ -244,50 +248,24 @@ function WeekError({ week, ago, lang }: Readonly<{ week: WeekRange; ago: number;
 }
 
 function WeekSkeleton() {
-  return (
-    <div aria-hidden="true" data-skeleton="">
-      <Skeleton className="h-7 w-56" />
-      <Skeleton className="mt-2 h-4 w-36" />
-      <div className="mt-4 space-y-5">
-        {Array.from({ length: 3 }, (_, row) => (
-          <div key={row} className="grid grid-cols-[4.25rem_minmax(0,1fr)] gap-x-4 sm:grid-cols-[5.5rem_minmax(0,1fr)]">
-            <Skeleton className="h-4 w-14" />
-            <div className="space-y-2">
-              <Skeleton className="h-5 w-4/5" />
-              <Skeleton className="h-4 w-full" />
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function NewCasesSkeleton() {
   const { t } = useTranslation();
   return (
-    <output aria-label={t("newCases.loading")} className="block space-y-10">
-      {Array.from({ length: 2 }, (_, week) => (
-        <div key={week} aria-hidden="true" data-skeleton="">
-          <Skeleton className="h-7 w-56" />
-          <Skeleton className="mt-2 h-4 w-36" />
-          <div className="mt-4 space-y-5">
-            {Array.from({ length: 4 }, (_, row) => (
-              <div
-                key={row}
-                className="grid grid-cols-[4.25rem_minmax(0,1fr)] gap-x-4 sm:grid-cols-[5.5rem_minmax(0,1fr)]"
-              >
-                <Skeleton className="h-4 w-14" />
-                <div className="space-y-2">
-                  <Skeleton className="h-5 w-4/5" />
-                  <Skeleton className="h-4 w-full" />
-                  <Skeleton className="h-6 w-40 rounded-full" />
-                </div>
+    <output aria-label={t("newCases.loading")} className="block">
+      <div aria-hidden="true" data-skeleton="">
+        <Skeleton className="h-7 w-56" />
+        <Skeleton className="mt-2 h-4 w-36" />
+        <div className="mt-4 space-y-5">
+          {Array.from({ length: 3 }, (_, row) => (
+            <div key={row} className="grid grid-cols-[4.25rem_minmax(0,1fr)] gap-x-4 sm:grid-cols-[5.5rem_minmax(0,1fr)]">
+              <Skeleton className="h-4 w-14" />
+              <div className="space-y-2">
+                <Skeleton className="h-5 w-4/5" />
+                <Skeleton className="h-4 w-full" />
               </div>
-            ))}
-          </div>
+            </div>
+          ))}
         </div>
-      ))}
+      </div>
     </output>
   );
 }

@@ -158,6 +158,31 @@ describe("/new-cases", () => {
     expect(screen.queryByRole("link", { name: "English title 2" })).toBeNull();
   });
 
+  it("draws past weeks while the current week is still loading or failed", async () => {
+    api([makeCase(2, "2026-11-12")]);
+    const fast = getCases.getMockImplementation()!;
+    getCases.mockImplementation((params: { published_after?: string }) =>
+      params.published_after === "2026-11-20" ? Promise.reject(new Error("502")) : fast(params),
+    );
+    wrap();
+
+    expect(await screen.findByRole("link", { name: "English title 2" })).toBeTruthy();
+    // The failed current week keeps its place and says so; the page is not an error.
+    const thisWeek = screen.getByRole("region", { name: "20–26 Nov 2026" });
+    expect(within(thisWeek).getByText(/couldn't load the cases/)).toBeTruthy();
+    expect(screen.queryByText("New cases didn't load")).toBeNull();
+  });
+
+  it("offers older weeks when the unshown spare week failed to load", async () => {
+    api([makeCase(1, "2026-11-24")]);
+    const fast = getCases.getMockImplementation()!;
+    getCases.mockImplementation((params: { published_after?: string }) =>
+      params.published_after === "2026-09-25" ? Promise.reject(new Error("502")) : fast(params),
+    );
+    wrap();
+    expect(await screen.findByRole("button", { name: "Show older weeks" })).toBeTruthy();
+  });
+
   it("hides an empty current week and opens on last week", async () => {
     api([makeCase(2, "2026-11-12"), makeCase(4, "2026-09-30")]);
     wrap();

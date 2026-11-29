@@ -143,7 +143,8 @@ export interface WeekPlan {
 
 /**
  * The weeks the page shows, out of the `weeksToFetch(weeks)` it asked for,
- * once it knows how many cases the current week holds.
+ * given how many cases the current week holds (negative while that is not
+ * known yet, which keeps the current week in place).
  *
  * The current week (the one holding today in Nepal) is still filling up, so
  * while it has no cases it is left out altogether: no "no new cases" block at
