@@ -29,9 +29,11 @@ import {
   SITE_NAME,
   SITE_URL,
   SOCIAL_IMAGE_URL,
+  RECORD_CARD_SLUG,
   authorCardUrl,
   buildHeadTags,
   caseMetaDescription,
+  caseShareImage,
   caseMetaTitle,
   escapeHtml,
   previewImageUrl,
@@ -621,10 +623,20 @@ async function handleCaseMetaFallback(
   // pre-rendered copy lives at, or the same case advertises two canonicals
   // depending on which path served it.
   const canonicalUrl = `${SITE_URL}/case/${encodeURIComponent(canonicalSlug)}/`;
-  const imageUrl =
-    previewImageUrl(caseData.banner_url as string | null | undefined, MEDIA_BASE) ||
-    previewImageUrl(caseData.thumbnail_url as string | null | undefined, MEDIA_BASE) ||
-    SOCIAL_IMAGE_URL;
+  // Shared with CaseDetail.tsx: the composed card for a published case, the
+  // case's own picture otherwise (see caseShareImage).
+  const shareImage = caseShareImage(
+    {
+      slug: canonicalSlug,
+      state: typeof caseData.state === 'string' ? caseData.state : null,
+      updated_at: typeof caseData.updated_at === 'string' ? caseData.updated_at : null,
+      banner_url: caseData.banner_url as string | null | undefined,
+      thumbnail_url: caseData.thumbnail_url as string | null | undefined,
+      banner: caseData.banner as { src?: string | null } | null | undefined,
+      thumbnail: caseData.thumbnail as { src?: string | null } | null | undefined,
+    },
+    MEDIA_BASE,
+  );
 
   const indexHtml = await fetchIndexHtml(request, env);
   if (!indexHtml) return null;
@@ -638,7 +650,9 @@ async function handleCaseMetaFallback(
     }),
     description,
     canonicalUrl,
-    imageUrl,
+    imageUrl: shareImage.imageUrl,
+    imageWidth: shareImage.imageWidth,
+    imageHeight: shareImage.imageHeight,
     imageAlt: titleRaw,
     type: 'article',
     publishedTime: typeof caseData.created_at === 'string' ? caseData.created_at : null,
@@ -902,7 +916,33 @@ async function handleMaterialCard(request: Request, tail: string): Promise<Respo
   );
 }
 
-// Shared by both cards: edge-cached for a day on success, the static banner on
+// A case's or a series' composed share card, proxied as the author card is.
+// The `?v=` the page puts on the URL only makes it a new URL for scrapers when
+// the record changes; the API call drops it (the API keys its own cache on
+// updated_at), while the Worker's cache keeps it, so a changed record does not
+// wait out the day.
+async function handleRecordCard(
+  request: Request,
+  kind: 'case' | 'series',
+  rawSlug: string,
+): Promise<Response> {
+  let slug = '';
+  try {
+    slug = decodeURIComponent(rawSlug);
+  } catch {
+    slug = '';
+  }
+  if (!RECORD_CARD_SLUG.test(slug)) {
+    return new Response(null, {
+      status: 302,
+      headers: { Location: SOCIAL_IMAGE_URL, 'Cache-Control': 'no-store' },
+    });
+  }
+  const collection = kind === 'case' ? 'cases' : 'series';
+  return handleComposedCard(request, `${JDS_API_BASE}/${collection}/${slug}/og-card.jpg`);
+}
+
+// Shared by every card: edge-cached for a day on success, the static banner on
 // any failure.
 async function handleComposedCard(request: Request, upstreamUrl: string): Promise<Response> {
   const cache = caches.default;
@@ -1356,6 +1396,19 @@ export default {
         return new Response('Method Not Allowed', { status: 405 });
       }
       return handleAuthorCard(request, decodeURIComponent(authorCardMatch[1]));
+    }
+
+    // Case and series share cards (the record's picture with its title over
+    // it), proxied like the author card. The slug is checked against Django's
+    // <slug:slug> before it becomes an API path, so `..` cannot normalise into
+    // another endpoint; a bad one gets the banner, since it is still an
+    // og:image URL and an unfurler shown a non-image shows nothing.
+    const recordCardMatch = endpoint.match(/^\/assets\/og\/(case|series)\/([^/]+)\.jpg$/);
+    if (recordCardMatch) {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+      return handleRecordCard(request, recordCardMatch[1] as 'case' | 'series', recordCardMatch[2]);
     }
 
     // Document share cards, matched here for the same reason the author card
