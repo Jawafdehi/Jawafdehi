@@ -7,9 +7,6 @@ import { chipVariants } from "@/components/ui/chip";
 type SearchTabsProps = {
   activeType: ArchiveSearchType;
   onChange: (type?: ArchiveSearchType) => void;
-  /** Offer the series tab. Off until the API reports a series count, so an API
-   * without the series index never gets a `type=series` request it rejects. */
-  showSeries?: boolean;
 };
 
 const allTabs: Array<{
@@ -31,10 +28,14 @@ function typeParam(type: ArchiveSearchType) {
   return type === "all" ? undefined : type;
 }
 
-export function SearchTabs({ activeType, onChange, showSeries = false }: Readonly<SearchTabsProps>) {
+export function SearchTabs({ activeType, onChange }: Readonly<SearchTabsProps>) {
   const { t } = useTranslation();
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const tabs = allTabs.filter((tab) => tab.type !== "series" || showSeries || activeType === "series");
+  // On search a series comes AS a case (board, 29 Nov 2026): the Cases tab lists
+  // it, first when the query names it, so there is no separate Series tab. The
+  // tab still shows for an old `type=series` link, so that page keeps its
+  // selected pill.
+  const tabs = allTabs.filter((tab) => tab.type !== "series" || activeType === "series");
 
   // Arrow/Home/End move the selection, i.e. the automatic-activation form of
   // the WAI-ARIA tabs pattern. These tabs already select on click, so matching
