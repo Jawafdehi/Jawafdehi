@@ -22,7 +22,7 @@ import {
   type MaterialMetaSource,
 } from './src/lib/material-meta';
 import { JAWAFDEHI_WEEKLY_SERIES } from './src/config/constants';
-import { archiveSearchUrl, retiredBrowseType } from './src/lib/archive-redirect';
+import { archiveSearchUrl, materialsFolderUrl, retiredBrowseType } from './src/lib/archive-redirect';
 import {
   AUTHOR_CARD_HEIGHT,
   AUTHOR_CARD_WIDTH,
@@ -1501,6 +1501,21 @@ export default {
         headers: {
           'Location': archiveSearchUrl(retiredType, url.search),
           'Cache-Control': 'public, max-age=86400',
+          ...secHeaders,
+        },
+      });
+    }
+
+    // A materials folder typed as an address (/materials/nrna/) → the folder
+    // browser opened on it. 302, not 301: folders are the registry's to add,
+    // rename and move, so the mapping must not be cached for good.
+    const folderUrl = materialsFolderUrl(endpoint);
+    if (folderUrl) {
+      return new Response(null, {
+        status: 302,
+        headers: {
+          'Location': folderUrl,
+          'Cache-Control': 'public, max-age=3600',
           ...secHeaders,
         },
       });

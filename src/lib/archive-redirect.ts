@@ -46,3 +46,17 @@ export function retiredBrowseType(endpoint: string): ArchiveType | null {
   if (endpoint === "/courtcases") return "courtcase";
   return null;
 }
+
+/**
+ * The folder-browser URL for a folder path typed as a page address, or null:
+ * `/materials/nrna` → `/materials/?path=nrna#archive`, and deeper paths the
+ * same way (`/materials/government/ciaa`). A folder has no page of its own; the
+ * browser on /materials opens it in place from ?path=, and drops any segment
+ * that names no folder. Only slug characters are accepted, so nothing else
+ * under /materials/ is captured. The path is already slash-normalized.
+ */
+export function materialsFolderUrl(endpoint: string): string | null {
+  const match = /^\/materials((?:\/[a-z0-9_~-]+)+)$/.exec(endpoint);
+  if (!match) return null;
+  return `/materials/?path=${match[1].slice(1)}#archive`;
+}

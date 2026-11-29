@@ -59,6 +59,12 @@ export interface ArchiveBranch {
   name: Bilingual;
   tint: number;
   children: ArchiveNode[];
+  /**
+   * Leave out sub-folders with nothing in them once the counts are in, as the
+   * committees do (`committeeBranch`); a lone complement is then "All
+   * documents". For a shelf whose kinds are not all in the data yet.
+   */
+  hideEmpty?: boolean;
 }
 
 export type ArchiveNode = ArchiveLeaf | ArchiveBranch;
@@ -199,6 +205,13 @@ const LAW_KINDS = [
 ] as const;
 
 const PAC_KINDS = ["pac-annual-report", "pac-meeting-decisions", "pac-subcommittee-report", "pac-attendance"] as const;
+
+/**
+ * The Non-Resident Nepali Association's kinds (`jawafdehi:datasetBucket`,
+ * written by the API's classify_nrna). KEEP IN SYNC with the API's
+ * `SERIES_LABELS` (`materials/sources.py`) and its `classify_nrna` KINDS.
+ */
+const NRNA_KINDS = ["nrna-statute", "nrna-election", "nrna-finance", "nrna-ncc"] as const;
 
 /**
  * The office and series shelves, in no particular order: each lands in the
@@ -397,6 +410,31 @@ export const ARCHIVE_SHELVES: readonly ArchiveNode[] = [
   leaf("us-sec-enforcement", "us_sec", { ne: "अमेरिकी धितोपत्र तथा विनिमय आयोगका कारबाही", en: "United States Securities and Exchange Commission enforcement actions" }),
   leaf("us-doj-agreements", "us_doj", { ne: "अमेरिकी न्याय विभागका सम्झौता", en: "United States Department of Justice agreements" }),
 
+  // Non-Resident Nepali Association. The API files `nrna` in a folder of its
+  // own (key "nrna"), and a shelf whose slug is its folder's key is drawn as
+  // that folder's contents rather than one level below it; an API that files
+  // the source in Others still shows it there as one office. Sub-folders the
+  // data has nothing for yet (no NCC documents so far, or every kind before
+  // classify_nrna has run) are hidden.
+  {
+    ...branch("nrna", { ne: "गैरआवासीय नेपाली संघ", en: "Non-Resident Nepali Association (NRNA)" }, 3, [
+      leaf("nrna-statutes", "nrna", { ne: "विधान तथा नियमावली", en: "Constitution and regulations" }, {
+        kind: "nrna-statute",
+      }),
+      leaf("nrna-elections", "nrna", { ne: "निर्वाचन", en: "Elections" }, { kind: "nrna-election" }),
+      leaf("nrna-finance", "nrna", { ne: "लेखापरीक्षण तथा आर्थिक प्रतिवेदन", en: "Audits and finance" }, {
+        kind: "nrna-finance",
+      }),
+      leaf("nrna-ncc", "nrna", { ne: "राष्ट्रिय समन्वय परिषद्का कागजात", en: "National Coordination Council documents" }, {
+        kind: "nrna-ncc",
+      }),
+      leaf("nrna-reports", "nrna", { ne: "प्रतिवेदन, स्मारिका र अन्य कागजात", en: "Reports, souvenirs and other documents" }, {
+        kindExclude: NRNA_KINDS,
+      }),
+    ]),
+    hideEmpty: true,
+  },
+
   // Others
   leaf("case-documents", "document", { ne: "मुद्दासम्बन्धी विविध कागजात", en: "Miscellaneous case documents" }),
 ];
@@ -434,6 +472,7 @@ export const DEFAULT_FOLDERS: readonly DocumentSourceFolder[] = [
   { key: "laws", name: { ne: "कानुन", en: "Laws" } },
   { key: "news", name: { ne: "समाचार", en: "News" } },
   { key: "international", name: { ne: "अन्तर्राष्ट्रिय", en: "International" } },
+  { key: "nrna", name: { ne: "गैरआवासीय नेपाली संघ", en: "Non-Resident Nepali Association (NRNA)" } },
   { key: UNFILED_FOLDER, name: { ne: "अन्य", en: "Others" } },
 ];
 
@@ -446,6 +485,7 @@ const FOLDER_TINT: Record<string, number> = {
   laws: 5,
   news: 6,
   international: 7,
+  nrna: 3,
   [UNFILED_FOLDER]: 8,
 };
 
@@ -521,6 +561,22 @@ function containerFor(
 /** A copy of a shelf whose branches can take extra leaves without touching `ARCHIVE_SHELVES`. */
 function copyNode(node: ArchiveNode): ArchiveNode {
   return node.type === "branch" ? { ...node, children: node.children.map(copyNode) } : node;
+}
+
+/**
+ * A `hideEmpty` shelf without its empty sub-folders, once the counts are in;
+ * a lone complement left over is called "All documents". Before the counts
+ * arrive, and for every other node, the node itself.
+ */
+function withoutEmpty(node: ArchiveNode, catalogue: DocumentSourcesResponse | undefined | null): ArchiveNode {
+  if (node.type !== "branch" || !node.hideEmpty || !catalogue?.ready) return node;
+  const counted = node.children.filter((child) => (nodeCount(child, catalogue) ?? 1) > 0);
+  const kept = counted.length
+    ? counted
+    : node.children.filter((child) => child.type === "leaf" && child.kindExclude);
+  const lone = kept.length === 1 ? kept[0] : undefined;
+  const children = lone?.type === "leaf" && lone.kindExclude ? [{ ...lone, name: COMMITTEE_ALL }] : kept;
+  return { ...node, children };
 }
 
 // Country tails some publishers carry ("…, Nepal", "…, नेपाल सरकार"): the
@@ -614,7 +670,15 @@ export function withUnfiled(
   const rows = new Map((catalogue?.sources ?? []).map((row) => [row.source, row] as const));
   for (const shelf of ARCHIVE_SHELVES) {
     const where = shelfPlacement(shelf, rows);
-    if (where) place(tree, subfolders, copyNode(shelf), where);
+    if (!where) continue;
+    const node = withoutEmpty(copyNode(shelf), catalogue);
+    // A shelf named like its own folder (NRNA) is that folder's contents.
+    const ownFolder =
+      node.type === "branch" && node.slug === where.folder && !where.subfolder
+        ? tree.find((folder) => folder.slug === where.folder)
+        : undefined;
+    if (ownFolder && node.type === "branch") ownFolder.children.push(...node.children);
+    else place(tree, subfolders, node, where);
   }
   const known = new Set(ARCHIVE_SHELVES.flatMap(leavesOf).map((entry) => entry.source));
   for (const row of listedSources(catalogue)) {
