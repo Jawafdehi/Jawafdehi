@@ -1,28 +1,63 @@
-import { addDays, fetchPublishedSince, hasCaseBefore, MAX_PAGES, PAGE_SIZE } from "@/lib/new-cases";
+import {
+  addDays,
+  casesInWeek,
+  hasCaseBefore,
+  nextPageNumber,
+  PAGE_SIZE,
+  WEEK_PREVIEW_ROWS,
+  type WeekRange,
+  type WeekSlice,
+} from "@/lib/new-cases";
 import { getCases } from "@/services/jds-api";
+import type { Case, PaginatedCaseList } from "@/types/jds";
 
 const ORDERING = "-case_publish_date";
+const STALE_TIME = 5 * 60 * 1000;
+
+function weekParams(week: WeekRange) {
+  return { ordering: ORDERING, published_after: week.start, published_before: week.end };
+}
 
 /**
- * The cases published on or after `cutoff`, newest first, for /new-cases.
- * Keyed by the cutoff: "show older weeks" moves it back and loads again.
+ * One week on /new-cases: its case count and its first rows, in one small
+ * request. The page fires one per week, all at once, and draws each week the
+ * moment its own answer lands, so the first cases show after one round trip
+ * instead of after the whole window has been paged through.
+ *
+ * Rows are filtered to the week here too, so an API that ignored the date
+ * bounds could not put a case under the wrong heading.
  */
-export function newCasesQuery(cutoff: string) {
+export function newCasesWeekQuery(week: WeekRange) {
   return {
-    queryKey: ["new-cases", cutoff] as const,
+    queryKey: ["new-cases-week", week.start, week.end] as const,
+    queryFn: async (): Promise<WeekSlice<Case>> => {
+      const response = await getCases({ ...weekParams(week), page_size: WEEK_PREVIEW_ROWS });
+      return { count: response.count ?? 0, cases: casesInWeek(response.results ?? [], week) };
+    },
+    staleTime: STALE_TIME,
+  };
+}
+
+/** Every case in one week, a page at a time: only once a reader opens the week. */
+export function newCasesWeekPagesQuery(week: WeekRange) {
+  return {
+    queryKey: ["new-cases-week-pages", week.start, week.end] as const,
+    queryFn: ({ pageParam }: { pageParam: number }): Promise<PaginatedCaseList> =>
+      getCases({ ...weekParams(week), page_size: PAGE_SIZE, page: pageParam }),
+    initialPageParam: 1,
+    getNextPageParam: (last: PaginatedCaseList) => nextPageNumber(last.next) ?? undefined,
+    staleTime: STALE_TIME,
+  };
+}
+
+/** Whether anything was published before `cutoff`: decides "show older weeks". */
+export function olderCasesQuery(cutoff: string) {
+  return {
+    queryKey: ["new-cases-older", cutoff] as const,
     queryFn: () =>
-      fetchPublishedSince(
-        (page) => getCases({ ordering: ORDERING, published_after: cutoff, page_size: PAGE_SIZE, page }),
-        cutoff,
-        MAX_PAGES,
-        // Only reached when every page was inside the window, i.e. the API
-        // honoured published_after: one row from before the cutoff says
-        // whether "show older weeks" has anything to show.
-        () =>
-          getCases({ ordering: ORDERING, published_before: addDays(cutoff, -1), page_size: 1 }).then((response) =>
-            hasCaseBefore(response, cutoff),
-          ),
+      getCases({ ordering: ORDERING, published_before: addDays(cutoff, -1), page_size: 1 }).then((response) =>
+        hasCaseBefore(response, cutoff),
       ),
-    staleTime: 5 * 60 * 1000,
+    staleTime: STALE_TIME,
   };
 }
