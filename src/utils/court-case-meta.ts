@@ -4,6 +4,7 @@ import type { CourtCase } from "@/types/jds";
 import { caseDecision, VERDICT_LABELS } from "./court-hearing-label";
 import { formatCourtName } from "./court-case-format";
 import { truncateMeta } from "./seo";
+import { futureCourtDate } from "@/lib/court-date-warnings";
 
 type MetaSource = Pick<
   CourtCase,
@@ -70,7 +71,10 @@ export function courtCaseMeta(
     .filter(Boolean)
     .join(" · ");
 
-  const registered = courtCase.registration_date_bs?.trim();
+  // A future registration date is a register typo: leave it out of the snippet.
+  const registered = futureCourtDate(courtCase, "registration")
+    ? null
+    : courtCase.registration_date_bs?.trim();
   // The outcome LEADS. Everything after it is variable-length (a court's own
   // charge text can run to hundreds of characters), and truncation cuts from
   // the end — so with the outcome last, a long charge could keep the

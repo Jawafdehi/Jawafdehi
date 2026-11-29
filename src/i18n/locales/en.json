@@ -1588,7 +1588,8 @@
         "order": "Order",
         "unknown": "Court order"
       }
-    }
+    },
+    "futureDate": "The court's record shows a future date ({{raw}}); likely a typo in the court register."
   },
   "dataQuality": {
     "title": "Data Quality & Coverage",
