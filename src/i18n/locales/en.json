@@ -3431,7 +3431,8 @@
       "count_other": "{{formatted}} cases",
       "none": "No new cases were published this week.",
       "showAll_one": "Show all {{formatted}} case",
-      "showAll_other": "Show all {{formatted}} cases"
+      "showAll_other": "Show all {{formatted}} cases",
+      "showMore": "Show more ({{formatted}} left)"
     },
     "showOlder": "Show older weeks",
     "loadingOlder": "Loading…",

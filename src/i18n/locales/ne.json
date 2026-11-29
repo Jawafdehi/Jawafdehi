@@ -3431,7 +3431,8 @@
       "count_other": "{{formatted}} मुद्दा",
       "none": "यस हप्ता कुनै नयाँ मुद्दा प्रकाशित भएन।",
       "showAll_one": "सबै {{formatted}} मुद्दा देखाउनुहोस्",
-      "showAll_other": "सबै {{formatted}} मुद्दा देखाउनुहोस्"
+      "showAll_other": "सबै {{formatted}} मुद्दा देखाउनुहोस्",
+      "showMore": "थप देखाउनुहोस् (बाँकी {{formatted}})"
     },
     "showOlder": "पुराना हप्ताहरू देखाउनुहोस्",
     "loadingOlder": "लोड हुँदैछ…",

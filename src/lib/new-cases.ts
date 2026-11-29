@@ -1,6 +1,6 @@
 /**
  * The rules behind /new-cases: which week a case was published in, which weeks
- * the page shows, and how the case list is paged in from the API.
+ * the page shows, and how each week is paged in from the API.
  *
  * Weeks run Friday → Thursday, because the weekly digest goes out on Thursday:
  * a week's heading names exactly the cases that digest covered. "Today" is the
@@ -21,10 +21,14 @@ export const NEPAL_TIME_ZONE = "Asia/Kathmandu";
 /** Weeks shown on first load, and added by each "show older weeks". */
 export const WEEKS_PER_STEP = 8;
 
-/** Most API pages one load will walk before giving up on reaching the cutoff. */
-export const MAX_PAGES = 10;
+/**
+ * Rows a week shows before "show all N", and so the size of the one request
+ * each week makes on load: a week asks for its own first rows and its count,
+ * all weeks at once, and the page never waits for a whole week's list.
+ */
+export const WEEK_PREVIEW_ROWS = 10;
 
-/** Cases per API page. The server honours up to 200. */
+/** Cases per API page once a reader opens a whole week. The server honours up to 200. */
 export const PAGE_SIZE = 100;
 
 /** JS `getUTCDay()` of the first day of a digest week: Friday. */
@@ -94,39 +98,24 @@ export function cutoffFor(today: string, weeks: number): string {
   return addDays(weekStartOf(today), -7 * (Math.max(1, weeks) - 1));
 }
 
-/** Newest publish date first; undated cases last; ties keep the newest id first. */
-export function sortByPublishDateDesc<T extends Pick<Case, "id" | "case_publish_date">>(cases: readonly T[]): T[] {
-  return [...cases].sort((a, b) => {
-    const da = publishDate(a.case_publish_date) ?? "";
-    const db = publishDate(b.case_publish_date) ?? "";
-    if (da !== db) return da < db ? 1 : -1;
-    return b.id - a.id;
+/** The cases dated inside `week` (both ends inclusive); undated cases are dropped. */
+export function casesInWeek<T extends Pick<Case, "case_publish_date">>(cases: readonly T[], week: WeekRange): T[] {
+  return cases.filter((item) => {
+    const day = publishDate(item.case_publish_date);
+    return day !== null && day >= week.start && day <= week.end;
   });
 }
 
-export interface WeekGroup<T> extends WeekRange {
-  cases: T[];
+/** The first occurrence of each case id, in order: page boundaries can repeat a row. */
+export function uniqueById<T extends Pick<Case, "id">>(cases: readonly T[]): T[] {
+  const seen = new Set<number>();
+  return cases.filter((item) => (seen.has(item.id) ? false : (seen.add(item.id), true)));
 }
 
-/**
- * Every one of the `weeks` most recent weeks, newest first, each with the cases
- * published in it (newest first). Weeks with no cases are kept, so the page can
- * say a week was quiet rather than silently skip it. Cases dated outside the
- * window, or with no publish date, are dropped.
- */
-export function groupCasesByWeek<T extends Pick<Case, "id" | "case_publish_date">>(
-  cases: readonly T[],
-  today: string,
-  weeks: number,
-): WeekGroup<T>[] {
-  const groups = recentWeeks(today, weeks).map((week) => ({ ...week, cases: [] as T[] }));
-  const byStart = new Map(groups.map((group) => [group.start, group]));
-  for (const item of sortByPublishDateDesc(cases)) {
-    const day = publishDate(item.case_publish_date);
-    if (!day) continue;
-    byStart.get(weekStartOf(day))?.cases.push(item);
-  }
-  return groups;
+/** One week as the page loads it: how many cases it holds, and its first rows. */
+export interface WeekSlice<T> {
+  count: number;
+  cases: T[];
 }
 
 /**
@@ -145,15 +134,17 @@ export function weeksAgo(start: string, today: string): number {
   return Math.round((current.getTime() - week.getTime()) / (7 * 86_400_000));
 }
 
-export interface WeekView<T> {
+export interface WeekPlan {
   /** Exactly `weeks` weeks, newest first. */
-  groups: WeekGroup<T>[];
-  /** Whether there is anything older than the oldest week shown. */
-  hasOlder: boolean;
+  shown: WeekRange[];
+  /** The fetched week left over below the window, or null when it fills the window. */
+  spare: WeekRange | null;
 }
 
 /**
- * The weeks the page shows, from the cases fetched for `weeksToFetch(weeks)`.
+ * The weeks the page shows, out of the `weeksToFetch(weeks)` it asked for,
+ * given how many cases the current week holds (negative while that is not
+ * known yet, which keeps the current week in place).
  *
  * The current week (the one holding today in Nepal) is still filling up, so
  * while it has no cases it is left out altogether: no "no new cases" block at
@@ -161,36 +152,15 @@ export interface WeekView<T> {
  * still shown, saying so. Either way the page shows `weeks` weeks: with the
  * current week hidden, the spare older week fills the window.
  */
-export function buildWeekView<T extends Pick<Case, "id" | "case_publish_date">>(
-  cases: readonly T[],
-  today: string,
-  weeks: number,
-  hasOlder: boolean,
-): WeekView<T> {
+export function planWeeks(fetched: readonly WeekRange[], currentCount: number, weeks: number): WeekPlan {
   const count = Math.max(1, weeks);
-  const all = groupCasesByWeek(cases, today, weeksToFetch(count));
-  const currentEmpty = all[0].cases.length === 0;
-  const groups = currentEmpty ? all.slice(1, count + 1) : all.slice(0, count);
-  const oldestShown = groups[groups.length - 1].start;
-  const olderFetched = cases.some((item) => {
-    const day = publishDate(item.case_publish_date);
-    return day !== null && day < oldestShown;
-  });
-  return { groups, hasOlder: hasOlder || olderFetched };
+  if (currentCount === 0) return { shown: fetched.slice(1, count + 1), spare: null };
+  return { shown: fetched.slice(0, count), spare: fetched[count] ?? null };
 }
 
 // ---------------------------------------------------------------------------
 // Paging the case list in
 // ---------------------------------------------------------------------------
-
-export type CasePageFetcher = (page: number) => Promise<PaginatedCaseList>;
-
-export interface PublishedSinceResult {
-  /** Every case published on or after the cutoff, newest first, de-duplicated. */
-  cases: Case[];
-  /** Whether the API holds cases older than the cutoff (or pages not walked). */
-  hasOlder: boolean;
-}
 
 /** The `page` number in a DRF `next` link, or null when there is none. */
 export function nextPageNumber(next: string | null | undefined): number | null {
@@ -201,54 +171,6 @@ export function nextPageNumber(next: string | null | undefined): number | null {
   } catch {
     return null;
   }
-}
-
-/**
- * Collect the cases published on or after `cutoff`.
- *
- * Asks the API for `ordering=-case_publish_date&published_after=<cutoff>`, but
- * does not rely on either: the result is filtered and sorted here, so an API
- * that ignores them (and orders by creation date) still gives the right cases
- * from the pages it was walked through.
- *
- * Paging follows `next` to the end or to `maxPages`. There is deliberately no
- * "this page is all older, stop" shortcut: an API that honours the filter never
- * returns such a page, and one that ignores it orders by creation date, where a
- * page of old cases says nothing about the next one.
- *
- * Whether older cases exist: an unfiltered response shows it directly. A
- * filtered one never contains them, so `probeOlder` (when given) asks.
- */
-export async function fetchPublishedSince(
-  fetchPage: CasePageFetcher,
-  cutoff: string,
-  maxPages: number = MAX_PAGES,
-  probeOlder?: () => Promise<boolean>,
-): Promise<PublishedSinceResult> {
-  const seen = new Map<number, Case>();
-  let sawOlder = false;
-  let page: number | null = 1;
-  let pagesRead = 0;
-
-  while (page !== null && pagesRead < maxPages) {
-    const response = await fetchPage(page);
-    pagesRead += 1;
-    for (const item of response.results ?? []) {
-      const day = publishDate(item.case_publish_date);
-      if (day && day >= cutoff) seen.set(item.id, item);
-      else sawOlder = true;
-    }
-    page = nextPageNumber(response.next);
-  }
-
-  let hasOlder = sawOlder || page !== null;
-  if (!hasOlder && probeOlder) {
-    // A failed probe must not fail the page: offer the button and let the
-    // next load find out.
-    hasOlder = await probeOlder().catch(() => true);
-  }
-
-  return { cases: sortByPublishDateDesc([...seen.values()]), hasOlder };
 }
 
 /** Whether a probe response holds a case published before `cutoff`. */
