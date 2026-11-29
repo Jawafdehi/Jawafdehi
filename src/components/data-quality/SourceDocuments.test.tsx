@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { stats } from "@/lib/source-documents.fixtures";
@@ -25,6 +25,9 @@ function renderSection() {
   );
 }
 
+/** The step card (an <li>) whose label is the given key. */
+const step = (key: string) => screen.getByText(new RegExp(`^dataQuality\\.sourceDocs\\.access\\.${key}$`)).closest("li")!;
+
 describe("SourceDocuments", () => {
   it("renders nothing when the API has no snapshot (older API, 503, bad shape)", async () => {
     getSourceDocumentStats.mockResolvedValue(null);
@@ -33,41 +36,41 @@ describe("SourceDocuments", () => {
     expect(container.innerHTML).toBe("");
   });
 
-  it("opens on published-case sources: the as-of date, every file state and the withheld reasons", async () => {
+  it("opens on published-case sources with the four reader figures", async () => {
     getSourceDocumentStats.mockResolvedValue(stats());
     renderSection();
 
     expect(await screen.findByRole("heading", { name: "dataQuality.sourceDocs.heading" })).toBeTruthy();
-    expect(screen.getByText(/dataQuality.sourceDocs.asOf/).textContent).toContain("27 November 2026");
+    expect(screen.getByText("dataQuality.sourceDocs.intro")).toBeTruthy();
+    expect(screen.getByText("dataQuality.sourceDocs.introOurs")).toBeTruthy();
+    expect(screen.getByText(/dataQuality.sourceDocs.asOf/).textContent).toContain("29 November 2026");
 
     const published = screen.getByRole("button", { name: /scope.published_cases/ });
     expect(published.getAttribute("aria-pressed")).toBe("true");
-    expect(published.textContent).toContain("(5,570)");
-    expect(screen.getByText(/scope.publishedNote/).textContent).toContain('"cases":"2,790"');
+    expect(published.textContent).toContain("(5,681)");
 
-    // All five public-file states, each with its count and share, in order.
-    const states = screen
-      .getAllByText(/^dataQuality\.sourceDocs\.pdf\./)
-      .map((el) => el.textContent?.replace("dataQuality.sourceDocs.pdf.", ""));
-    expect(states).toEqual(["redacted", "withheld", "not_yet_redacted", "publisher_hosted", "no_file"]);
-    const notYet = screen.getByText("dataQuality.sourceDocs.pdf.not_yet_redacted").closest("li")!;
-    expect(notYet.textContent).toContain("3,003");
-    expect(notYet.textContent).toContain("53.9%");
-    // 3 of 5,570 is not "0%".
-    expect(screen.getByText("dataQuality.sourceDocs.pdf.no_file").closest("li")!.textContent).toContain("<0.1%");
+    expect(step("total.published_cases").textContent).toContain("5,681");
+    const withFile = step("withFile");
+    expect(withFile.textContent).toContain("5,678");
+    expect(withFile.textContent).toContain('"pct":"99.9%"');
+    expect(withFile.textContent).toContain('"n":"3"');
+    const pub = step("public");
+    expect(pub.textContent).toContain("5,548");
+    expect(pub.textContent).toContain('"pct":"97.7%"');
+    expect(pub.textContent).toContain('publicRedacted {"n":"3,201"}');
+    expect(pub.textContent).toContain('publicPublisher {"n":"2,347"}');
+    // None of ours is public unredacted, so that line isn't drawn.
+    expect(screen.queryByText(/access.publicNotYet/)).toBeNull();
+    const priv = step("private");
+    expect(priv.textContent).toContain("130");
+    expect(priv.textContent).toContain('"pct":"2.2%"');
 
-    // Non-zero sub-breakdowns only: no "oversized" row when none are.
-    expect(screen.getByText("dataQuality.sourceDocs.withheldReason.needs_hand_redaction")).toBeTruthy();
-    expect(screen.queryByText("dataQuality.sourceDocs.withheldReason.oversized")).toBeNull();
-    expect(screen.getByText("dataQuality.sourceDocs.redactedBy.staff_hand_redacted")).toBeTruthy();
-
-    // The stacked bar names every segment for screen readers.
-    expect(screen.getAllByRole("img")[0].getAttribute("aria-label")).toContain(
-      "dataQuality.sourceDocs.pdf.withheld 145",
+    expect(screen.getByRole("img").getAttribute("aria-label")).toContain(
+      '{"public":"5,548","private":"130","withFile":"5,678"}',
     );
   });
 
-  it("switches to the whole archive, with readable-text kinds and the four key groups", async () => {
+  it("switches to the whole archive, where every level adds up", async () => {
     getSourceDocumentStats.mockResolvedValue(stats());
     renderSection();
 
@@ -75,42 +78,21 @@ describe("SourceDocuments", () => {
     expect(screen.getByRole("button", { name: /scope.archive/ }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.queryByText(/scope.publishedNote/)).toBeNull();
 
-    expect(screen.getByText(/text.summary/).textContent).toContain('"part":"92,669"');
-    // Kinds with documents are listed; a zero kind ("other") is not.
-    expect(screen.getByText("dataQuality.sourceDocs.kind.pdf_ocr")).toBeTruthy();
-    expect(screen.queryByText("dataQuality.sourceDocs.kind.other")).toBeNull();
-
-    const table = screen.getByRole("table");
-    const chargeSheets = within(table).getByRole("row", { name: /group.charge_sheet/ });
-    expect(chargeSheets.textContent).toContain("99,708");
-    expect(chargeSheets.textContent).toContain("23.5%");
-    expect(chargeSheets.textContent).toContain("98,213");
-    expect(within(table).getAllByRole("row")).toHaveLength(5); // header + 4 groups
+    expect(step("total.archive").textContent).toContain("3,78,900");
+    expect(step("withFile").textContent).toContain("1,60,396");
+    expect(step("withFile").textContent).toContain('"n":"2,18,504"');
+    expect(step("public").textContent).toContain("28,274");
+    expect(step("private").textContent).toContain("1,32,122");
+    // One copy of ours is public but not redacted: named, so the public total adds up.
+    expect(screen.getByText(/access.publicNotYet/).textContent).toContain('"n":"1"');
   });
 
-  it("never shows a non-empty readable-text share as 0%", async () => {
-    const tiny = stats();
-    tiny.scopes.published_cases = {
-      ...tiny.scopes.published_cases,
-      total: 100_000,
-      text: { ...tiny.scopes.published_cases.text, with_text: 5, without_text: 99_995 },
-      by_group: [{ group: "charge_sheet", total: 100_000, with_text: 5, redacted_pdf: 0, withheld: 0 }],
-    };
-    getSourceDocumentStats.mockResolvedValue(tiny);
-    renderSection();
-    const summary = await screen.findByText(/text.summary/);
-    const panel = summary.parentElement!;
-    expect(panel.textContent).toContain("<0.1%");
-    expect(panel.textContent).not.toMatch(/(^|[^.\d<])0%/);
-    const row = within(screen.getByRole("table")).getByRole("row", { name: /group.charge_sheet/ });
-    expect(row.textContent).toContain("<0.1%");
-  });
-
-  it("explains what redacted, withheld and readable text mean, and why", async () => {
+  it("shows no pipeline states and explains redaction, private files and publisher links", async () => {
     getSourceDocumentStats.mockResolvedValue(stats());
-    renderSection();
-    expect(await screen.findByText("dataQuality.sourceDocs.explain.withheld.term")).toBeTruthy();
-    expect(screen.getByText("dataQuality.sourceDocs.explain.redacted.body")).toBeTruthy();
-    expect(screen.getByText("dataQuality.sourceDocs.explain.why")).toBeTruthy();
+    const { container } = renderSection();
+    expect(await screen.findByText("dataQuality.sourceDocs.explain.redacted")).toBeTruthy();
+    expect(screen.getByText("dataQuality.sourceDocs.explain.private")).toBeTruthy();
+    expect(screen.getByText("dataQuality.sourceDocs.explain.publisher")).toBeTruthy();
+    expect(container.textContent).not.toMatch(/withheldReason|redactedBy|transcript|kind\.pdf_ocr|text\.summary/);
   });
 });

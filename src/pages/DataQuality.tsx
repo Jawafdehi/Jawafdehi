@@ -79,9 +79,10 @@ const DataQuality = () => {
               /materials#sources, from the same /api/document-sources/ catalogue. */}
           <SourcesSummary />
 
-          {/* How far those documents are redacted (or withheld) and readable,
-              from the precomputed /api/statistics/source-documents/ snapshot.
-              Renders nothing until the API serves it. */}
+          {/* Those documents from the reader's side: how many have a file, and
+              how many are public (personal details redacted) or private for
+              now, from the precomputed /api/statistics/source-documents/
+              snapshot. Renders nothing until the API serves it. */}
           <SourceDocuments />
 
           {/* Court cases: the judicial record base + court x year heatmap. */}
