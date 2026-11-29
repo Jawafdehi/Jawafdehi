@@ -19,8 +19,9 @@ export const FEATURED_CASE_COUNT = FEATURED_CASE_GRID_COUNT;
  * exported factory makes that class of bug unrepresentable.
  *
  * `sort: "featured"` orders by the editorial `weight` on Case, then newest by
- * case date: the home page is the curated shelf. The archive search is where
- * cases browse newest first (see readParams in pages/ArchiveSearch.tsx).
+ * case date: the home page is the curated shelf, and the case list its case
+ * count links to (/search/?type=case) opens in the same order (see readParams
+ * in utils/archive-search-params.ts).
  *
  * `collapse_series`: a case series fills ONE cell of the grid in place of its
  * member cases (the API returns a `type: "series"` result for it). An API that
