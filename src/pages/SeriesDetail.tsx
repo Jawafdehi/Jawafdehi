@@ -24,7 +24,14 @@ import { localDigits, pickSeriesText, seriesPath } from "@/lib/case-series";
 import { useSeries } from "@/queries/series";
 import { API_BASE_URL } from "@/services/http";
 import { seriesJsonLd } from "@/utils/series-jsonld";
-import { SITE_URL, stripHtml, truncateMeta } from "@/utils/seo";
+import {
+  RECORD_CARD_HEIGHT,
+  RECORD_CARD_WIDTH,
+  seriesCardUrl,
+  SITE_URL,
+  stripHtml,
+  truncateMeta,
+} from "@/utils/seo";
 import "@/styles/print.css";
 
 /**
@@ -126,6 +133,13 @@ const SeriesDetailPage = () => {
         description={metaDescription}
         language={language}
         modifiedTime={series.updated_at}
+        // The composed card: the lead member's picture, the series title and
+        // the mark (utils/seo seriesCardUrl). Proxied by the Worker, which
+        // falls back to the site banner if the API cannot answer.
+        imageUrl={seriesCardUrl(series.slug, series.updated_at)}
+        imageWidth={RECORD_CARD_WIDTH}
+        imageHeight={RECORD_CARD_HEIGHT}
+        imageAlt={title}
         title={`${title} — ${t("series.kicker")}`}
         type="article"
       >

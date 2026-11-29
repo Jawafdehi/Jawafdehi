@@ -41,7 +41,7 @@ import { caseBindToEntity } from "@/services/entity-adapters";
 import type { CourtCase, JawafEntity } from "@/types/jds";
 import type { Entity } from "@/types/entity";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { caseMetaDescription, caseMetaTitle, previewImageUrl, SITE_URL, SOCIAL_IMAGE_URL } from "@/utils/seo";
+import { caseMetaDescription, caseMetaTitle, caseShareImage, SITE_URL, SOCIAL_IMAGE_URL } from "@/utils/seo";
 import { caseJsonLd } from "@/utils/case-jsonld";
 import { getSubjectEntities } from "@/utils/case-entities";
 import { ReportCaseDialog } from "@/components/ReportCaseDialog";
@@ -439,16 +439,15 @@ const CaseDetail = () => {
   // Shared with worker.ts: the title, plus the lead court number when the title
   // lacks it. See caseMetaTitle.
   const metaTitle = caseMetaTitle(caseData);
-  const ogImage =
-    previewImageUrl(caseData.banner_url, "https://portal.jawafdehi.org") ||
-    previewImageUrl(caseData.thumbnail_url, "https://portal.jawafdehi.org") ||
-    SOCIAL_IMAGE_URL;
+  // Shared with worker.ts: the composed share card for a published case, its
+  // own picture otherwise. See caseShareImage.
+  const shareImage = caseShareImage(caseData, "https://portal.jawafdehi.org");
   // Escaped as material-meta.ts does: a title or a name is data we do not
   // control, and `</script>` in it must not be able to end the element.
   const structured = caseJsonLd(caseData, {
     canonicalUrl,
     description: metaDescription,
-    imageUrl: ogImage,
+    imageUrl: shareImage.photoUrl || SOCIAL_IMAGE_URL,
   });
   const structuredData = structured
     ? JSON.stringify(structured).replace(/</g, "\\u003c")
@@ -461,7 +460,9 @@ const CaseDetail = () => {
         description={metaDescription}
         canonicalUrl={canonicalUrl}
         type="article"
-        imageUrl={ogImage}
+        imageUrl={shareImage.imageUrl}
+        imageWidth={shareImage.imageWidth}
+        imageHeight={shareImage.imageHeight}
         imageAlt={caseData.title}
         publishedTime={caseData.created_at}
         modifiedTime={caseData.updated_at}

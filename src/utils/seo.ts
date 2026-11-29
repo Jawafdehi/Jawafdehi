@@ -48,6 +48,84 @@ export function authorCardUrl(slug: string): string {
   return `${SITE_URL}/assets/og/author/${encodeURIComponent(slug)}.jpg`;
 }
 
+// The composed share cards of case and series pages: the record's own picture
+// with its title set over it and the Jawafdehi mark, a 1200x630 JPEG rendered
+// by the platform API (cases/record_og_cards.py) and proxied by the Worker
+// under /assets/og/{case,series}/<slug>.jpg, exactly as the author card is.
+//
+// Before these, every case and series unfurled as the site banner: the page's
+// og:image read only the deprecated banner_url/thumbnail_url text fields, while
+// uploaded images live in `banner`/`thumbnail` (and are WebP, which WhatsApp
+// and LinkedIn unfurl unreliably).
+//
+// `?v=` carries the record's updated_at, so a new picture or a corrected title
+// is a new image URL: scrapers (Facebook, WhatsApp) cache an og:image by URL
+// for weeks and would otherwise keep showing the old card. The Worker drops the
+// query when it calls the API.
+export const RECORD_CARD_WIDTH = 1200;
+export const RECORD_CARD_HEIGHT = 630;
+
+// Django's <slug:slug>, the only shape these routes take. Checked by the Worker
+// too, so a `..` segment can never normalise into a different API path.
+export const RECORD_CARD_SLUG = /^[A-Za-z0-9_-]+$/;
+
+function cardVersion(updatedAt: string | null | undefined): string {
+  const ms = updatedAt ? Date.parse(updatedAt) : Number.NaN;
+  return Number.isFinite(ms) ? `?v=${Math.floor(ms / 1000).toString(36)}` : "";
+}
+
+export function caseCardUrl(slug: string, updatedAt?: string | null): string {
+  return `${SITE_URL}/assets/og/case/${encodeURIComponent(slug)}.jpg${cardVersion(updatedAt)}`;
+}
+
+export function seriesCardUrl(slug: string, updatedAt?: string | null): string {
+  return `${SITE_URL}/assets/og/series/${encodeURIComponent(slug)}.jpg${cardVersion(updatedAt)}`;
+}
+
+/** The case fields that decide its share image. */
+export interface CaseShareImageSource {
+  slug?: string | null;
+  state?: string | null;
+  updated_at?: string | null;
+  banner_url?: string | null;
+  thumbnail_url?: string | null;
+  banner?: { src?: string | null } | null;
+  thumbnail?: { src?: string | null } | null;
+}
+
+/**
+ * A case page's share image, shared by CaseDetail.tsx and the Worker's head
+ * fallback so a scraper sees the same image whichever one served the page.
+ *
+ * - `imageUrl`: the composed card for a PUBLISHED case (the API has no card for
+ *   a provisional IN_REVIEW case and 404s it); otherwise the case's own
+ *   picture, else the site banner. Width/height are set only for the card,
+ *   whose size is known.
+ * - `photoUrl`: the case's own picture (legacy URL fields first, then the
+ *   uploaded images), or null. Structured data takes this rather than the card:
+ *   a schema.org `image` should be the subject, not a composition.
+ */
+export function caseShareImage(
+  caseData: CaseShareImageSource,
+  mediaBase = SITE_URL,
+): { imageUrl: string; imageWidth?: number; imageHeight?: number; photoUrl: string | null } {
+  const photoUrl =
+    previewImageUrl(caseData.banner_url, mediaBase) ||
+    previewImageUrl(caseData.thumbnail_url, mediaBase) ||
+    previewImageUrl(caseData.banner?.src, mediaBase) ||
+    previewImageUrl(caseData.thumbnail?.src, mediaBase);
+  const slug = (caseData.slug ?? "").trim();
+  if (caseData.state === "PUBLISHED" && RECORD_CARD_SLUG.test(slug)) {
+    return {
+      imageUrl: caseCardUrl(slug, caseData.updated_at),
+      imageWidth: RECORD_CARD_WIDTH,
+      imageHeight: RECORD_CARD_HEIGHT,
+      photoUrl,
+    };
+  }
+  return { imageUrl: photoUrl || SOCIAL_IMAGE_URL, photoUrl };
+}
+
 // Language signals. This site is Nepali-first: index.html declares
 // <html lang="ne">, and the prerendered HTML that crawlers and social scrapers
 // fetch is the Nepali copy. Nine pages nonetheless declared og:locale as
