@@ -45,13 +45,15 @@ import {
   CACHE_CONTROL_BROWSER,
   CACHE_CONTROL_FALLBACK,
   EDGE_CDN_CACHE_CONTROL,
+  HOME_CACHE_TAG,
+  HOME_CDN_CACHE_CONTROL,
   edgeKindForRoute,
   pageTags,
   parsePurgeBody,
   routeTail,
   verifyPurgeSignature,
 } from './worker/edge-cache';
-import { renderEdgeListing, renderEdgePage } from './worker/edge-render';
+import { renderEdgeHome, renderEdgeListing, renderEdgePage } from './worker/edge-render';
 import { crawlableListing, listingPath } from './src/lib/crawlable-listing';
 import {
   API_ORIGIN,
@@ -1001,7 +1003,8 @@ async function handleAuthorMetaFallback(
 // Edge SSR: record pages rendered on request, cached by Workers Cache
 //
 // /case/*, /entity/*, /material/*, /courtcase/* and /series/* are rendered
-// here from the API when no pre-rendered file exists, so a crawler and a first paint get the
+// here from the API when no pre-rendered file exists, as are the homepage and
+// the crawlable /search listings, so a crawler and a first paint get the
 // whole page, not a shell. The rendering happens in the EdgePages entrypoint,
 // and ONLY there, because that entrypoint is the one wrangler.toml puts Workers
 // Cache in front of. This default entrypoint stays uncached on purpose (it
@@ -1078,6 +1081,35 @@ async function handleListingRender(url: URL, env: Env, ctx?: WorkerContext): Pro
   return edgeMarker(outcome.kind === 'timeout' ? 504 : 503, outcome.kind === 'timeout' ? 'timeout' : 'error', reason);
 }
 
+// Render the homepage for EdgePages. A 200 is cached for five minutes at the
+// edge (HOME_CDN_CACHE_CONTROL): nothing purges `/` when a case is published,
+// so the short TTL is the freshness mechanism. Anything else is a no-store
+// marker, so the cache keeps its last good copy and the gateway falls back to
+// the pre-rendered page.
+async function handleHomeRender(env: Env, ctx?: WorkerContext): Promise<Response> {
+  const outcome = await renderEdgeHome(edgeBundle, {
+    apiTimeoutMs: positiveInt(env.EDGE_SSR_API_TIMEOUT_MS, DEFAULT_EDGE_API_TIMEOUT_MS),
+    deadlineMs: positiveInt(env.EDGE_SSR_DEADLINE_MS, DEFAULT_EDGE_DEADLINE_MS),
+    token: edgeApiTokenNoWait(env, ctx?.waitUntil ? (p) => ctx.waitUntil?.(p) : undefined),
+    edgeSecret: env.EDGE_SSR_API_SECRET?.trim() || null,
+  });
+  if (outcome.kind === 'ok') {
+    return new Response(outcome.html, {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': CACHE_CONTROL_BROWSER,
+        'Cloudflare-CDN-Cache-Control': HOME_CDN_CACHE_CONTROL,
+        'Cache-Tag': HOME_CACHE_TAG,
+        'X-Edge-SSR': 'render',
+      },
+    });
+  }
+  const reason = 'reason' in outcome ? outcome.reason : outcome.kind;
+  console.warn('[edge-ssr] homepage not rendered', reason);
+  return edgeMarker(outcome.kind === 'timeout' ? 504 : 503, outcome.kind === 'timeout' ? 'timeout' : 'error', reason);
+}
+
 // The cached side. Everything this returns with a 200 or a 301 is stored by
 // Workers Cache under the request's path (the host is NOT part of the key:
 // jawafdehi.org and jawafdehi.org.np share one copy, which is why nothing here
@@ -1090,6 +1122,10 @@ async function handleEdgePageRequest(request: Request, env: Env, ctx?: WorkerCon
   }
   const sitemapPath = sitemapUpstreamPath(url.pathname, url.search);
   if (sitemapPath) return handleSitemap(sitemapPath);
+
+  // The homepage. The gateway forwards it without its query string, so this is
+  // one cache entry however `/` was linked.
+  if (url.pathname === '/') return handleHomeRender(env, ctx);
 
   // A crawlable search listing. The inner request already carries the
   // normalised listingPath, so the cache keys one copy per (type, page).
@@ -1565,6 +1601,48 @@ export default {
         status: res.status === 404 ? 404 : 503,
         headers: { 'Cache-Control': 'no-store', 'Retry-After': '300', 'Content-Type': 'text/plain' },
       });
+    }
+
+    // The homepage, rendered at the edge AHEAD of the assets binding
+    // (wrangler.toml run_worker_first lists "/"). The build pre-renders it to
+    // dist/index.html, and the binding served that file for every request to /
+    // until the next deploy, so its cards and counts were as old as the last
+    // build and a CDN purge changed nothing. Forwarded with no query string
+    // (utm_*, fbclid would split the cache) and no incoming headers (Cookie or
+    // Authorization would make the cache BYPASS).
+    //
+    // On any failure the pre-rendered page still goes out, as a 200: unlike a
+    // /search listing it is a complete, valid homepage, only older. no-store,
+    // so neither a browser nor a CDN keeps the older copy.
+    if (path === '/' && edgeSsrEnabled(env) && (request.method === 'GET' || request.method === 'HEAD')) {
+      const inner = new Request(new URL('/', url.origin).toString(), {
+        method: request.method,
+        headers: { Accept: 'text/html' },
+        redirect: 'manual',
+      });
+      let res: Response | null = null;
+      try {
+        res = ctx?.exports?.EdgePages
+          ? await ctx.exports.EdgePages.fetch(inner)
+          : await handleEdgePageRequest(inner, env, ctx);
+      } catch (err) {
+        console.warn('[edge-ssr] homepage call failed', String((err as Error)?.message ?? err));
+      }
+      if (res?.status === 200) {
+        const response = new Response(res.body, res);
+        for (const name of EDGE_INTERNAL_HEADERS) response.headers.delete(name);
+        for (const [key, value] of Object.entries(secHeaders)) response.headers.set(key, value);
+        return response;
+      }
+      const prerendered = await env.ASSETS.fetch(request);
+      if (prerendered.ok || prerendered.status === 304) {
+        const response = new Response(prerendered.body, prerendered);
+        for (const [key, value] of Object.entries(secHeaders)) response.headers.set(key, value);
+        response.headers.set('Cache-Control', 'no-store');
+        response.headers.set('X-Edge-SSR', res?.headers.get('X-Edge-SSR') || 'error');
+        return response;
+      }
+      // No pre-rendered page either: carry on to the normal path below.
     }
 
     // Crawlable search listings, rendered at the edge AHEAD of the assets

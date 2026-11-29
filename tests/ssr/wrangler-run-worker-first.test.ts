@@ -32,15 +32,22 @@ function matches(pattern: string, path: string): boolean {
   return re.test(path);
 }
 
-describe('wrangler.toml routes /search through the Worker', () => {
+describe('wrangler.toml routes / and /search through the Worker', () => {
   it.each(['/search', '/search/'])('runs the Worker first for %s', (path) => {
     expect(crawlableListing(path, '?type=case')).not.toBeNull();
     expect(runWorkerFirst().some((p) => matches(p, path))).toBe(true);
   });
 
+  it('runs the Worker first for the homepage, and only the root', () => {
+    // The homepage is pre-rendered to dist/index.html; without this the
+    // binding serves that build-time copy and the edge render never runs.
+    expect(runWorkerFirst().some((p) => matches(p, '/'))).toBe(true);
+    expect(runWorkerFirst()).not.toContain('/*');
+  });
+
   it('keeps every other asset off the Worker', () => {
     const patterns = runWorkerFirst();
-    for (const path of ['/', '/about/', '/assets/app.js', '/search-index.json']) {
+    for (const path of ['/index.html', '/about/', '/assets/app.js', '/search-index.json', '/sitemap-site.xml']) {
       expect(patterns.some((p) => matches(p, path)), path).toBe(false);
     }
   });

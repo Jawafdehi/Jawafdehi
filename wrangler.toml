@@ -13,7 +13,12 @@ binding = "ASSETS"
 # production: every /search URL got the static page, canonical /search/ and
 # no record links. Only /search goes through the Worker first; every other
 # asset stays free.
-run_worker_first = ["/search", "/search/*"]
+#
+# "/" (the root only: a pattern without `*` matches exactly one path) is the
+# homepage, rendered at the edge with a 5-minute edge TTL so its first paint is
+# not frozen at the last build. /index.html and every other asset still come
+# straight from the binding; the pre-rendered dist/index.html is the fallback.
+run_worker_first = ["/", "/search", "/search/*"]
 
 # --- Edge SSR (JAW-80) -------------------------------------------------------
 #

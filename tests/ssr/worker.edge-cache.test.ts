@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 
 import {
   EDGE_CDN_CACHE_CONTROL,
+  HOME_CDN_CACHE_CONTROL,
   edgeKindForRoute,
   pageTag,
   pageTags,
@@ -66,12 +67,23 @@ describe('edge freshness', () => {
     );
     expect(EDGE_CDN_CACHE_CONTROL).not.toMatch(/s-maxage|must-revalidate|proxy-revalidate/);
   });
+
+  // Nothing purges the homepage when a case is published: the short TTL is
+  // its freshness, at most one render per colo per five minutes.
+  it('holds the homepage for five minutes, then serves it stale while it re-renders', () => {
+    expect(HOME_CDN_CACHE_CONTROL).toBe('max-age=300, stale-while-revalidate=3600, stale-if-error=604800');
+    expect(HOME_CDN_CACHE_CONTROL).not.toMatch(/s-maxage|must-revalidate|proxy-revalidate/);
+  });
 });
 
 describe('parsePurgeBody', () => {
   it('accepts page, type and global tags', () => {
     const tags = ['case:4c2559534418c558d0d56287f2eb70d6', 'type:material', 'ssr:all'];
     expect(parsePurgeBody(JSON.stringify({ tags }))).toEqual({ ok: true, tags });
+  });
+
+  it('accepts the homepage tag, for a future purge-on-publish', () => {
+    expect(parsePurgeBody(JSON.stringify({ tags: ['home'] }))).toEqual({ ok: true, tags: ['home'] });
   });
 
   it('accepts the series page and type tags the API sends', () => {

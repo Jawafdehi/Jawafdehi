@@ -41,6 +41,20 @@ const KIND_BY_ROUTE: Record<string, EdgeKind> = {
 export const EDGE_CDN_CACHE_CONTROL =
   'max-age=3600, stale-while-revalidate=604800, stale-if-error=604800';
 
+/**
+ * Edge freshness for the homepage (`/`), which has no record to purge on: the
+ * API sends no purge when a case is published, so a short edge TTL is what
+ * keeps its cards and counts fresh. Five minutes at the edge, then an hour of
+ * stale-while-revalidate (a reader is never kept waiting on a re-render), and
+ * the last good copy for 7 days if re-rendering fails. That is at most one
+ * render per colo per five minutes. Same rule as above: no `s-maxage` /
+ * `must-revalidate`.
+ */
+export const HOME_CDN_CACHE_CONTROL = 'max-age=300, stale-while-revalidate=3600, stale-if-error=604800';
+
+/** The homepage's own Cache-Tag, so it can be purged without any other page. */
+export const HOME_CACHE_TAG = 'home';
+
 /** What a browser may keep. Matches the meta-injection shell's existing TTL. */
 export const CACHE_CONTROL_BROWSER = 'public, max-age=300';
 
@@ -85,10 +99,11 @@ export async function pageTags(kind: EdgeKind, tails: readonly string[]): Promis
   return [...recordTags, `type:${kind}`, 'ssr:all'];
 }
 
-// `sitemap` tags the proxied API sitemaps (worker/sitemap.ts). Built from
-// EDGE_KINDS, so a purge naming any page kind this Worker renders is accepted.
+// `sitemap` tags the proxied API sitemaps (worker/sitemap.ts), `home` the
+// homepage. Built from EDGE_KINDS, so a purge naming any page kind this Worker
+// renders is accepted.
 const KIND_ALT = EDGE_KINDS.join('|');
-const TAG_RE = new RegExp(`^(?:(?:${KIND_ALT}):[0-9a-f]{32}|type:(?:${KIND_ALT})|ssr:all|sitemap)$`);
+const TAG_RE = new RegExp(`^(?:(?:${KIND_ALT}):[0-9a-f]{32}|type:(?:${KIND_ALT})|ssr:all|sitemap|${HOME_CACHE_TAG})$`);
 
 /** Cloudflare's per-call purge limit is 100 tags. */
 export const MAX_PURGE_TAGS = 100;
