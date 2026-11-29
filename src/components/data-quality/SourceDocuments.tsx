@@ -156,7 +156,7 @@ export function SourceDocuments() {
       </ol>
 
       {a.withFile > 0 && (
-        <div className="mt-5 max-w-3xl">
+        <div className="mt-5">
           <div
             role="img"
             aria-label={t("dataQuality.sourceDocs.access.barLabel", {
