@@ -277,6 +277,13 @@ export interface CourtCase {
   verdict_judge: string | null;
   /** Structured outcome (the API filters it to its closed enum, else null). */
   verdict_type?: string | null;
+  /**
+   * Dates the API found impossible, e.g. "registration_date_future" or
+   * "verdict_date_future" (a typo in the court's register). Usually []; ABSENT
+   * on an older API. Read through lib/court-date-warnings, which also checks
+   * the dates itself.
+   */
+  date_warnings?: string[];
   status: string;
   /** The court document this record was read from (a /material/ IRI or path). */
   material_id?: string | null;

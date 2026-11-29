@@ -10,7 +10,7 @@ import { registerEagerLegalBodies } from './pages/legal/bodies';
 import { EAGER_LEGAL_BODIES } from './pages/legal/eager-bodies';
 import { ThemeProvider } from './components/ThemeProvider';
 import './i18n/config';
-import { getCaseById, getStatistics } from './services/jds-api';
+import { getCaseById, getSourceDocumentStats, getStatistics } from './services/jds-api';
 import { searchArchive } from './services/search-api';
 import { crawlableListing } from './lib/crawlable-listing';
 import { readParams, readRecordType } from './utils/archive-search-params';
@@ -159,10 +159,13 @@ async function prefetch(
   // home hero, so prefetching here paints the KPI strip / sections server-side
   // instead of flashing empty until the client fetch resolves.
   if (/^\/data-quality\/?(?:[?#]|$)/.test(url)) {
-    // Plus the source catalogue its "where the evidence comes from" summary reads.
+    // Plus the source catalogue its "where the evidence comes from" summary reads,
+    // and the source-document figures (public / private for now), whose key must
+    // match components/data-quality/SourceDocuments.tsx.
     await Promise.allSettled([
       queryClient.prefetchQuery({ queryKey: ['statistics'], queryFn: getStatistics }),
       queryClient.prefetchQuery(documentSourcesQuery()),
+      queryClient.prefetchQuery({ queryKey: ['source-document-stats'], queryFn: getSourceDocumentStats }),
     ]);
     return;
   }

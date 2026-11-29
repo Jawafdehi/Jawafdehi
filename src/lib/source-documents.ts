@@ -1,14 +1,20 @@
 /**
- * Source-document processing stats for /data-quality: how many of the archive's
- * documents we publish as a redacted copy, hold back as staff-only, or have not
- * redacted yet, and how many we can actually read (a text layer, OCR, a Word
- * file). Served precomputed by `GET /api/statistics/source-documents/`.
+ * Source-document figures for /data-quality, told from the reader's side: how
+ * many documents the archive holds, how many of those have a source file (PDF
+ * etc.), and of those, how many anyone can open now and how many are private
+ * for now (staff only, until personal details are redacted). Served
+ * precomputed by `GET /api/statistics/source-documents/`.
+ *
+ * The API also serves pipeline detail (withheld reasons, how a copy was
+ * redacted, transcript and OCR state). That stays in the API for staff; the
+ * public section reads only `total`, `cases` and `pdf`.
  *
  * Every rule the section applies lives here (the component only renders), so
- * the shape checks, ordering and percentages are unit-tested in one place.
+ * the shape check, the sums and the percentages are unit-tested in one place.
  */
 import { adStringToBSString, formatBSString } from "@/utils/bs-calendar";
 
+/** The API's public-file states; mutually exclusive, they sum to `total`. */
 export const PDF_STATES = [
   "redacted",
   "withheld",
@@ -18,64 +24,13 @@ export const PDF_STATES = [
 ] as const;
 export type PdfState = (typeof PDF_STATES)[number];
 
-export const WITHHELD_REASONS = [
-  "awaiting_redaction",
-  "needs_hand_redaction",
-  "unreadable",
-  "oversized",
-] as const;
-export type WithheldReason = (typeof WITHHELD_REASONS)[number];
-
-export const REDACTED_BY = [
-  "automatic",
-  "converted",
-  "staff_hand_redacted",
-  "reviewed_no_redaction_needed",
-] as const;
-export type RedactedBy = (typeof REDACTED_BY)[number];
-
-export const TRANSCRIPT_STATES = ["redacted", "withheld", "none"] as const;
-export type TranscriptState = (typeof TRANSCRIPT_STATES)[number];
-
-export const TEXT_KINDS = [
-  "pdf_text_layer",
-  "pdf_ocr",
-  "word",
-  "image",
-  "web_page",
-  "pdf_unrecorded",
-  "other",
-] as const;
-export type TextKind = (typeof TEXT_KINDS)[number];
-
-export const DOC_GROUPS = [
-  "court_order",
-  "charge_sheet",
-  "ciaa_press_release",
-  "police_press_release",
-] as const;
-export type DocGroup = (typeof DOC_GROUPS)[number];
-
 export const SCOPES = ["published_cases", "archive"] as const;
 export type Scope = (typeof SCOPES)[number];
-
-export interface GroupRow {
-  group: DocGroup;
-  total: number;
-  with_text: number;
-  redacted_pdf: number;
-  withheld: number;
-}
 
 export interface SourceDocBlock {
   total: number;
   cases: number | null;
   pdf: Record<PdfState, number>;
-  redacted_by: Record<RedactedBy, number>;
-  withheld_reasons: Record<WithheldReason, number>;
-  transcript: Record<TranscriptState, number>;
-  text: { with_text: number; without_text: number; by_kind: Record<TextKind, number> };
-  by_group: GroupRow[];
 }
 
 export interface SourceDocStats {
@@ -85,32 +40,18 @@ export interface SourceDocStats {
 
 const isCount = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
 
-function hasCounts(obj: unknown, keys: readonly string[]): boolean {
-  if (!obj || typeof obj !== "object") return false;
-  const rec = obj as Record<string, unknown>;
-  return keys.every((k) => isCount(rec[k]));
-}
-
 function isBlock(value: unknown): value is SourceDocBlock {
   if (!value || typeof value !== "object") return false;
   const b = value as Record<string, unknown>;
-  const text = b.text as Record<string, unknown> | undefined;
+  const pdf = b.pdf as Record<string, unknown> | undefined;
   return (
     isCount(b.total) &&
     (b.cases === null || isCount(b.cases)) &&
-    hasCounts(b.pdf, PDF_STATES) &&
-    hasCounts(b.transcript, TRANSCRIPT_STATES) &&
-    !!text &&
-    isCount(text.with_text) &&
-    isCount(text.without_text) &&
-    Array.isArray(b.by_group) &&
-    b.by_group.every(
-      (row: unknown) =>
-        !!row &&
-        typeof row === "object" &&
-        typeof (row as Record<string, unknown>).group === "string" &&
-        hasCounts(row, ["total", "with_text", "redacted_pdf", "withheld"]),
-    )
+    !!pdf &&
+    typeof pdf === "object" &&
+    PDF_STATES.every((k) => isCount(pdf[k])) &&
+    // The states are exclusive; if they don't add up, the figures drawn from them wouldn't either.
+    PDF_STATES.reduce((sum, k) => sum + (pdf[k] as number), 0) === b.total
   );
 }
 
@@ -129,49 +70,49 @@ export function parseSourceDocStats(value: unknown): SourceDocStats | null {
   return value as SourceDocStats;
 }
 
+/**
+ * What a reader can do with the documents in scope.
+ *
+ *   total    = withFile + noFile
+ *   withFile = isPublic + isPrivate
+ *   isPublic = redacted + publisherLink + notYetRedacted
+ *
+ * - redacted: we publish our own copy with personal details removed.
+ * - publisherLink: we link the file on the issuing body's own website.
+ * - notYetRedacted: our copy is public but not redacted yet. Normally 0; the
+ *   section names it only when it isn't, so the sum stays honest.
+ * - isPrivate: the file is held back (staff only) until it can be redacted.
+ */
+export interface AccessCounts {
+  total: number;
+  noFile: number;
+  withFile: number;
+  isPublic: number;
+  isPrivate: number;
+  redacted: number;
+  publisherLink: number;
+  notYetRedacted: number;
+}
+
+export function accessCounts(block: SourceDocBlock): AccessCounts {
+  const { redacted, withheld, not_yet_redacted, publisher_hosted, no_file } = block.pdf;
+  const isPublic = redacted + publisher_hosted + not_yet_redacted;
+  return {
+    total: block.total,
+    noFile: no_file,
+    withFile: isPublic + withheld,
+    isPublic,
+    isPrivate: withheld,
+    redacted,
+    publisherLink: publisher_hosted,
+    notYetRedacted: not_yet_redacted,
+  };
+}
+
 /** Share of `whole`, rounded DOWN to one decimal so a gap never rounds away. */
 export function sharePct(part: number, whole: number): number {
   if (!whole || whole <= 0) return 0;
   return Math.floor((part / whole) * 1000) / 10;
-}
-
-export interface Segment<K extends string> {
-  key: K;
-  count: number;
-  pct: number;
-}
-
-/**
- * Counts in a fixed display order, with each share of the total. Missing keys
- * count as 0 so an optional sub-breakdown the API has not shipped yet does not
- * throw; zero rows are kept (a 0 is a fact worth showing) unless `dropZero`.
- */
-export function segments<K extends string>(
-  counts: Partial<Record<K, number>> | undefined,
-  order: readonly K[],
-  total: number,
-  dropZero = false,
-): Segment<K>[] {
-  return order
-    .map((key) => {
-      const count = isCount(counts?.[key]) ? (counts?.[key] as number) : 0;
-      return { key, count, pct: sharePct(count, total) };
-    })
-    .filter((s) => !dropZero || s.count > 0);
-}
-
-/** The four named groups in their fixed order; absent ones read as zeros. */
-export function groupRows(block: SourceDocBlock): GroupRow[] {
-  return DOC_GROUPS.map(
-    (group) =>
-      block.by_group.find((row) => row?.group === group) ?? {
-        group,
-        total: 0,
-        with_text: 0,
-        redacted_pdf: 0,
-        withheld: 0,
-      },
-  );
 }
 
 /**

@@ -1588,7 +1588,8 @@
         "order": "Order",
         "unknown": "Court order"
       }
-    }
+    },
+    "futureDate": "The court's record shows a future date ({{raw}}); likely a typo in the court register."
   },
   "dataQuality": {
     "title": "Data Quality & Coverage",
@@ -1767,7 +1768,9 @@
       "showRecentYears": "Show recent years only",
       "legendLabel": "Case volume",
       "legendLow": "fewer",
-      "legendHigh": "more"
+      "legendHigh": "more",
+      "futureYears_one": "{{n}} court record has a filing year in the future ({{years}}). It looks like a typo in the court's own register, so the chart leaves it out. We keep the date as the court wrote it.",
+      "futureYears_other": "{{n}} court records have a filing year in the future ({{years}}). These look like typos in the court's own register, so the chart leaves them out. We keep the dates as the court wrote them."
     },
     "honesty": {
       "heading": "How solid is this data?",
@@ -1875,8 +1878,9 @@
     "errorTitle": "The figures didn't load",
     "eyebrow": "Open data",
     "sourceDocs": {
-      "heading": "Source documents: redaction and readable text",
-      "description": "Our documents can contain personal numbers such as citizenship, bank account and phone numbers. So instead of the original we publish a copy with those numbers covered, and we make each document's text searchable and readable. This shows how far that work has got.",
+      "heading": "Source documents: published only after personal information is redacted",
+      "intro": "The Government of Nepal and other sources publish many documents that contain people's personal details, such as citizenship numbers and bank account numbers.",
+      "introOurs": "Jawafdehi goes one step further: we redact that personal information before we publish a document.",
       "asOf": "Figures as of {{date}}",
       "scope": {
         "label": "Which documents to count",
@@ -1884,88 +1888,30 @@
         "archive": "The whole archive",
         "publishedNote": "Documents attached as evidence to {{cases}} published cases"
       },
-      "redaction": {
-        "heading": "Redaction of personal details",
-        "summary": "Of {{total}} documents, {{redacted}} are published as a redacted copy and {{withheld}} are withheld."
-      },
-      "pdf": {
-        "redacted": "Published as a redacted copy",
-        "withheld": "Withheld, original for staff only",
-        "not_yet_redacted": "Not redacted yet, original still public",
-        "publisher_hosted": "Publisher's own link only",
-        "no_file": "No file"
-      },
-      "redactedBy": {
-        "automatic": "Redacted automatically",
-        "converted": "Converted from Word, an image or a web page, then redacted",
-        "staff_hand_redacted": "Redacted by hand by staff",
-        "reviewed_no_redaction_needed": "Reviewed, nothing needed covering"
-      },
-      "withheldReason": {
-        "awaiting_redaction": "Waiting to be redacted",
-        "needs_hand_redaction": "Could not be redacted automatically, needs a person",
-        "unreadable": "File could not be opened or read",
-        "oversized": "File too large"
-      },
-      "transcript": {
-        "heading": "Text copy (transcript)",
-        "redacted": "Published redacted",
-        "withheld": "Withheld, staff only",
-        "none": "No text copy"
-      },
-      "text": {
-        "heading": "Readable text (OCR)",
-        "summary": "We hold the text of {{part}} of {{total}} documents.",
-        "barLabel": "Text available for {{pct}} of documents",
-        "byKind": "How the text was obtained",
-        "without": "{{n}} documents have no text yet."
-      },
-      "kind": {
-        "pdf_text_layer": "The PDF's own text layer",
-        "pdf_ocr": "Scanned PDF, read by OCR",
-        "word": "From a Word file",
-        "image": "From an image",
-        "web_page": "From a web page or text file",
-        "pdf_unrecorded": "PDF, method not recorded",
-        "other": "Other"
-      },
-      "groups": {
-        "heading": "Key documents",
-        "type": "Document",
-        "total": "Count",
-        "withText": "With text",
-        "redacted": "Redacted copy",
-        "withheld": "Withheld"
-      },
-      "group": {
-        "court_order": "Court orders and verdicts",
-        "charge_sheet": "Charge sheets",
-        "ciaa_press_release": "CIAA press releases",
-        "police_press_release": "Police press releases"
+      "access": {
+        "total": {
+          "archive": "Documents in the archive",
+          "published_cases": "Documents attached to published cases"
+        },
+        "withFile": "With a source file (PDF etc.)",
+        "ofTotal": "{{pct}} of all",
+        "noFile": "The other {{n}} are records without a file, details only.",
+        "public": "Public: anyone can open",
+        "ofWithFile": "{{pct}} of those with a file",
+        "publicRedacted": "{{n}} published by us with personal information redacted",
+        "publicPublisher": "{{n}} on the issuing body's own website, which we link to",
+        "publicNotYet": "{{n}} our copy, not yet redacted",
+        "private": "Private for now: restricted access",
+        "privateNote": "These become public once personal information is redacted. Until then, the document's title and details are shown.",
+        "barLabel": "Of {{withFile}} with a source file, {{public}} are public and {{private}} private for now",
+        "legendPublic": "Public",
+        "legendPrivate": "Private for now"
       },
       "explain": {
-        "heading": "What these mean",
-        "redacted": {
-          "term": "Redacted copy",
-          "body": "A copy of the original with personal numbers such as citizenship, bank account and phone numbers covered by black boxes. Facts such as names, posts, dates and amounts stay as they are."
-        },
-        "withheld": {
-          "term": "Withheld",
-          "body": "A document we could not yet redact reliably, or have not redacted yet. Only staff can open the original file. The file goes public once a redacted copy exists; until then its title and description are shown."
-        },
-        "notYet": {
-          "term": "Not redacted yet",
-          "body": "Our copy of the original is still public and no redacted copy exists yet. Bringing this number down is the work in progress."
-        },
-        "publisher": {
-          "term": "Publisher's own link",
-          "body": "A link to the file on the issuing body's own website, such as the CIAA or a court. That is their publication, so we do not withhold it."
-        },
-        "text": {
-          "term": "Readable text",
-          "body": "Text taken from the document, which makes searching and quoting possible. Text from scanned documents comes from OCR (machine character recognition) and can contain errors."
-        },
-        "why": "Why? If a file we publish contains someone's personal numbers, we are the ones spreading them. So until a document can be redacted, we hold the file back."
+        "heading": "What does redacting personal information mean?",
+        "redacted": "We remove personal numbers such as citizenship, bank account and phone numbers from a document and publish that copy. Facts such as names, posts, dates and amounts stay as they are, so the case can still be checked.",
+        "private": "If we can't reliably remove the personal information from a file, we don't publish it, and only staff can open the original. If a file we publish still carried someone's personal numbers, we would be the ones spreading them.",
+        "publisher": "Some documents sit on the issuing body's own website, such as the CIAA or a court. Those are their publications, so we link to them."
       }
     }
   },

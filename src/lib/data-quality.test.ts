@@ -3,6 +3,8 @@ import {
   adSpanForBsYear,
   bsYearRows,
   bsYearWithAd,
+  currentBsYear,
+  futureBsYears,
   truncPct,
 } from "./data-quality";
 
@@ -27,6 +29,43 @@ describe("bsYearRows", () => {
 
   it("treats a missing field as no rows", () => {
     expect(bsYearRows(undefined)).toEqual([]);
+  });
+
+  it("drops years after the current BS year (court-register typos)", () => {
+    // 2026-11-29 is BS 2083 Mangsir; prod's snapshot carries 2680 and 2981.
+    const now = new Date("2026-11-29T06:00:00Z");
+    const rows = [
+      { bs_year: 2082, count: 4 },
+      { bs_year: 2083, count: 5 },
+      { bs_year: 2680, count: 1 },
+      { bs_year: 2981, count: 1 },
+    ];
+    expect(bsYearRows(rows, now).map((r) => r.bs_year)).toEqual([2082, 2083]);
+  });
+});
+
+describe("currentBsYear", () => {
+  it("turns at Baishakh 1 in Nepal time, not on 1 January", () => {
+    expect(currentBsYear(new Date("2026-04-13T12:00:00Z"))).toBe(2082); // Chaitra 31
+    expect(currentBsYear(new Date("2026-04-14T06:00:00Z"))).toBe(2083); // Baishakh 1
+  });
+});
+
+describe("futureBsYears", () => {
+  it("lists the left-out years with counts summed across court levels", () => {
+    const now = new Date("2026-11-29T06:00:00Z");
+    const matrix = [
+      { court__court_type: "high", bs_year: 2083, count: 9 },
+      { court__court_type: "high", bs_year: 2981, count: 1 },
+      { court__court_type: "high", bs_year: 2680, count: 1 },
+      { court__court_type: "supreme", bs_year: 2981, count: 2 },
+    ];
+    expect(futureBsYears(matrix, now)).toEqual([
+      { bs_year: 2680, count: 1 },
+      { bs_year: 2981, count: 3 },
+    ]);
+    expect(futureBsYears([{ bs_year: 2083, count: 1 }], now)).toEqual([]);
+    expect(futureBsYears(undefined, now)).toEqual([]);
   });
 });
 
