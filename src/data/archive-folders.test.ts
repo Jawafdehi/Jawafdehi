@@ -74,6 +74,7 @@ describe("archive folder tree", () => {
       "Laws",
       "News",
       "International",
+      "Non-Resident Nepali Association (NRNA)",
       "Others",
     ]);
     expect(withUnfiled(catalogue, "ne").map((folder) => nodeName(folder, "ne"))).toEqual([
@@ -83,6 +84,7 @@ describe("archive folder tree", () => {
       "कानुन",
       "समाचार",
       "अन्तर्राष्ट्रिय",
+      "गैरआवासीय नेपाली संघ",
       "अन्य",
     ]);
   });
@@ -505,5 +507,88 @@ describe("a folder opens as the archive search", () => {
     expect(acts?.kind).toBe("law-act");
     expect(acts?.name.en).toMatch(/· Acts$/);
     expect(archiveSeriesBySlug("no-such-shelf")).toBeUndefined();
+  });
+});
+
+describe("the Non-Resident Nepali Association folder", () => {
+  const folders = [
+    ...DEFAULT_FOLDERS.filter((folder) => folder.key !== "nrna" && folder.key !== "others"),
+    { key: "nrna", name: { en: "Non-Resident Nepali Association (NRNA)", ne: "गैरआवासीय नेपाली संघ" } },
+    { key: "others", name: { en: "Others", ne: "अन्य" } },
+  ];
+  const classified = [
+    { bucket: "nrna-finance", count: 43 },
+    { bucket: "nrna-election", count: 20 },
+    { bucket: "nrna-statute", count: 9 },
+  ];
+  const nrna = (series?: { bucket: string; count: number }[], folder = "nrna") => ({
+    source: "nrna",
+    name: { en: "Non-Resident Nepali Association (NRNA)", ne: "गैरआवासीय नेपाली संघ" },
+    publisher: { en: "Non-Resident Nepali Association", ne: "गैरआवासीय नेपाली संघ" },
+    labelled: true,
+    count: 105,
+    folder,
+    subfolder: null,
+    ...(series ? { series } : {}),
+  });
+  const slugs = (nodes: readonly { slug: string }[]) => nodes.map((node) => node.slug);
+
+  it("is a top-level folder holding the kinds directly, empty kinds hidden", () => {
+    const tree = withUnfiled({ ready: true, folders, sources: [nrna(classified)] });
+    const folder = tree.find((entry) => entry.slug === "nrna")!;
+    expect(nodeName(folder, "ne")).toBe("गैरआवासीय नेपाली संघ");
+    expect(nodeName(folder, "en")).toBe("Non-Resident Nepali Association (NRNA)");
+    // No NCC documents yet, so no NCC sub-folder.
+    expect(slugs(folder.children).sort()).toEqual(["nrna-elections", "nrna-finance", "nrna-reports", "nrna-statutes"]);
+    expect(findLeafChain(tree, (leaf) => leaf.slug === "nrna-elections")!.map((node) => node.slug)).toEqual([
+      "nrna",
+      "nrna-elections",
+    ]);
+    expect(validPath(tree, ["nrna"])).toEqual(["nrna"]);
+  });
+
+  it("counts every NRNA document exactly once", () => {
+    const catalogue = { ready: true, folders, sources: [nrna(classified)] };
+    const folder = withUnfiled(catalogue).find((entry) => entry.slug === "nrna")!;
+    expect(nodeCount(folder, catalogue)).toBe(105);
+    const reports = folder.children.find((child) => child.slug === "nrna-reports")!;
+    expect(nodeCount(reports, catalogue)).toBe(33);
+    expect(nodeCount(withUnfiled(catalogue).find((entry) => entry.slug === "others")!, catalogue)).toBe(0);
+  });
+
+  it("shows one \"All documents\" sub-folder before the documents are classified", () => {
+    const catalogue = { ready: true, folders, sources: [nrna()] };
+    const folder = withUnfiled(catalogue).find((entry) => entry.slug === "nrna")!;
+    expect(folder.children).toHaveLength(1);
+    expect(folder.children[0].slug).toBe("nrna-reports");
+    expect(nodeName(folder.children[0], "en")).toBe("All documents");
+    expect(nodeCount(folder, catalogue)).toBe(105);
+  });
+
+  it("draws every sub-folder while the counts are loading", () => {
+    const folder = withUnfiled({ ready: false, folders, sources: [nrna()] }).find((entry) => entry.slug === "nrna")!;
+    expect(folder.children).toHaveLength(5);
+  });
+
+  it("is one office in Others while the API still files it there", () => {
+    const catalogue = { ready: true, folders: folders.filter((folder) => folder.key !== "nrna"), sources: [nrna(classified, "others")] };
+    const tree = withUnfiled(catalogue);
+    expect(slugs(tree)).not.toContain("nrna");
+    const chain = findLeafChain(tree, (leaf) => leaf.slug === "nrna-finance")!;
+    expect(chain.map((node) => node.slug)).toEqual(["others", "nrna", "nrna-finance"]);
+    expect(nodeCount(tree.find((entry) => entry.slug === "others")!, catalogue)).toBe(105);
+  });
+
+  it("opens each sub-folder as a series search, named with the association", () => {
+    expect(leafHref(shelfLeafBySlug("nrna-elections")!)).toBe("/search?type=material&series=nrna-elections");
+    expect(archiveSeriesBySlug("nrna-finance")!.name.en).toBe("Non-Resident Nepali Association (NRNA) · Audits and finance");
+    expect(archiveSeriesBySlug("nrna-reports")!.kindExclude).toEqual(["nrna-statute", "nrna-election", "nrna-finance", "nrna-ncc"]);
+  });
+
+  it("leaves ARCHIVE_SHELVES untouched", () => {
+    const before = JSON.stringify(ARCHIVE_SHELVES);
+    withUnfiled({ ready: true, folders, sources: [nrna()] });
+    withUnfiled({ ready: true, folders, sources: [nrna(classified)] });
+    expect(JSON.stringify(ARCHIVE_SHELVES)).toBe(before);
   });
 });

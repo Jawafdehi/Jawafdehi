@@ -55,7 +55,7 @@ describe("SourcesSummary", () => {
     const summary = await screen.findByText(/dataQuality.materialsBySource.summary/);
     expect(summary.textContent).toContain('"total":"3,63,169"');
     expect(summary.textContent).toContain('"sources":"7"');
-    expect(summary.textContent).toContain('"folders":"7"');
+    expect(summary.textContent).toContain('"folders":"8"');
 
     // Every top-level folder of the /materials archive, in its fixed order, with its
     // live count, each linking into that folder in place.
@@ -70,6 +70,7 @@ describe("SourcesSummary", () => {
       "Laws0",
       "News0",
       "International0",
+      "Non-Resident Nepali Association (NRNA)0",
       "Others0",
     ]);
     expect(screen.getByRole("link", { name: /Government bodies/ }).getAttribute("href")).toBe(

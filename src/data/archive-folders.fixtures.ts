@@ -54,6 +54,8 @@ export const PRODUCTION_FOLDERS: Record<string, readonly [string, string?]> = {
   us_sec: ["international"],
   us_doj: ["international"],
   document: ["others"],
+  // Its own folder from JawafdehiAPI migration 0022 (28 Nov 2026).
+  nrna: ["nrna"],
 };
 
 /** A catalogue row with the folder production gives its source (others if unknown). */
