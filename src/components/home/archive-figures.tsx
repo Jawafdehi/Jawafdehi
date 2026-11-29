@@ -42,7 +42,13 @@ export function ArchiveFigures(props: Readonly<ArchiveFiguresProps>) {
         <Link
           key={label}
           to={href}
-          className="group block rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 "
+          // A ruled line over each figure, like the columns of a register; the
+          // money figure's rule takes the accent, as its number does. The rule
+          // darkens on hover, so the whole column reads as the link.
+          className={cn(
+            "group block border-t pt-5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2",
+            highlight ? "border-accent/70 hover:border-accent" : "border-border hover:border-primary/60",
+          )}
         >
           <p
             className={cn(

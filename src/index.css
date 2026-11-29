@@ -733,6 +733,20 @@ html[data-site="np"] [data-site-variant="org"] {
   }
 }
 
+/* LightHero's diamond field (components/ui/light-hero.tsx). The shader fills
+   the hero box, so on a short hero (/new-cases, a form page) its warp shape
+   met the hero's bottom edge as a hard horizontal cut and looked sliced in
+   half. Fade it out toward the words (left) AND toward the hero's top and
+   bottom edges, so it always ends softly whatever the hero's height. */
+.light-hero-field {
+  -webkit-mask-image: linear-gradient(to left, #000 35%, transparent),
+    linear-gradient(to bottom, transparent 0%, #000 22%, #000 62%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to left, #000 35%, transparent),
+    linear-gradient(to bottom, transparent 0%, #000 22%, #000 62%, transparent 100%);
+  mask-composite: intersect;
+}
+
 /* <SiteOnly inline> (src/components/SiteOnly.tsx): a variant inside running
    text, e.g. a per-host email address, stays inline when shown. */
 html[data-site="np"] [data-site-variant="np"][data-site-inline] {
