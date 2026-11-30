@@ -1069,11 +1069,19 @@ async function handleAuthorMetaFallback(
 // 10 ms. Workers Paid bills CPU time only, never time spent waiting on the API.
 // --------------------------------------------------------------------------
 
-const DEFAULT_EDGE_API_TIMEOUT_MS = 4000;
-const DEFAULT_EDGE_DEADLINE_MS = 8000;
-// After a render timed out, the meta fallback's own API call gets this long:
-// the API has just failed to answer once, so do not wait another 4 s on it.
-const FALLBACK_AFTER_TIMEOUT_MS = 1500;
+// Sized for a cold page on a busy API, not for the median. A page nobody has
+// rendered yet has no cached copy to fall back to, so a timed-out render ends as
+// a 503 to the crawler. Measured 2026-11-30: the API answers an edge court-case
+// read in ~180 ms (p50) and ~0.9 s (p99), but while a rollout or CPU-heavy share
+// cards share the pods a single read took 2.0-3.4 s server-side, past the old
+// 4 s per-call budget once transit is added, and ~5% of cold court-case pages
+// 503'd. Crawlers wait; a reader waits only on a cold page during that window.
+const DEFAULT_EDGE_API_TIMEOUT_MS = 7000;
+const DEFAULT_EDGE_DEADLINE_MS = 12000;
+// After a render timed out, the meta fallback's own API call gets this long. It
+// is the last chance to answer 200 instead of 503, so it gets a real budget, but
+// less than a render: the API has just failed to answer once.
+const FALLBACK_AFTER_TIMEOUT_MS = 4000;
 // Retry-After on a record page served with no record data (see the 503 below).
 const RECORD_UNAVAILABLE_RETRY_AFTER_SECONDS = 120;
 // Purge bodies are a list of at most 100 short tags.

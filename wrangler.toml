@@ -53,8 +53,9 @@ type = "worker"
 EDGE_SSR = "on"
 # Per API call while rendering, and for the whole render. On a timeout the
 # cached copy is served if there is one, else the meta-injection shell.
-EDGE_SSR_API_TIMEOUT_MS = "4000"
-EDGE_SSR_DEADLINE_MS = "8000"
+# Sized for a cold page on a busy API (see DEFAULT_EDGE_API_TIMEOUT_MS in worker.ts).
+EDGE_SSR_API_TIMEOUT_MS = "7000"
+EDGE_SSR_DEADLINE_MS = "12000"
 # Secrets, set with `wrangler secret put` (never committed):
 #   EDGE_API_CLIENT_ID, EDGE_API_CLIENT_SECRET  sa-prerender client credentials
 #                                               (optional; anonymous without)

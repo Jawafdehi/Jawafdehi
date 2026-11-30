@@ -111,4 +111,35 @@ describe("SSR of a court-case page", () => {
     expect(items[0]).toMatchObject({ position: 1, item: "https://jawafdehi.org/" });
     expect(items.at(-1)).toMatchObject({ name: "099-CR-9002" });
   });
+
+  it("asks for the hearings and parties without waiting for the core record", async () => {
+    // A cold render used to wait for the core response before asking for the
+    // sub-resources: a whole extra API round trip inside the edge deadline,
+    // which a busy API turned into a 503 for the crawler. Here the core answer
+    // is held back until both sub-resource requests have been made; the old
+    // sequential code never makes them, so the core is never released and the
+    // render stalls until the guard below fails it.
+    const base = httpGet.getMockImplementation()!;
+    const asked = new Set<string>();
+    let release: () => void = () => {};
+    const bothAsked = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    httpGet.mockImplementation(async (url: string, config?: unknown) => {
+      if (/\/hearings$/.test(url)) asked.add("hearings");
+      if (/\/entities$/.test(url)) asked.add("entities");
+      if (asked.size === 2) release();
+      if (/^\/api\/courtcases\/[^/]+\/[^/]+\/$/.test(url)) {
+        await Promise.race([
+          bothAsked,
+          new Promise((_, reject) => setTimeout(() => reject(new Error("core held: sub-resources not asked in parallel")), 2000)),
+        ]);
+      }
+      return base(url, config);
+    });
+
+    const { html } = await renderCourtCase();
+    expect([...asked].sort()).toEqual(["entities", "hearings"]);
+    expect(html).toContain("099-CR-9002");
+  });
 });

@@ -403,9 +403,13 @@ async function prefetch(
       queryKey: ['datalake-courtcase', court, caseNumber],
       queryFn: async () => {
         // Core must load; hearings/entities degrade to [] (mirrors
-        // getCourtCaseFull so SSR and client agree on cache shape).
-        const core = await http.get(`${base}/`).then((r) => r.data);
-        const [hearings, entities] = await Promise.all([
+        // getCourtCaseFull so SSR and client agree on cache shape). All three
+        // are asked at once: the sub-resources do not depend on the core
+        // response, and waiting for it first added a whole API round trip to
+        // every cold render, enough to push a busy-API render past the edge
+        // deadline (a 503 to the crawler).
+        const [core, hearings, entities] = await Promise.all([
+          http.get(`${base}/`).then((r) => r.data),
           getAllPages((u, c) => http.get(u, c), `${base}/hearings`).catch(() => []),
           getAllPages((u, c) => http.get(u, c), `${base}/entities`).catch(() => []),
         ]);
