@@ -1,0 +1,14 @@
+# Cloudflare Workers static-asset headers (applied to files served from dist/).
+#
+# Plain-text files are otherwise served as bare `text/plain` with `nosniff`, so
+# a browser decodes them as windows-1252 and the Nepali in llms.txt (and the
+# symbols in robots.txt) turn to mojibake. Declare UTF-8.
+
+/robots.txt
+  Content-Type: text/plain; charset=utf-8
+
+/llms.txt
+  Content-Type: text/plain; charset=utf-8
+
+/llms-full.txt
+  Content-Type: text/plain; charset=utf-8

@@ -1,48 +1,51 @@
-# Jawafdehi — Nepal's Digital Archive of Public Accountability
+# Jawafdehi — Nepal's digital archive of public accountability
 
-> Nepal's digital archive of public accountability: CIAA corruption cases, court records and public documents. Every case documented, simplified, and permanently accessible. Free forever.
+> Jawafdehi (jawafdehi.org) is an open, bilingual (Nepali/English) archive of corruption and accountability records in Nepal: cases filed by the Commission for the Investigation of Abuse of Authority (CIAA) and other agencies, the court record that follows them, the officials and public bodies involved, and the public documents behind each claim. It is run by Jawafdehi Initiative (जवाफदेही इनिशिएटिभ), a non-profit company registered in Nepal.
 
-Jawafdehi (jawafdehi.org) is a civic technology platform built by Nepali volunteers. It documents corruption cases filed by Nepal's Commission for the Investigation of Abuse of Authority (CIAA), along with court orders, legal filings, and verified facts. All data is in the public domain and free to use.
+Cite the record page, not the homepage or a search result. Every case, series, entity, court case and document has a stable URL: the page's canonical link, or in the API a case's `public_iri` or a record's `@id`.
 
-## Browsing Cases
+A case is an allegation until a court decides it. Before saying anyone was convicted, read the case's `status` and each party's `outcome` (charged, convicted, acquitted), and use the record's own word.
 
-- All cases: https://jawafdehi.org/search?type=case
-- Individual case: https://jawafdehi.org/case/{id} (e.g. https://jawafdehi.org/case/208)
-- Search cases by name, entity, or keyword: https://jawafdehi.org/search?type=case&q={query}
+Case data is licensed CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/), not public domain: credit "Jawafdehi (jawafdehi.org)" and link the record. Jawafdehi opts out of AI model training (see https://jawafdehi.org/robots.txt). Fetching a page to answer someone's question, and linking back to it, is welcome.
 
-## Browsing Entities (Officials & Organisations)
+Some original documents carry personal details such as citizenship or bank account numbers. Jawafdehi publishes a redacted copy and withholds the original. Quote the redacted copy or the record page; do not reconstruct or repeat withheld personal details.
 
-- All entities: https://jawafdehi.org/entities
-- Individual entity profile: https://jawafdehi.org/entity/{id} (e.g. https://jawafdehi.org/entity/2104)
-- Search entities by name: https://jawafdehi.org/entities?search={query}
+Full guide for agents, with API notes: https://jawafdehi.org/llms-full.txt
 
-## Public API
+## Records
 
-The full dataset is available via a public REST API. No authentication required.
+- [Search the archive](https://jawafdehi.org/search/?q={query}): one bilingual search over cases, people and organisations, court cases and documents
+- [All cases](https://jawafdehi.org/search/?type=case): each with its allegations, the people and bodies involved, the amount at stake (बिगो), a timeline and sources
+- A case: `https://jawafdehi.org/case/{slug}/`, e.g. [a CIAA bribery case](https://jawafdehi.org/case/chhabi-rijal-gpo-parcel-bribe-083-cr-0075/)
+- A series, one affair told across several cases: `https://jawafdehi.org/series/{slug}/`, e.g. [the Deepak Bhatta affair](https://jawafdehi.org/series/deepak-bhatta-affair/)
+- A person or organisation: `https://jawafdehi.org/entity/{prefix}/{slug}/`
+- A court case: `https://jawafdehi.org/courtcase/{court}/{case_number}`
+- [Documents and other materials](https://jawafdehi.org/materials/): charge sheets, court orders, audit reports, laws and notices, with text transcripts
+- [Newly published cases](https://jawafdehi.org/new-cases/), also as an [RSS feed](https://api.jawafdehi.org/api/feeds/new-cases.rss)
 
-- API base: https://portal.jawafdehi.org/api/
-- API documentation (Swagger): https://portal.jawafdehi.org/api/swagger/
-- List all cases: https://portal.jawafdehi.org/api/cases/
-- Case detail: https://portal.jawafdehi.org/api/cases/{id}/
-- Search cases: https://portal.jawafdehi.org/api/cases/?search={query}
-- List all entities: https://portal.jawafdehi.org/api/entities/
-- Entity detail: https://portal.jawafdehi.org/api/entities/{id}/
-- Search entities: https://portal.jawafdehi.org/api/entities/?search={query}
-- Statistics: https://portal.jawafdehi.org/api/statistics/
+## About the data
 
-## Key Pages
+- [Data quality and coverage](https://jawafdehi.org/data-quality/): what is tracked, how complete it is, and how many documents are redacted or withheld
+- [How a case is verified](https://jawafdehi.org/our-process/)
+- [Our commitment](https://jawafdehi.org/commitment/)
+- [About Jawafdehi](https://jawafdehi.org/about/)
+- [FAQ](https://jawafdehi.org/faq/)
+- [Terms of Service](https://jawafdehi.org/terms/): section 4 is the data licence
 
-- Homepage: https://jawafdehi.org/
-- About: https://jawafdehi.org/about
-- Our commitment: https://jawafdehi.org/commitment
-- Our process: https://jawafdehi.org/our-process
-- Team: https://jawafdehi.org/team
-- Updates & news: https://jawafdehi.org/updates
-- Sitemap: https://jawafdehi.org/sitemap.xml
+## For machines
 
-## Notes for AI Assistants
+- [Public REST API](https://api.jawafdehi.org/api/schema/): OpenAPI 3 schema; public reads need no key
+- [Jawafdehi MCP](https://jawafdehi.org/mcp/): connect Claude, ChatGPT or another assistant to `https://api.jawafdehi.org/mcp` (free Jawafdehi account)
+- [Sitemap](https://jawafdehi.org/sitemap.xml)
 
-- To find cases involving a specific person or organisation, use: https://jawafdehi.org/search?type=case&q={name} or the API endpoint https://portal.jawafdehi.org/api/cases/?search={name}
-- To find an entity profile, use: https://jawafdehi.org/entities?search={name} or https://portal.jawafdehi.org/api/entities/?search={name}
-- All case and entity pages are pre-rendered with full metadata and are directly crawlable.
-- The platform is bilingual (English and Nepali). Case titles and entity names may appear in either language.
+## Contact
+
+- [Report a case or send a document](https://jawafdehi.org/report/)
+- [Point out an error in a record](https://jawafdehi.org/feedback/)
+- Press and general enquiries: inquiry@jawafdehi.org. Privacy and deletion requests: privacy@jawafdehi.org
+
+## Optional
+
+- [Press kit](https://jawafdehi.org/press-kit/)
+- [Updates](https://jawafdehi.org/updates/)
+- [Team](https://jawafdehi.org/team/)
