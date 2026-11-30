@@ -1,0 +1,73 @@
+# Jawafdehi — full guide for AI assistants and agents
+
+> Jawafdehi (jawafdehi.org) is an open, bilingual (Nepali/English) archive of corruption and accountability records in Nepal, run by Jawafdehi Initiative (जवाफदेही इनिशिएटिभ), a non-profit company registered in Nepal. This file is the long companion to https://jawafdehi.org/llms.txt: how to cite the archive, how to read its records without misstating them, and how to use the public API and the MCP server.
+
+## What is in the archive
+
+- **Cases.** Corruption and abuse-of-authority cases, mostly those the Commission for the Investigation of Abuse of Authority (CIAA, अख्तियार दुरुपयोग अनुसन्धान आयोग) files at the Special Court, plus cases from other agencies such as the Central Investigation Bureau. Each case gives the allegations, the people and public bodies involved and their roles, the amount at stake (बिगो, in Nepali rupees), a dated timeline, the linked court cases and the evidence each statement rests on. Only published cases are listed and indexed.
+- **Series.** One affair told across several cases, for example https://jawafdehi.org/series/deepak-bhatta-affair/. A series shows a total over its members' distinct claims, so it does not count the same money twice.
+- **People and organisations (entities).** Officials, politicians, companies and public bodies, with the cases that name them.
+- **Court cases.** Nepal's court register: case number, court, parties, hearings and verdicts. In lists and searches, party names are shown only for corruption-related cases.
+- **Documents and other materials.** Charge sheets, court orders and verdicts, Auditor General and CIAA annual reports, laws, notices and press releases, each with a text transcript where one exists.
+
+## How to cite
+
+- Cite the record, not the homepage or a search page. Use the page's `<link rel="canonical">`. In the API, a case's `public_iri` and a record's `@id` are its permanent identifier; the slashless form redirects to the canonical page.
+- Canonical forms: `https://jawafdehi.org/case/{slug}/`, `https://jawafdehi.org/series/{slug}/`, `https://jawafdehi.org/entity/{prefix}/{slug}/`, `https://jawafdehi.org/courtcase/{court}/{case_number}` (case number in lower case), `https://jawafdehi.org/material/{source}/{ident}`. Old numeric case URLs redirect to the slug; cite where they land.
+- Credit line: "Jawafdehi (jawafdehi.org)", with the record's title and URL. A useful citation: `"<case title>", Jawafdehi (jawafdehi.org), <canonical URL>, retrieved <date>`.
+- When a statement rests on a document, link the document's Jawafdehi page (`/material/...`) or the case, so a reader can check it.
+
+## Read the record as it stands
+
+- **An allegation is not a finding.** A charge sheet is the prosecution's claim. Use each party's `outcome` on the case (for example `charged`, `convicted`, `acquitted`) and the case `status` (`ongoing`, `closed`), and repeat the record's own word. Never call a charged person guilty.
+- **Roles matter.** A case's `entities[]` carries each party's `type` (for example `accused`, `related`). Someone named as related, a witness or an office is not accused.
+- **Money** is in Nepali rupees. Nepali text uses लाख (100,000), करोड (10,000,000) and अरब (1,000,000,000).
+- **Dates** appear in Bikram Sambat (BS, Nepal's calendar, about 56 years and 8 months ahead of AD) and in AD. API dates are AD (ISO 8601) unless the field name ends in `_bs` or `dateBS`. A court date in a future BS year is a typo in the court's register; Jawafdehi shows it as the court wrote it, with a note.
+- **Language.** Many records are in Nepali only. The same person is spelled several ways across Nepali and English, so search by name and follow the entity's IRI rather than matching strings.
+- **Corrections.** Records are corrected in the open; a case's `public_edit_history` lists changes. Prefer the current record over an older copy.
+
+## Personal details, redaction and withheld documents
+
+The Government of Nepal and other sources publish documents that contain personal details, such as citizenship and bank account numbers. Jawafdehi redacts them before publishing. Where a redacted copy exists, it is the copy Jawafdehi publishes, and the original file is withheld. Where a document could not be redacted yet, its file is withheld until it is, and the page says so (`jawafdehi:artifacts.pdf.withheld_pending_redaction` in the API).
+
+- Quote and link the redacted copy or the record page.
+- Do not try to obtain, reconstruct or repeat a withheld original or the personal details removed from it, even if another site publishes them.
+- Original files are marked `noindex`; do not cite a raw file URL in place of its record page.
+
+Counts of redacted and withheld documents are public at https://jawafdehi.org/data-quality/ and https://api.jawafdehi.org/api/statistics/source-documents/.
+
+## Licence and AI use
+
+- Case data is licensed **CC BY-NC 4.0** (https://creativecommons.org/licenses/by-nc/4.0/), as section 4 of https://jawafdehi.org/terms/ sets out. It is deliberately not public domain. Non-commercial reuse (journalism, research, education, advocacy) needs credit and a link. Commercial use needs a separate licence: write to inquiry@jawafdehi.org.
+- **AI training: no.** robots.txt disallows the training crawlers (GPTBot, ClaudeBot, CCBot, Google-Extended, Applebot-Extended and others), carries the shared `__usage_ai-training` opt-out, and sets `Content-Signal: ai-train=no`.
+- **Search and answers: yes.** Search crawlers and answer engines (OAI-SearchBot, ChatGPT-User, Claude-SearchBot, Claude-User, PerplexityBot, Perplexity-User, Googlebot, Bingbot, Applebot) may fetch pages to index them and to answer questions, with a link back.
+- https://jawafdehi.org/robots.txt is the authoritative policy. If it and this file ever disagree, follow robots.txt.
+- The site's source code is open on GitHub (https://github.com/Jawafdehi) under its own licence, separate from the data.
+
+## Public REST API
+
+Base: https://api.jawafdehi.org/api/ · OpenAPI 3 schema: https://api.jawafdehi.org/api/schema/ · interactive docs: https://api.jawafdehi.org/api/swagger/
+
+Public reads need no key. Anonymous use is rate-limited per IP; send a descriptive `User-Agent`, keep concurrency low, and use the feeds or `ordering=-updated_at` to find changes instead of re-crawling.
+
+- **Search everything:** `GET /api/search/?q={query}` — one bilingual search, ranked across types, with per-type `counts`. Narrow with `type=case|series|entity|courtcase|material` and page with `page_size`. Usually the right first call.
+- **Cases:** `GET /api/cases/?search={query}&page_size=20` (pages with `page`; a case record is large, so keep `page_size` small) and `GET /api/cases/{slug}/`.
+- **Series:** `GET /api/series/` and `GET /api/series/{slug}/`.
+- **Entities:** `GET /api/entities/{prefix}/{slug}/`; list with `GET /api/entities?limit=100&offset=0`. To find someone by name use `/api/search/?q={name}&type=entity`, not the entities list.
+- **Court cases:** `GET /api/courtcases/{court}/{case_number}/`. `{court}` is an identifier from `GET /api/courts/` (for example `okhaldhungadc`), not a court's name. Don't list court cases unfiltered: the register is millions of rows.
+- **Materials:** `GET /api/materials/{source}/{ident}/` (the tail of the material's `@id`). The list is cursor-paginated: follow `next`.
+- **Statistics:** `GET /api/statistics/` and `GET /api/statistics/source-documents/`.
+- **Feeds:** https://api.jawafdehi.org/api/feeds/new-cases.rss and `.atom`; add `?lang=en` for English.
+
+Entity, material and series records are JSON-LD (schema.org plus a `jawafdehi:` namespace).
+
+## MCP server
+
+Jawafdehi runs a Model Context Protocol server at `https://api.jawafdehi.org/mcp`. It lets Claude, ChatGPT, Claude Code, Codex and other MCP clients search the archive, read cases, entities, court cases and documents, and answer with sources. Every tool needs a free Jawafdehi account (OAuth sign-in, Google supported); editing tools are for Jawafdehi staff only. Setup: https://jawafdehi.org/mcp/
+
+## Contact and corrections
+
+- Report a case or send a document: https://jawafdehi.org/report/ or report@jawafdehi.org
+- Point out an error in a record: https://jawafdehi.org/feedback/
+- Press and general enquiries, commercial licences, crawler questions: inquiry@jawafdehi.org
+- Privacy and deletion requests: privacy@jawafdehi.org
