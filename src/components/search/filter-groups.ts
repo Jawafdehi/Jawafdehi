@@ -91,11 +91,17 @@ export function filterGroupsFor(selectedType?: ArchiveSearchType) {
       // one off the combined view. Enabling it there is a one-line change if
       // "everything about Kathmandu" turns out to be worth losing materials
       // for.
+      //
+      // Documents gained it with the charge-sheet metadata (API
+      // `materials.charge_sheet_metadata`): Attorney-General charge sheets now
+      // carry their district, so on the Documents tab a district narrows to the
+      // charge sheets filed there. Visible on that tab, so not a hidden cut.
       if (name === "district" || name === "province") {
         return (
           selectedType === "courtcase" ||
           selectedType === "case" ||
-          selectedType === "entity"
+          selectedType === "entity" ||
+          selectedType === "material"
         );
       }
       // Document type is scoped the same way, and for the same reason: only

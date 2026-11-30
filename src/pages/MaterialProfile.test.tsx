@@ -57,6 +57,43 @@ const material = (extra: Record<string, unknown>): Material =>
     ...extra,
   }) as Material;
 
+describe("MaterialProfile charge-sheet details", () => {
+  beforeEach(() => {
+    getMaterial.mockReset();
+  });
+
+  it("shows the extracted fields as labelled rows, never as raw keys", async () => {
+    getMaterial.mockResolvedValue(
+      material({
+        "jawafdehi:court": "भक्तपुर जिल्ला अदालत",
+        "jawafdehi:courtId": "bhaktapurdc",
+        "jawafdehi:caseSubject": "बैंकिङ्ग कसूर",
+        "jawafdehi:caseType": "BANKING_OFFENSE",
+        "jawafdehi:accused": ["राम बहादुर थापा"],
+        "jawafdehi:accusedComplete": false,
+        "jawafdehi:claimedAmountNPR": 250000,
+        "jawafdehi:autoMetadata": { "jawafdehi:court": "भक्तपुर जिल्ला अदालत" },
+        "jawafdehi:metadataProvenance": { "jawafdehi:court": { method: "regex" } },
+      }),
+    );
+    renderPage();
+    expect((await screen.findByTestId("charge-sheet-court")).textContent).toContain("भक्तपुर जिल्ला अदालत");
+    expect(screen.getByTestId("charge-sheet-accused").textContent).toContain("राम बहादुर थापा and others");
+    expect(screen.getByTestId("charge-sheet-amount").textContent).toContain("Rs 2.50 Lakh");
+    expect(screen.getByText(/extracted automatically/)).toBeTruthy();
+    for (const raw of ["Court Id", "Case Type", "Auto Metadata", "Metadata Provenance", "Accused Complete"]) {
+      expect(screen.queryByText(raw)).toBeNull();
+    }
+  });
+
+  it("adds nothing to a material without the fields", async () => {
+    getMaterial.mockResolvedValue(material({}));
+    renderPage();
+    await screen.findByText("Canonical ID");
+    expect(screen.queryByText(/extracted automatically/)).toBeNull();
+  });
+});
+
 const renderPage = () => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(

@@ -62,6 +62,11 @@ import {
 } from "@/lib/material-meta";
 import { ORIGINAL_DOCUMENT_REL } from "@/lib/original-document";
 import { LinkifiedText } from "@/components/LinkifiedText";
+import {
+  CHARGE_SHEET_KEYS,
+  ChargeSheetNote,
+  chargeSheetRows,
+} from "@/components/materials/ChargeSheetDetails";
 import { decodedUrl } from "@/lib/linkify";
 
 // ─── value helpers (a material is schema.org JSON-LD, same family as entities) ──
@@ -153,6 +158,9 @@ const HANDLED_KEYS = new Set([
   "jawafdehi:visibility",
   "jawafdehi:visibilityPolicy",
   "jawafdehi:indexable",
+  // Rendered by ChargeSheetDetails (labelled, lists, "and others") or internal
+  // to it (courtId, caseType code, provenance), never as raw generic rows.
+  ...CHARGE_SHEET_KEYS,
 ]);
 
 // ─── page ───────────────────────────────────────────────────────────────────
@@ -167,7 +175,7 @@ const ASIDE_ACTION =
   "h-auto min-h-11 w-full justify-start gap-3 rounded-full bg-muted px-5 py-2.5 text-left text-[15px] font-normal text-primary hover:bg-primary/[0.08] hover:text-primary active:scale-[0.98]";
 
 export default function MaterialProfile() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const params = useParams();
   const tail = params["*"] || "";
   const { data, isLoading, isError, error } = useQuery({
@@ -252,6 +260,12 @@ export default function MaterialProfile() {
     }
   }
 
+  const chargeSheet = chargeSheetRows(
+    data as Record<string, unknown> | undefined,
+    t as (key: string, fallback: string, opts?: Record<string, unknown>) => string,
+    i18n.language,
+  );
+
   // The head, built by the same module the edge uses — see @/lib/material-meta.
   const metaDescription = materialMetaDescription(data, displayName, typeLabel);
   const robots = materialRobots(data);
@@ -284,6 +298,16 @@ export default function MaterialProfile() {
               {typeLabel}
             </dd>
           </div>
+          {chargeSheet.map((row) => (
+            <div
+              key={`cs-${row.key}`}
+              data-testid={`charge-sheet-${row.key}`}
+              className="grid gap-1 py-4 md:grid-cols-[12rem_minmax(0,1fr)] md:gap-6"
+            >
+              <dt className="text-[15px] text-muted-foreground">{row.label}</dt>
+              <dd className="min-w-0 break-words text-base text-primary">{row.value}</dd>
+            </div>
+          ))}
           {detailRows.map((row) => (
             <div
               key={row.label}
@@ -332,6 +356,7 @@ export default function MaterialProfile() {
             </dd>
           </div>
         </dl>
+        {chargeSheet.length ? <ChargeSheetNote /> : null}
       </div>
     </div>
   ) : null;
