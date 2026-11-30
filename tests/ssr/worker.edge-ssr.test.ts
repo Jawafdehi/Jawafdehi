@@ -222,6 +222,32 @@ describe('edge SSR record pages', () => {
     expect(res.headers.get('X-Robots-Tag')).toBe('noindex');
   });
 
+  it('410s a withdrawn case (the API answered 410), noindex and no-store', async () => {
+    vi.spyOn(bundle, 'render').mockResolvedValue(renderResult([{ reason: 'withdrawn', status: 410 }]));
+    const env = makeEnv();
+    const { ctx } = makeCtx(env);
+
+    const res = await worker.fetch(new Request('https://jawafdehi.org/case/withdrawn-case/'), env, ctx);
+
+    expect(res.status).toBe(410);
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+    expect(res.headers.get('X-Robots-Tag')).toBe('noindex');
+    // The SPA shell, so the client renders the withdrawn message.
+    expect(await res.text()).toContain('<!doctype html>');
+  });
+
+  it('still 404s a case the API says does not exist', async () => {
+    vi.spyOn(bundle, 'render').mockResolvedValue(renderResult([{ reason: 'Not found', status: 404 }]));
+    const env = makeEnv();
+    const { ctx } = makeCtx(env);
+
+    const res = await worker.fetch(new Request('https://jawafdehi.org/case/renamed-away/'), env, ctx);
+
+    expect(res.status).toBe(404);
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+    expect(res.headers.get('X-Robots-Tag')).toBe('noindex');
+  });
+
   it('301s a re-filed material with a host-free Location', async () => {
     vi.spyOn(bundle, 'render').mockResolvedValue({
       ...renderResult(),

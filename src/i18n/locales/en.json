@@ -903,6 +903,8 @@
     },
     "failedToLoadLine": "Something went wrong on our side. Please try again in a moment.",
     "notFoundLine": "It may have been moved or the link may be mistyped. Search the archive for it.",
+    "withdrawn": "This case has been withdrawn",
+    "withdrawnLine": "It was removed from the public archive. Search the archive for related cases.",
     "contactLine": "Seen a document we don't have, or something we got wrong? Tell us — every case is corrected in the open."
   },
   "documentSource": {
