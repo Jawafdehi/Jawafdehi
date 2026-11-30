@@ -34,7 +34,9 @@ export default function WhatsNewPost() {
       <Seo
         title={`${entry.title[lang]} | ${SITE_NAME}`}
         description={entry.body[lang]}
-        canonicalUrl={`${SITE_URL}${whatsNewPostPath(entry.id)}`}
+        // Pre-rendered to /updates/product/<id>/index.html, so the slashless
+        // form 307s here: the canonical (and the sitemap) name the slashed URL.
+        canonicalUrl={`${SITE_URL}${whatsNewPostPath(entry.id)}/`}
         {...pageCard("updates")}
         type="article"
         publishedTime={entry.date}
