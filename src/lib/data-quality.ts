@@ -149,3 +149,12 @@ export function truncPct(part: number, whole: number): number {
   if (!whole) return 0;
   return Math.floor((part / whole) * 10000) / 100;
 }
+
+/**
+ * BreakdownBar's height for `rows` bars. Shared by BreakdownBar (the
+ * pre-rendered placeholder) and BreakdownBarChart (the drawn chart) so the two
+ * can never disagree and shift the layout when the chart arrives.
+ */
+export function breakdownBarHeight(rows: number): number {
+  return rows * 44 + 24;
+}

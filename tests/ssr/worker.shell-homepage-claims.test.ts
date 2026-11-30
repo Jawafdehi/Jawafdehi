@@ -4,8 +4,9 @@ import { describe, it, expect } from 'vitest';
 import worker, { stripHomepageUrlClaims } from '../../worker';
 
 // The SPA shell is the PRE-RENDERED HOMEPAGE. Served under another path (a
-// routed page that is not pre-rendered, like /data-quality), its
+// routed page that is not pre-rendered, like /newsletter/confirmed), its
 // canonical=/ told crawlers that page was a copy of the home page.
+// (/data-quality was the example here until it was pre-rendered itself.)
 
 const HOME_HTML =
   '<!doctype html><html><head><title>Jawafdehi</title>' +
@@ -31,7 +32,7 @@ function makeEnv() {
 
 describe('the SPA shell under a path other than /', () => {
   it('drops the homepage canonical, og:url and social title, and keeps the body', async () => {
-    const res = await worker.fetch(new Request('https://jawafdehi.org/data-quality'), makeEnv());
+    const res = await worker.fetch(new Request('https://jawafdehi.org/newsletter/confirmed'), makeEnv());
     const html = await res.text();
 
     expect(res.status).toBe(200);
@@ -51,7 +52,7 @@ describe('the SPA shell under a path other than /', () => {
 
 describe('stripHomepageUrlClaims', () => {
   it("drops what the homepage SAYS it is, not just its URL", () => {
-    // Under /data-quality the homepage's title and description read as a second
+    // Under /newsletter/confirmed the homepage's title and description read as a second
     // homepage to any crawler that does not run the SPA.
     const html =
       '<html><head><title data-rh="true">Jawafdehi Initiative — Nepal&#x27;s Digital Archive</title>' +

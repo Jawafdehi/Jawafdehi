@@ -49,6 +49,7 @@ describe("the route table", () => {
       "/privacy",
       "/terms",
       "/materials",
+      "/data-quality",
     ]);
   });
 

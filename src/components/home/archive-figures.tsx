@@ -69,7 +69,7 @@ export function ArchiveFigures(props: Readonly<ArchiveFiguresProps>) {
     {/* Where the figures come from and how complete they are. */}
     <div className="layout-container mt-8">
       <Link
-        to="/data-quality"
+        to="/data-quality/"
         className="group inline-flex items-center gap-2 text-base font-semibold text-primary hover:text-accent"
       >
         {t("home.figures.coverageLink")}

@@ -38,7 +38,7 @@ const DataQuality = () => {
           "dataQuality.intro",
           "What our public datasets track today, and how complete the records are.",
         )}
-        canonicalUrl={`${SITE_URL}/data-quality`}
+        canonicalUrl={`${SITE_URL}/data-quality/`}
         {...pageCard("data-quality")}
       />
 
