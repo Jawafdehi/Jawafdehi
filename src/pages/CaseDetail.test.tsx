@@ -376,10 +376,10 @@ describe("CaseDetail empty sections", () => {
 // A withdrawn case (published once, then closed) answers 410. The reader gets
 // a short "withdrawn" message, not the generic "could not load" or "not found".
 describe("CaseDetail withdrawn case (API 410)", () => {
-  const apiError = (status: number) =>
+  const apiError = (status: number, contentType = "application/json") =>
     Object.assign(new Error(`API Error: ${status}`), {
       statusCode: status,
-      originalError: { response: { status, headers: { "content-type": "application/json" } } },
+      originalError: { response: { status, headers: { "content-type": contentType } } },
     });
 
   it("shows the withdrawn message for a 410, without retrying", async () => {
@@ -394,6 +394,15 @@ describe("CaseDetail withdrawn case (API 410)", () => {
     expect(queryByText("caseDetail.failedToLoad")).toBeNull();
     expect(queryByText("caseDetail.notFound")).toBeNull();
     expect(getCaseById).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not call a non-JSON 410 (not the API's answer) withdrawn", async () => {
+    getCaseById.mockRejectedValue(apiError(410, "text/html"));
+
+    const { findByText, queryByText } = renderAt("proxied-case");
+
+    expect(await findByText("caseDetail.failedToLoad")).toBeTruthy();
+    expect(queryByText("This case has been withdrawn")).toBeNull();
   });
 
   it("keeps the could-not-load message for a 500", async () => {

@@ -19,8 +19,9 @@ describe("case-withdrawn", () => {
     expect(apiErrorStatus(null)).toBeUndefined();
   });
 
-  it("calls only a 410 withdrawn", () => {
+  it("calls only the API's JSON 410 withdrawn", () => {
     expect(isCaseWithdrawnError(jdsError(410, "application/json"))).toBe(true);
+    expect(isCaseWithdrawnError(jdsError(410, "text/html"))).toBe(false);
     expect(isCaseWithdrawnError(jdsError(404, "application/json"))).toBe(false);
     expect(isCaseWithdrawnError(new Error("network"))).toBe(false);
   });

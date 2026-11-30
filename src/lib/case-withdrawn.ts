@@ -26,10 +26,6 @@ export function apiErrorStatus(error: unknown): number | undefined {
   return typeof status === "number" ? status : undefined;
 }
 
-/** True when a case request failed because the case was withdrawn (410). */
-export function isCaseWithdrawnError(error: unknown): boolean {
-  return apiErrorStatus(error) === 410;
-}
 
 /**
  * True when the error is the API's own JSON 410. Only that one is an answer
@@ -45,6 +41,15 @@ export function isApiJsonGone(error: unknown): boolean {
   const contentType =
     typeof headers.get === "function" ? headers.get("content-type") : headers["content-type"];
   return String(contentType ?? "").includes("json");
+}
+
+/**
+ * True when a case request failed because the case was withdrawn: the API's
+ * JSON 410, the same test the edge and the meta fallback apply, so the page
+ * never says "withdrawn" where the server did not answer 410 for it.
+ */
+export function isCaseWithdrawnError(error: unknown): boolean {
+  return isApiJsonGone(error);
 }
 
 /**
