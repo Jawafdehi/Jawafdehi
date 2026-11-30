@@ -537,8 +537,9 @@ export async function getCourtCaseFull(courtOrRef: string, caseNumber?: string):
   // The core case MUST load (it determines whether the case exists / the page
   // 404s). Hearings + entities are supplementary: a flaky or empty sub-resource
   // must NOT tank an otherwise-valid page, so they degrade to [] on failure.
-  const core = await getCourtCase(court, number);
-  const [hearings, entities] = await Promise.all([
+  // Asked together: the sub-resources do not wait on the core response.
+  const [core, hearings, entities] = await Promise.all([
+    getCourtCase(court, number),
     getCaseSubResource<CourtCaseHearing>(court, number, 'hearings').catch(() => []),
     getCaseSubResource<CourtCaseEntity>(court, number, 'entities').catch(() => []),
   ]);
