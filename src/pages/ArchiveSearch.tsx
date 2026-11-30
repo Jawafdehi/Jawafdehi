@@ -508,7 +508,7 @@ export default function ArchiveSearch() {
           </div>
           <Link
             className="group mt-5 inline-flex shrink-0 items-center gap-2 text-base text-primary transition-colors hover:text-primary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4"
-            to="/data-quality"
+            to="/data-quality/"
           >
             <span className="relative after:absolute after:-bottom-1 after:left-0 after:h-px after:w-full after:origin-left after:scale-x-0 after:bg-current after:transition-transform after:duration-200 group-hover:after:scale-x-100">
               {t("archiveSearch.coverageLink", "See what we cover")}

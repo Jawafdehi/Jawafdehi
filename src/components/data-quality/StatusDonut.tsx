@@ -1,15 +1,7 @@
-import {
-  Cell,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-} from "recharts";
-
-import { useMounted } from "@/hooks/useMounted";
-import { ChartReveal } from "@/components/charts/chart-reveal";
-import { chartMotion } from "@/lib/chart-motion";
+import { lazyChart } from "@/components/charts/lazy";
 import { formatCount } from "@/utils/number";
+
+import type { StatusDonutRingProps } from "./StatusDonutRing";
 
 export interface DonutSegment {
   key: string;
@@ -18,10 +10,22 @@ export interface DonutSegment {
   color: string;
 }
 
+// /data-quality is pre-rendered, so this file must not import recharts: only the
+// ring is chart code, and it loads after mount. `lazyChart`, NOT `lazy()` +
+// `<Suspense>` — see src/components/charts/lazy.tsx for why. The placeholder is
+// nothing because the box around it (below) already holds the ring's size.
+const StatusDonutRing = lazyChart<StatusDonutRingProps>(
+  () => import("./StatusDonutRing").then((m) => m.default),
+  () => null,
+);
+
 /**
  * A compact status donut. Real data can be heavily skewed (most cases sit in a
  * single status), so the legend carries exact counts + shares — the ring is the
  * glance, the legend is the read.
+ *
+ * The centre figure and the legend are server-rendered text; only the ring
+ * (StatusDonutRing) is drawn on the client, into the same fixed 200px box.
  */
 export function StatusDonut({
   segments,
@@ -34,11 +38,6 @@ export function StatusDonut({
 }) {
   const total = segments.reduce((sum, s) => sum + s.value, 0);
   const data = segments.filter((s) => s.value > 0);
-  const mounted = useMounted();
-
-  if (!mounted) {
-    return <div className="relative mx-auto h-[200px] w-full max-w-[240px]" />;
-  }
 
   const ariaLabel = `${centerLabel}: ${centerValue}. ${data
     .map((s) => `${s.label} ${formatCount(s.value)}`)
@@ -51,37 +50,7 @@ export function StatusDonut({
         role="img"
         aria-label={ariaLabel}
       >
-        <ChartReveal>
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
-            <Pie
-              data={data}
-              dataKey="value"
-              nameKey="label"
-              cx="50%"
-              cy="50%"
-              innerRadius={62}
-              outerRadius={92}
-              paddingAngle={data.length > 1 ? 2 : 0}
-              stroke="none"
-              isAnimationActive={chartMotion()}
-            animationDuration={900}
-            >
-              {data.map((s) => (
-                <Cell key={s.key} fill={s.color} />
-              ))}
-            </Pie>
-            <Tooltip
-              formatter={(value: number, name) => [formatCount(value), name]}
-              contentStyle={{
-                borderRadius: 8,
-                border: "1px solid hsl(var(--border))",
-                fontSize: 13,
-              }}
-            />
-          </PieChart>
-        </ResponsiveContainer>
-        </ChartReveal>
+        <StatusDonutRing data={data} />
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
           <span className="text-3xl font-medium tabular-nums text-primary">
             {centerValue}

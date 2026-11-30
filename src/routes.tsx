@@ -75,10 +75,14 @@ import DocumentPreviewPage from "./pages/DocumentPreviewPage";
 // longer REQUIRED here; it stays eager on the same first-paint grounds as
 // /case/:id.
 import EntityRecordProfile from "./pages/EntityRecordProfile";
+// Pre-rendered, so it must stay eager — see the split policy above. Its charts
+// are what made it lazy before: they now load through `lazyChart`
+// (src/components/charts/lazy.tsx), so this import adds the page's text and
+// tables to the initial payload, not recharts.
+import DataQuality from "./pages/DataQuality";
 
 // Lazily imported pages. These routes are not pre-rendered, so client-side code
 // splitting costs nothing at SEO/first-paint time and shrinks the entry chunk.
-const DataQuality = lazy(() => import("./pages/DataQuality"));
 // /author/:slug is NOT pre-rendered (scripts/pre-render.ts emits the static
 // routes, the case browse pages and the update slugs — no author pages), so per
 // the split policy above it is safe and free to lazy-load. It was eager by
