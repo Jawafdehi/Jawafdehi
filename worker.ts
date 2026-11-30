@@ -1506,6 +1506,21 @@ export default {
       });
     }
 
+    // /information duplicated the FAQ and redirects there. The SPA's own
+    // <Navigate> only runs in a browser, so crawlers got a title-less 200 shell
+    // (Search Console: "Alternate page with proper canonical"); a 301 at the
+    // edge says the page moved.
+    if (endpoint === '/information') {
+      return new Response(null, {
+        status: 301,
+        headers: {
+          'Location': '/faq/',
+          'Cache-Control': 'public, max-age=86400',
+          ...secHeaders,
+        },
+      });
+    }
+
     // A materials folder typed as an address (/materials/nrna/) → the folder
     // browser opened on it. 302, not 301: folders are the registry's to add,
     // rename and move, so the mapping must not be cached for good.

@@ -85,7 +85,8 @@ describe('the case canonical names the slashed URL', () => {
 });
 
 describe('the retired browse URLs', () => {
-  // /cases, /cases/page/:page and /courtcases folded into the typed /search.
+  // /cases, /cases/page/:page, /courtcases and /entities folded into the typed
+  // /search, and /information into the FAQ.
   // The edge answers them with a 301 carrying the query string, so crawlers
   // see a move rather than a duplicate and a bookmarked filter still works —
   // and it does so without asking the API anything.
@@ -96,6 +97,14 @@ describe('the retired browse URLs', () => {
     ['/cases?search=dahal', '/search/?type=case&q=dahal'],
     ['/courtcases', '/search/?type=courtcase'],
     ['/courtcases/?q=%E0%A4%B8&court=supreme', '/search/?type=courtcase&q=%E0%A4%B8&court=supreme'],
+    // These two were client-side <Navigate>s only: crawlers got a title-less
+    // 200 shell, which Search Console filed under "Alternate page with proper
+    // canonical" (2026-11-26).
+    ['/entities', '/search/?type=entity'],
+    ['/entities/', '/search/?type=entity'],
+    ['/entities?search=poudel', '/search/?type=entity&q=poudel'],
+    ['/information', '/faq/'],
+    ['/information/', '/faq/'],
   ])('301s %s to %s', async (path, location) => {
     const upstream = vi.fn();
     vi.stubGlobal('fetch', upstream);
