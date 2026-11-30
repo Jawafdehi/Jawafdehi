@@ -147,7 +147,7 @@ export { archiveSearchMaxOffsetResults, archiveSearchPageSize } from "./archive-
 
 /** The tabs whose records carry a district and province. */
 export function hasSubjectGeography(type: ArchiveSearchType) {
-  return type === "courtcase" || type === "case" || type === "entity";
+  return type === "courtcase" || type === "case" || type === "entity" || type === "material";
 }
 
 export function readRecordType(searchParams: URLSearchParams): ArchiveSearchType {

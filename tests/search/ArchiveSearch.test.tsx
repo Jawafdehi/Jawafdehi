@@ -485,11 +485,20 @@ describe("ArchiveSearch", () => {
     });
     expect(screen.getByTestId("location-search").textContent).not.toContain("court_type");
 
+    // Documents carry it too now (AG charge sheets have a district).
     fireEvent.click(screen.getByRole("tab", { name: "Materials" }));
 
     await waitFor(() => {
       expect(searchArchiveMock).toHaveBeenLastCalledWith(
-        expect.objectContaining({ province: [], type: "material" }),
+        expect.objectContaining({ province: ["Bagmati"], type: "material" }),
+      );
+    });
+
+    fireEvent.click(screen.getByRole("tab", { name: "All records" }));
+
+    await waitFor(() => {
+      expect(searchArchiveMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({ province: [], type: undefined }),
       );
     });
     expect(screen.getByTestId("location-search").textContent).not.toContain("province");

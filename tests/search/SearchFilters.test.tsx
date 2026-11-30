@@ -321,18 +321,23 @@ describe("SearchFilters — subject-geography scoping", () => {
     },
   );
 
-  it.each(["all", "material"] as const)(
-    "withholds District and Province from the %s view",
-    (type) => {
-      // Materials carry no geography at all, so a ticked district would
-      // silently drop 346k of the 398k documents — on the combined view through
-      // a control the reader cannot see from there. Same argument that keeps
-      // Document type off the other tabs.
-      renderFilters(type, { facets: EVERY_FACET });
-      expect(screen.queryByText("District")).toBeNull();
-      expect(screen.queryByText("Province")).toBeNull();
-    },
-  );
+  it("withholds District and Province from the all view", () => {
+    // Most documents carry no geography, so a ticked district would silently
+    // drop them on the combined view, through a control the reader cannot see
+    // from there. Same argument that keeps Document type off the other tabs.
+    renderFilters("all", { facets: EVERY_FACET });
+    expect(screen.queryByText("District")).toBeNull();
+    expect(screen.queryByText("Province")).toBeNull();
+  });
+
+  it("offers District and Province on the material view", () => {
+    // AG charge sheets carry their district (charge-sheet metadata), so on the
+    // Documents tab a district narrows to the charge sheets filed there, in plain
+    // sight of the reader.
+    renderFilters("material", { facets: EVERY_FACET });
+    expect(screen.queryByText("District")).not.toBeNull();
+    expect(screen.queryByText("Province")).not.toBeNull();
+  });
 
   it("does not move Court or Court level off the court tab", () => {
     // These did NOT travel with District/Province: they answer "which bench

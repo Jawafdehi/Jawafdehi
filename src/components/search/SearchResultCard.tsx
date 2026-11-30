@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Calendar, Landmark, Library } from "@/components/icons";
+import { ArrowRight, Calendar, Gavel, Landmark, Library, Scale } from "@/components/icons";
 import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
@@ -31,6 +31,7 @@ import {
   sourceFromMaterialUrl,
 } from "@/lib/materials-landing";
 import { SITE_URL } from "@/utils/seo";
+import { formatBigo } from "@/utils/number";
 import type { ArchiveSearchResult, BilingualText } from "@/types/search";
 import { getCaseById } from "@/services/jds-api";
 import { cn } from "@/lib/utils";
@@ -200,6 +201,25 @@ function MaterialResultCard({
       icon: Calendar,
       label: t("archiveSearch.materialDate", "Date"),
       value: dateLabel,
+    },
+    // AG charge sheets: offence · filed with · बिगो, when the extractor wrote them.
+    {
+      icon: Scale,
+      label: t("chargeSheet.offence", "Offence"),
+      value: result.extra?.case_subject ? renderTextHighlights(result.extra.case_subject, query) : "",
+    },
+    {
+      icon: Gavel,
+      label: t("chargeSheet.filedWith", "Filed with"),
+      value: result.extra?.court_name ? renderTextHighlights(result.extra.court_name, query) : "",
+    },
+    {
+      icon: Landmark,
+      label: t("chargeSheet.claimedAmount", "Claimed amount (बिगो)"),
+      value:
+        typeof result.extra?.claimed_amount_npr === "number" && result.extra.claimed_amount_npr > 0
+          ? formatBigo(result.extra.claimed_amount_npr, language)
+          : "",
     },
   ].filter((row) => Boolean(row.value));
 

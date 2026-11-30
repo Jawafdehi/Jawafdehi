@@ -3387,5 +3387,14 @@
     "loading": "Loading new cases",
     "errorTitle": "New cases didn't load",
     "error": "We couldn't load the cases right now. Please try again later."
+  },
+  "chargeSheet": {
+    "filedWith": "Filed with",
+    "offence": "Offence",
+    "accused": "Accused",
+    "andOthers": "and others",
+    "accusedCount": "{{count}} people",
+    "claimedAmount": "Claimed amount (बिगो)",
+    "autoNote": "Filed with, offence, accused and claimed amount were extracted automatically from the transcript and may contain errors. The original document is authoritative."
   }
 }

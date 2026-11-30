@@ -220,6 +220,13 @@ export interface SearchResultExtra {
   // it is present from the moment the kind was ingested, not only after a
   // reindex. Absent on every material that carries no kind at all.
   dataset_bucket?: string;
+  // Material-only, AG charge sheets: the machine-extracted offence line, the
+  // body the sheet was filed with, and the बिगो (API
+  // `materials.charge_sheet_metadata`). Absent on every other material, and on
+  // charge sheets the extractor withheld (sensitive cases included).
+  case_subject?: string;
+  court_name?: string;
+  claimed_amount_npr?: number;
   // Entity-only: the record's picture (schema.org image/logo), once the indexer
   // carries it. Until then the card fetches the record for persons and
   // organisations — see EntityResultCard.
