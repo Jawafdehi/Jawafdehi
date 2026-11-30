@@ -7,7 +7,7 @@
 // old URLs with an edge 301 (crawlers and non-JS clients), while the SPA uses
 // the same function for its client-side <Navigate> (in-app history).
 
-export type ArchiveType = "case" | "courtcase" | "material";
+export type ArchiveType = "case" | "courtcase" | "material" | "entity";
 
 /** Params the old pages used under another name. */
 const RENAMED: Record<string, string> = {
@@ -38,12 +38,14 @@ export function archiveSearchUrl(type: ArchiveType, search: string | URLSearchPa
 
 /**
  * The retired browse path an edge request is for, or null. `/cases` and every
- * `/cases/page/N` go to case search; `/courtcases` to court-case search. The
- * path is already slash-normalized by the caller.
+ * `/cases/page/N` go to case search; `/courtcases` to court-case search; the
+ * old `/entities` directory to entity search. The path is already
+ * slash-normalized by the caller.
  */
 export function retiredBrowseType(endpoint: string): ArchiveType | null {
   if (endpoint === "/cases" || /^\/cases\/page\/[^/]+$/.test(endpoint)) return "case";
   if (endpoint === "/courtcases") return "courtcase";
+  if (endpoint === "/entities") return "entity";
   return null;
 }
 

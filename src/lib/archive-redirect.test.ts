@@ -31,6 +31,8 @@ describe("retiredBrowseType", () => {
     ["/cases", "case"],
     ["/cases/page/3", "case"],
     ["/courtcases", "courtcase"],
+    ["/entities", "entity"],
+    ["/entity/person/ram-chandra-poudel", null],
     ["/case/some-slug", null],
     ["/cases/page/3/extra", null],
     ["/courtcase/special/081-CR-0107", null],

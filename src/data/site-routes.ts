@@ -385,11 +385,11 @@ export const SITE_ROUTES = [
   { path: "/newsletter/unsubscribe/:token", chrome: "app" },
   // Redirects to a canonical home: the entities directory folded into search,
   // /information duplicated /faq, and moderation moved under /admin.
-  // /entities and /information redirect to PUBLIC pages, so they stay indexable
-  // and Google folds them into the target (it already reports both as "Page with
-  // redirect" canonicalised to /search/). /moderation is different: it redirects
-  // into the admin, and the redirect is a client-side <Navigate>, so a crawler
-  // sees only a 200 shell and never follows it. It needs the noindex itself.
+  // /entities and /information redirect to PUBLIC pages; the Worker answers both
+  // with a 301 so crawlers fold them into the target (a client-side <Navigate>
+  // alone gave them a title-less 200 shell). /moderation is different: it
+  // redirects into the admin, only on the client, so a crawler sees a 200 shell
+  // and never follows it. It needs the noindex itself.
   { path: "/entities", chrome: "app" },
   { path: "/information", chrome: "app" },
   { path: "/moderation", chrome: "app", noindex: true },
