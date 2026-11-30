@@ -4,7 +4,7 @@
 // The render itself is the same `render()` the build pre-renders with (see
 // src/entry-server.tsx); this module adds what a request needs and a build does
 // not: a short per-call API timeout, an overall deadline, and a verdict the
-// Worker can act on — serve it (and cache it), 404, redirect, or give up so the
+// Worker can act on — serve it (and cache it), 404, 410, redirect, or give up so the
 // edge serves its stale copy or the meta-injection shell instead.
 
 import { encodeMaterialTail, isMaterialTail } from '../src/lib/material-meta';
@@ -45,6 +45,8 @@ export interface EdgeRenderConfig {
 export type EdgeRenderOutcome =
   | { kind: 'ok'; html: string; tails: string[] }
   | { kind: 'not_found' }
+  // The API's 410: the record existed and was withdrawn (a closed case).
+  | { kind: 'gone' }
   | { kind: 'moved'; location: string }
   | { kind: 'timeout'; reason: string }
   | { kind: 'error'; reason: string };
@@ -119,7 +121,10 @@ async function renderChecked(
   const { failed, fulfilled } = result.prefetch;
   // A positive "no such record" (a renamed slug, a retired ident, a hidden
   // draft) is an answer; serve the real 404, exactly as the meta fallback does.
-  if (failed.some((f) => f.status === 404 || f.status === 410)) return { kind: 'not_found' };
+  // A 410 is the stronger answer "it existed and was withdrawn": the Worker
+  // serves 410 Gone for it, so crawlers drop the URL for good.
+  if (failed.some((f) => f.status === 404)) return { kind: 'not_found' };
+  if (failed.some((f) => f.status === 410)) return { kind: 'gone' };
   if (failed.length > 0) {
     const timedOut = failed.every((f) => f.status === undefined && TIMEOUT_RE.test(f.reason));
     const reason = failed.map((f) => (f.status ? `${f.status} ${f.reason}` : f.reason)).join('; ');
@@ -157,6 +162,10 @@ export async function renderEdgePage(
   config: EdgeRenderConfig,
 ): Promise<EdgeRenderOutcome> {
   const checked = await renderChecked(bundle, path, config);
+  // Only a case has a "withdrawn" state, and only its prefetch makes sure the
+  // 410 is the API's own JSON one (src/entry-server.tsx). Any other record
+  // keeps the answer it always had for a 410: not found.
+  if (checked.kind === 'gone' && kind !== 'case') return { kind: 'not_found' };
   if (checked.kind !== 'rendered') return checked;
   const { result } = checked;
 
@@ -212,7 +221,9 @@ export async function renderEdgeListing(
   config: EdgeRenderConfig,
 ): Promise<EdgeRenderOutcome> {
   const checked = await renderChecked(bundle, path, config);
-  if (checked.kind === 'not_found') return { kind: 'error', reason: 'search API answered 404 for a listing' };
+  if (checked.kind === 'not_found' || checked.kind === 'gone') {
+    return { kind: 'error', reason: 'search API answered 404/410 for a listing' };
+  }
   if (checked.kind !== 'rendered') return checked;
   if (!RECORD_LINK_RE.test(checked.result.html)) {
     return { kind: 'error', reason: 'listing rendered no record links' };
@@ -233,7 +244,9 @@ export async function renderEdgeListing(
  */
 export async function renderEdgeHome(bundle: EdgeBundle, config: EdgeRenderConfig): Promise<EdgeRenderOutcome> {
   const checked = await renderChecked(bundle, '/', config);
-  if (checked.kind === 'not_found') return { kind: 'error', reason: 'an API query for the homepage answered 404' };
+  if (checked.kind === 'not_found' || checked.kind === 'gone') {
+    return { kind: 'error', reason: 'an API query for the homepage answered 404/410' };
+  }
   if (checked.kind !== 'rendered') return checked;
   return { kind: 'ok', html: injectIntoTemplate(bundle.template, checked.result), tails: [] };
 }

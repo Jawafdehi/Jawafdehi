@@ -93,6 +93,22 @@ describe('renderEdgePage', () => {
     expect(await renderEdgePage(bundle, 'case', 'gone', '/case/gone', CONFIG)).toEqual({ kind: 'not_found' });
   });
 
+  it('reports a 410 for a case as gone (a withdrawn case)', async () => {
+    const bundle = bundleWith(async () =>
+      result({ prefetch: { fulfilled: [], failed: [{ reason: 'API Error: withdrawn', status: 410 }] } }),
+    );
+    expect(await renderEdgePage(bundle, 'case', 'withdrawn', '/case/withdrawn/', CONFIG)).toEqual({ kind: 'gone' });
+  });
+
+  it('keeps a 410 for any other record as not found', async () => {
+    const bundle = bundleWith(async () =>
+      result({ prefetch: { fulfilled: [], failed: [{ reason: 'gone', status: 410 }] } }),
+    );
+    expect(await renderEdgePage(bundle, 'material', 'ag/10', '/material/ag/10', CONFIG)).toEqual({
+      kind: 'not_found',
+    });
+  });
+
   it('reports an API timeout as a timeout, not an error', async () => {
     const bundle = bundleWith(async () =>
       result({ prefetch: { fulfilled: [], failed: [{ reason: 'AxiosError: timeout of 4000ms exceeded' }] } }),

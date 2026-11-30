@@ -58,6 +58,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { toast } from "sonner";
 import "@/styles/print.css";
 import { casePath } from "@/lib/case-links";
+import { isCaseWithdrawnError, retryCaseQuery } from "@/lib/case-withdrawn";
 
 function getGroupedEntities(entities: JawafEntity[]) {
   // Case entities are keyed on their NES @id IRI (the backend no longer returns
@@ -106,12 +107,17 @@ const CaseDetail = () => {
   // page renders its skeleton, and <Seo> never fires. That is exactly what a
   // DEV-only `?data=` switch did between #465 and this commit: 2,847 case pages
   // served crawlers an empty <title>. Do not add to this key.
-  const { data: caseData, isLoading, isError } = useQuery({
+  const { data: caseData, isLoading, isError, error: caseError } = useQuery({
     queryKey: ["case", id],
     queryFn: () => (isCourtRef ? getCaseByCourtRef(id!) : getCaseById(id!)),
     enabled: id != null && legacyTargetSlug == null,
     staleTime: 5 * 60 * 1000,
+    // A 404 or 410 is the API's answer, not a blip: show it without a retry.
+    retry: retryCaseQuery,
   });
+  // A withdrawn case (published once, then closed) answers 410: say so, rather
+  // than the generic "could not load" (the Worker serves the page as 410 Gone).
+  const isWithdrawn = isError && isCaseWithdrawnError(caseError);
 
   // BB-38: follow the canonical slug once the case loads. The API 301-redirects
   // stale/old slugs to the current one and `fetch` follows the redirect
@@ -399,12 +405,20 @@ const CaseDetail = () => {
       <div className="flex min-h-screen flex-col overflow-x-clip bg-background">
         <div className="layout-container flex-1">
           <EmptyState fullHeight headingLevel="h1"
-            kind={isError ? "couldNotLoad" : "notFound"}
-            title={isError ? t("caseDetail.failedToLoad") : t("caseDetail.notFound")}
+            kind={isError && !isWithdrawn ? "couldNotLoad" : "notFound"}
+            title={
+              isWithdrawn
+                ? t("caseDetail.withdrawn", "This case has been withdrawn")
+                : isError
+                  ? t("caseDetail.failedToLoad")
+                  : t("caseDetail.notFound")
+            }
             description={
-              isError
-                ? t("caseDetail.failedToLoadLine", "Something went wrong on our side. Please try again in a moment.")
-                : t("caseDetail.notFoundLine", "It may have been moved or the link may be mistyped. Search the archive for it.")
+              isWithdrawn
+                ? t("caseDetail.withdrawnLine", "It was removed from the public archive. Search the archive for related cases.")
+                : isError
+                  ? t("caseDetail.failedToLoadLine", "Something went wrong on our side. Please try again in a moment.")
+                  : t("caseDetail.notFoundLine", "It may have been moved or the link may be mistyped. Search the archive for it.")
             }
             actions={
               <Link

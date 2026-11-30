@@ -23,6 +23,7 @@ import { http } from './services/http';
 import { documentSourcesQuery } from './lib/document-sources';
 import { seriesQuery } from './queries/series';
 import { reportPrefetch } from './lib/ssr-prefetch';
+import { apiErrorStatus, isApiJsonGone } from './lib/case-withdrawn';
 import type { PrefetchReport } from './lib/ssr-prefetch';
 
 // Re-exported so `scripts/pre-render.ts` can install the build's bearer token on
@@ -242,7 +243,21 @@ async function prefetch(
     const slug = decodeURIComponent(caseMatch[1]);
     await queryClient.prefetchQuery({
       queryKey: ['case', slug],
-      queryFn: () => getCaseById(slug),
+      queryFn: async () => {
+        try {
+          return await getCaseById(slug);
+        } catch (error) {
+          // A withdrawn case is the API's JSON 410, and the edge answers it with
+          // a 410 (worker/edge-render.ts). A 410 that is not the API's JSON (a
+          // proxy, an HTML error page) is no answer about this case: rethrown
+          // without a status it is an edge error, so the page is not turned
+          // into a noindexed "gone" over something that is not the archive.
+          if (apiErrorStatus(error) === 410 && !isApiJsonGone(error)) {
+            throw new Error('case answered a non-JSON 410; client render');
+          }
+          throw error;
+        }
+      },
       ...transientRetry,
     });
     return;

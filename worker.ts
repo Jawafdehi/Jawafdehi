@@ -562,7 +562,7 @@ function metaHtmlResponse(html: string, cacheControl = 'public, max-age=300'): R
 // The SPA shell at 404. Used when the API positively reports that a detail
 // record does not exist — a renamed case slug, a deleted article. React Router
 // renders NotFound from this body; only the status line differs. 410 for a URL
-// that is gone for good (legacy numeric entity pages).
+// that is gone for good (legacy numeric entity pages, withdrawn cases).
 async function notFoundShellResponse(request: Request, env: Env, status: 404 | 410 = 404): Promise<Response | null> {
   const indexHtml = await fetchIndexHtml(request, env);
   if (!indexHtml) return null;
@@ -593,6 +593,12 @@ async function handleCaseMetaFallback(
   // Case slugs get renamed, and the old URL stays in circulation. The API
   // saying 404 is a positive answer, unlike a timeout.
   if (apiResponse.status === 404) return notFoundShellResponse(request, env);
+  // A withdrawn case (published once, then closed): the API's JSON 410. Gone
+  // for good, so crawlers drop it rather than retry a 404. Only the API's own
+  // JSON answer counts; a 410 from anything else is an error like a 5xx.
+  if (apiResponse.status === 410 && (apiResponse.headers.get('Content-Type') ?? '').includes('json')) {
+    return notFoundShellResponse(request, env, 410);
+  }
   if (!apiResponse.ok) return null;
 
   let caseData: Record<string, unknown>;
@@ -1213,6 +1219,10 @@ async function handleEdgePageRequest(request: Request, env: Env, ctx?: WorkerCon
       });
     case 'not_found':
       return edgeMarker(404, 'not-found');
+    case 'gone':
+      // No-store like the 404 marker: the gateway turns it into the 410 shell
+      // (serveEdgePage), and nothing about a withdrawn case is cached here.
+      return edgeMarker(410, 'gone');
     case 'timeout':
       console.warn('[edge-ssr] render timed out', url.pathname, outcome.reason);
       return edgeMarker(504, 'timeout', outcome.reason);
@@ -1350,6 +1360,10 @@ async function serveEdgePage(
   if (res.status === 404 && marker === 'not-found') {
     const notFound = await notFoundShellResponse(request, env);
     if (notFound) return { response: notFound };
+  }
+  if (res.status === 410 && marker === 'gone') {
+    const gone = await notFoundShellResponse(request, env, 410);
+    if (gone) return { response: gone };
   }
   if (marker === 'timeout') {
     return {
