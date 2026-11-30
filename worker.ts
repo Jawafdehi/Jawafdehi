@@ -64,7 +64,7 @@ import {
   SITEMAP_FETCH_TIMEOUT_MS,
   sitemapUpstreamPath,
   withCanonicalSlashes,
-  withSiteSitemap,
+  withSiteSitemaps,
 } from './worker/sitemap';
 
 interface Env {
@@ -1256,7 +1256,7 @@ async function handleSitemap(upstreamPath: string): Promise<Response> {
     return edgeMarker(503, 'error', `sitemap upstream ${upstream?.status ?? 'timeout'}`);
   }
   let body = withCanonicalSlashes(await upstream.text());
-  if (upstreamPath.startsWith('/sitemap.xml')) body = withSiteSitemap(body);
+  if (upstreamPath.startsWith('/sitemap.xml')) body = withSiteSitemaps(body);
   return new Response(body, {
     status: 200,
     headers: {
@@ -1664,8 +1664,8 @@ export default {
     }
 
     // Sitemaps come from the API through the cached EdgePages entrypoint.
-    // /sitemap-site.xml, the site's own pages, is a static asset and never
-    // reaches here: the assets binding answers first.
+    // /sitemap-site.xml and /sitemap-news.xml, the site's own pages and posts,
+    // are static assets and never reach here: the assets binding answers first.
     const sitemapPath = sitemapUpstreamPath(path, url.search);
     if (sitemapPath && (request.method === 'GET' || request.method === 'HEAD')) {
       const inner = new Request(new URL(sitemapPath, url.origin).toString(), {

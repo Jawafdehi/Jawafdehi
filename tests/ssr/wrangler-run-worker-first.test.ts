@@ -47,7 +47,7 @@ describe('wrangler.toml routes / and /search through the Worker', () => {
 
   it('keeps every other asset off the Worker', () => {
     const patterns = runWorkerFirst();
-    for (const path of ['/index.html', '/about/', '/assets/app.js', '/search-index.json', '/sitemap-site.xml']) {
+    for (const path of ['/index.html', '/about/', '/assets/app.js', '/search-index.json', '/sitemap-site.xml', '/sitemap-news.xml']) {
       expect(patterns.some((p) => matches(p, path)), path).toBe(false);
     }
   });
