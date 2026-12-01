@@ -72,7 +72,7 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     },
     body: {
       en: "The Jawafdehi MCP brings the archive into Claude, ChatGPT or any MCP client. Ask about cases, court records and documents, and get answers that cite their sources.",
-      ne: "जवाफदेही MCP ले अभिलेखलाई क्लाउड, च्याटजिपिटी वा कुनै पनि MCP क्लाइन्टभित्र ल्याउँछ। मुद्दा, अदालती अभिलेख र कागजातबारे सोध्नुहोस्, र स्रोतसहितको जवाफ पाउनुहोस्।",
+      ne: "जवाफदेही MCP ले अभिलेखलाई Claude, ChatGPT वा कुनै पनि MCP क्लाइन्टभित्र ल्याउँछ। मुद्दा, अदालती अभिलेख र कागजातबारे सोध्नुहोस्, र स्रोतसहितको जवाफ पाउनुहोस्।",
     },
     href: "/ai/",
   },
