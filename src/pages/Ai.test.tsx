@@ -104,11 +104,11 @@ describe("Ai page", () => {
   it("opens Claude's tested steps from its tile", async () => {
     await i18n.changeLanguage("en");
     renderPage();
-    const tile = screen.getByRole("button", { name: /^Claude Web and desktop app/ });
+    const tile = screen.getByRole("button", { name: /^Claude — Web claude.ai and the desktop app/ });
     expect(tile.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(tile);
     expect(tile.getAttribute("aria-expanded")).toBe("true");
-    const panel = screen.getByRole("region", { name: "Setup for Claude" });
+    const panel = screen.getByRole("region", { name: "Setup for Claude — Web" });
     expect(within(panel).getByText(en.mcp.connect.clients.claude.steps[0])).toBeTruthy();
   });
 

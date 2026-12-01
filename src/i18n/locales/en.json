@@ -2904,27 +2904,27 @@
         "where": "chat.jawafdehi.org, our own chat"
       },
       "claudeWeb": {
-        "name": "Claude",
-        "where": "Web and desktop app"
+        "name": "Claude — Web",
+        "where": "claude.ai and the desktop app"
       },
       "claudeMobile": {
-        "name": "Claude mobile",
-        "where": "iPhone and Android app",
+        "name": "Claude — iOS / Android",
+        "where": "Mobile app",
         "body": [
-          "Claude's phone apps can't add a new connector themselves. Add Jawafdehi once on the web (the Claude tile), signed in to the same Claude account.",
+          "The Claude apps for iOS and Android can't add a new connector themselves. Add Jawafdehi once on the web (the Claude — Web tile), signed in to the same Claude account.",
           "After that, Jawafdehi is available in the Claude app on your phone too."
         ]
       },
       "chatgptWeb": {
-        "name": "ChatGPT",
-        "where": "chatgpt.com on the web"
+        "name": "ChatGPT — Web",
+        "where": "chatgpt.com"
       },
       "chatgptAndroid": {
-        "name": "ChatGPT Android",
-        "where": "Android app",
+        "name": "ChatGPT — Android",
+        "where": "Mobile app",
         "body": [
           "Not yet. In ChatGPT, a custom server like ours can only be added on chatgpt.com, and Jawafdehi's listing in ChatGPT's app directory is still waiting for OpenAI's approval.",
-          "Until then, use ChatGPT on the web (the ChatGPT tile), or Jawafdehi Chat in your phone's browser."
+          "Until then, use ChatGPT on the web (the ChatGPT — Web tile), or Jawafdehi Chat in your phone's browser."
         ]
       },
       "gemini": {
@@ -2968,7 +2968,8 @@
           "platforms": [
             "Web",
             "Desktop",
-            "Mobile"
+            "iOS",
+            "Android"
           ]
         },
         "chatgpt": {
