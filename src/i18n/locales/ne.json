@@ -2973,12 +2973,13 @@
         "claude": {
           "name": "Claude",
           "steps": [
-            "Customize → Connectors खोल्नुहोस्, त्यसपछि Add → Add custom connector।",
-            "नाम Jawafdehi राख्नुहोस्, यो URL सहित:",
-            "Authentication: Sign in now। Add, त्यसपछि Connect थिच्नुहोस्, र गुगलबाट साइन इन गर्नुहोस्।"
+            "claude.ai मा बायाँ साइडबारको Plugins खोल्नुहोस्, त्यसपछि Add → Add custom connector थिच्नुहोस्।",
+            "नाम Jawafdehi राख्नुहोस्, यो MCP server URL टाँस्नुहोस्, र Continue थिच्नुहोस्:",
+            "Authentication मा Sign in now, र OAuth client मा Register automatically छान्नुहोस्। Add थिच्नुहोस्।",
+            "जवाफदेहीको साइन इन पेजमा Sign in with Google थिच्नुहोस्।",
+            "claude.ai मा फर्केर Jawafdehi → Permissions खोल्नुहोस्, र Needs approval लाई Always allow मा बदल्नुहोस्।"
           ],
-          "important": "OAuth client मा “Recommended” होइन, Register automatically छान्नुहोस्।",
-          "after": "जवाफदेहीको नाम लिएर प्रश्न सोध्नुहोस्; सोधिँदा Always allow थिच्नुहोस्।",
+          "after": "सेटअप सकियो। पहिलेजस्तै च्याट गर्नुहोस्, जस्तै: “जवाफदेहीमा रबि लामिछानेको मुद्दाको बारेमा के लेखेको छ?”",
           "platforms": [
             "Web",
             "डेस्कटप",
@@ -2989,11 +2990,12 @@
         "chatgpt": {
           "name": "ChatGPT",
           "steps": [
-            "chatgpt.com/plugins खोल्नुहोस्, त्यसपछि Add → Add custom MCP server।",
-            "नाम Jawafdehi राख्नुहोस्, यो सर्भर URL सहित:",
-            "Create as a plugin थिच्नुहोस्, त्यसपछि Connect Jawafdehi थिचेर Google बाट साइन इन गर्नुहोस्।"
+            "chatgpt.com मा बायाँ साइडबारको Plugins खोल्नुहोस्, त्यसपछि Add → Add custom MCP server थिच्नुहोस्।",
+            "Name मा Jawafdehi, र Connection मा यो server URL टाँस्नुहोस्:",
+            "I understand and want to continue पढेर टिक लगाउनुहोस्, त्यसपछि Create as a plugin थिच्नुहोस्।",
+            "Continue to Jawafdehi थिचेर साइन इन गर्नुहोस्। त्यसपछि Installed मा Jawafdehi देखिन्छ।"
           ],
-          "after": "च्याटमा प्रश्नअघि @Jawafdehi लेख्नुहोस्; सोधिँदा Always allow थिच्नुहोस्।",
+          "after": "च्याटमा @Jawafdehi लेखेर प्रश्न सोध्नुहोस्, जस्तै: “What happened in the Rabi Lamichhane case?”",
           "platforms": [
             "Web"
           ]
@@ -3011,8 +3013,9 @@
         "codex": {
           "name": "Codex",
           "steps": [
-            "यो ~/.codex/config.toml मा थप्नुहोस्:",
-            "जोडियो कि भनेर जाँच्न Codex मा /mcp टाइप गर्नुहोस्। ChatGPT डेस्कटप एपले पनि यही सेटिङ प्रयोग गर्छ (Settings → MCP servers)।"
+            "यो कमान्ड आफ्नो टर्मिनलमा चलाउनुहोस्:",
+            "Codex ले साइन इन सुरु गर्छ: त्यसले देखाएको लिंक खोल्नुहोस् (ब्राउजर आफैं खुल्न सक्छ) र Sign in with Google थिच्नुहोस्।",
+            "जाँच्न codex mcp list चलाउनुहोस्: jawafdehi, enabled र OAuth सहित देखिन्छ।"
           ],
           "platforms": [
             "CLI",

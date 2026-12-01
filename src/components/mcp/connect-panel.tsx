@@ -27,7 +27,10 @@ const CLAUDE_CODE_LINES = [
   { text: "    --client-id 380811001584419184 -s user" },
   { text: "claude mcp login jawafdehi", prompt: true },
 ];
-const CODEX_CONFIG = `[mcp_servers.jawafdehi]\nurl = "${MCP_URL}"`;
+// Checked against codex-cli 0.172.0: `mcp add --url` writes the
+// [mcp_servers.jawafdehi] table to ~/.codex/config.toml and, seeing OAuth on
+// the server, starts the sign-in itself.
+const CODEX_LINES = [{ text: `codex mcp add jawafdehi --url ${MCP_URL}`, prompt: true }];
 
 type Copyable =
   | { kind: "url" }
@@ -36,10 +39,11 @@ type Copyable =
 
 /** Per client: what to copy, and which numbered step carries it. */
 const CLIENTS = [
+  // Claude and ChatGPT follow the demo videos on /ai, screen by screen.
   { key: "claude", copy: { kind: "url" }, copyAtStep: 1 },
   { key: "chatgpt", copy: { kind: "url" }, copyAtStep: 1 },
   { key: "claudeCode", copy: { kind: "commands", lines: CLAUDE_CODE_LINES }, copyAtStep: 0 },
-  { key: "codex", copy: { kind: "config", text: CODEX_CONFIG, comment: "# ~/.codex/config.toml" }, copyAtStep: 0 },
+  { key: "codex", copy: { kind: "commands", lines: CODEX_LINES }, copyAtStep: 0 },
 ] as const satisfies ReadonlyArray<{ key: string; copy: Copyable; copyAtStep: number }>;
 
 type ClientKey = (typeof CLIENTS)[number]["key"];
