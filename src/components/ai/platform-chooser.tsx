@@ -2,7 +2,7 @@
 // that platform's own setup below the grid (or, for our own chat, the chat
 // itself). Platforms with no working path say so on the tile; nothing here
 // invents steps (the rules are in lib/ai-platforms.ts).
-import { useId } from "react";
+import { useEffect, useId, useRef, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 
@@ -25,8 +25,27 @@ export function PlatformChooser() {
     const next = new URLSearchParams(params);
     if (selected?.key === platform.key) next.delete("platform");
     else next.set("platform", platform.key);
-    setParams(next, { replace: true, preventScrollReset: true });
+    // keepScroll: ScrollToTop otherwise resets to the top on every search
+    // change; the effect below scrolls to the setup instead.
+    setParams(next, { replace: true, preventScrollReset: true, state: { keepScroll: true } });
   };
+
+  // Whenever a platform is selected (a tile click, or a direct load of
+  // /ai/?platform=X), bring its setup into view and move focus to its heading.
+  // After a frame, so it runs after ScrollToTop's reset on first load.
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const selectedKey = selected?.key;
+  useEffect(() => {
+    if (!selectedKey) return;
+    const frame = requestAnimationFrame(() => {
+      const heading = headingRef.current;
+      if (!heading) return;
+      const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+      heading.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+      heading.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [selectedKey]);
 
   return (
     <section id="choose" aria-labelledby="choose-title" className="scroll-mt-24 pt-12 md:pt-16">
@@ -95,7 +114,7 @@ export function PlatformChooser() {
         </ul>
 
         <div id={panelId} aria-live="polite">
-          {selected ? <PlatformPanel platform={selected} /> : null}
+          {selected ? <PlatformPanel platform={selected} headingRef={headingRef} /> : null}
         </div>
 
         <p className="mt-6 max-w-3xl text-xs leading-5 text-muted-foreground">{t("ai.trademarks")}</p>
@@ -104,7 +123,10 @@ export function PlatformChooser() {
   );
 }
 
-function PlatformPanel({ platform }: Readonly<{ platform: AiPlatform }>) {
+function PlatformPanel({
+  platform,
+  headingRef,
+}: Readonly<{ platform: AiPlatform; headingRef: Ref<HTMLHeadingElement> }>) {
   const { t } = useTranslation();
   const name = t(`ai.platforms.${platform.key}.name`);
   return (
@@ -113,7 +135,11 @@ function PlatformPanel({ platform }: Readonly<{ platform: AiPlatform }>) {
       aria-label={t("ai.panelLabel", { name })}
       className="mt-6 rounded-[28px] border border-border/70 bg-surface p-6 md:p-10"
     >
-      <h3 className="flex items-center gap-3 text-2xl text-primary">
+      <h3
+        ref={headingRef}
+        tabIndex={-1}
+        className="flex scroll-mt-28 items-center gap-3 text-2xl text-primary focus:outline-none"
+      >
         <PlatformLogo logo={platform.logo} className="h-8 w-8 text-foreground" />
         {name}
       </h3>

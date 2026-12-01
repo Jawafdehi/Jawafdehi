@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -118,5 +118,50 @@ describe("Ai page", () => {
     const panel = screen.getByRole("region", { name: "Setup for Gemini" });
     expect(within(panel).getByText(en.ai.platforms.gemini.body[0])).toBeTruthy();
     expect(within(panel).queryByRole("list")).toBeNull();
+  });
+
+  it("scrolls to the chosen platform's setup and focuses its heading, instantly under reduced motion", async () => {
+    await i18n.changeLanguage("en");
+    const scrolled: Array<{ text: string | null; options: ScrollIntoViewOptions | boolean | undefined }> = [];
+    const original = Element.prototype.scrollIntoView;
+    const originalMatch = window.matchMedia;
+    Element.prototype.scrollIntoView = function (options?: ScrollIntoViewOptions | boolean) {
+      scrolled.push({ text: this.textContent, options });
+    };
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes("reduce"),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    try {
+      renderPage();
+      fireEvent.click(screen.getByRole("button", { name: /^Gemini / }));
+      const heading = await screen.findByRole("heading", { level: 3, name: "Gemini" });
+      await waitFor(() => expect(scrolled.length).toBe(1));
+      expect(scrolled[0]).toEqual({ text: "Gemini", options: { behavior: "auto", block: "start" } });
+      expect(document.activeElement).toBe(heading);
+    } finally {
+      Element.prototype.scrollIntoView = original;
+      window.matchMedia = originalMatch;
+    }
+  });
+
+  it("scrolls smoothly to the setup on a direct load of ?platform=", async () => {
+    await i18n.changeLanguage("en");
+    const scrolled: Array<ScrollIntoViewOptions | boolean | undefined> = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = (options?: ScrollIntoViewOptions | boolean) => {
+      scrolled.push(options);
+    };
+    try {
+      renderPage("/ai/?platform=claudeMobile");
+      await waitFor(() => expect(scrolled).toEqual([{ behavior: "smooth", block: "start" }]));
+      expect(document.activeElement?.textContent).toBe(en.ai.platforms.claudeMobile.name);
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
   });
 });
