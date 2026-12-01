@@ -3396,5 +3396,12 @@
     "accusedCount": "{{count}} people",
     "claimedAmount": "Claimed amount (बिगो)",
     "autoNote": "Filed with, offence, accused and claimed amount were extracted automatically from the transcript and may contain errors. The original document is authoritative."
+  },
+  "hiringBanner": {
+    "label": "Job opening",
+    "sentence": "We're hiring a Legal Researcher: paid, remote, flexible hours.",
+    "sentenceShort": "We're hiring a Legal Researcher: paid, remote, flexible hours.",
+    "cta": "Details",
+    "dismiss": "Dismiss the job opening announcement"
   }
 }
