@@ -2940,6 +2940,15 @@
         "name": "Codex",
         "where": "CLI, IDE र ChatGPT डेस्कटप एप"
       }
+    },
+    "videos": {
+      "claude": "Claude मा जवाफदेही: नेपालको जवाफदेहिता अभिलेख, तपाईंको एआईभित्र",
+      "claudeLength": "१:५२",
+      "chatgpt": "ChatGPT मा जवाफदेही: नेपालको जवाफदेहिता अभिलेख, तपाईंको एआईभित्र",
+      "chatgptLength": "२:०२",
+      "play": "भिडियो हेर्नुहोस्: {{title}}",
+      "length": "भिडियो, {{length}}",
+      "all": "सबै भिडियो हेर्नुहोस् (YouTube)"
     }
   },
   "mcp": {

@@ -172,4 +172,15 @@ describe("Ai page", () => {
     const panel = screen.getByRole("region", { name: "Setup for Claude Code" });
     expect(within(panel).getByText(en.mcp.connect.clients.claudeCode.steps[0])).toBeTruthy();
   });
+
+  it("shows the Claude demo as a click-to-play video in Claude's setup, with no iframe until played", async () => {
+    await i18n.changeLanguage("en");
+    renderPage("/ai/?platform=claudeMobile");
+    const panel = screen.getByRole("region", { name: "Setup for Claude — iOS / Android" });
+    expect(within(panel).getByRole("button", { name: `Play video: ${en.ai.videos.claude}` })).toBeTruthy();
+    expect(panel.querySelector("iframe")).toBeNull();
+    expect(within(panel).getByRole("link", { name: /Watch all videos/ }).getAttribute("href")).toBe(
+      "https://www.youtube.com/playlist?list=PLOlldwJP4R3U",
+    );
+  });
 });

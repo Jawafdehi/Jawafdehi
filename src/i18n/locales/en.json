@@ -2940,6 +2940,15 @@
         "name": "Codex",
         "where": "CLI, IDE and ChatGPT desktop app"
       }
+    },
+    "videos": {
+      "claude": "Jawafdehi in Claude: Nepal's accountability archive, inside your AI",
+      "claudeLength": "1:52",
+      "chatgpt": "Jawafdehi in ChatGPT: Nepal's accountability archive, inside your AI",
+      "chatgptLength": "2:02",
+      "play": "Play video: {{title}}",
+      "length": "Video, {{length}}",
+      "all": "Watch all videos (YouTube)"
     }
   },
   "mcp": {

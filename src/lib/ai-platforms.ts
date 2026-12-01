@@ -26,14 +26,24 @@ export type AiPlatform = {
   href?: string;
   /** For `steps` and `viaWeb`: the client whose tested steps apply. */
   client?: "claude" | "chatgpt" | "claudeCode" | "codex";
+  /** A demo on the Jawafdehi Initiative YouTube channel, shown in the panel. */
+  video?: DemoVideo;
 };
+
+export type DemoVideo = { id: string; key: "claude" | "chatgpt" };
+
+const CLAUDE_DEMO: DemoVideo = { id: "TtLjD-Lh-vM", key: "claude" };
+const CHATGPT_DEMO: DemoVideo = { id: "n-cmLmF0Elc", key: "chatgpt" };
+
+/** The "Jawafdehi + AI" playlist: every demo video. */
+export const AI_PLAYLIST_URL = "https://www.youtube.com/playlist?list=PLOlldwJP4R3U";
 
 export const AI_PLATFORMS: readonly AiPlatform[] = [
   { key: "web", logo: "jawafdehi", status: "open", href: CHAT_URL },
-  { key: "claudeWeb", logo: "claude", status: "steps", client: "claude" },
-  { key: "claudeMobile", logo: "claude", status: "viaWeb", client: "claude" },
-  { key: "chatgptWeb", logo: "openai", status: "steps", client: "chatgpt" },
-  { key: "chatgptAndroid", logo: "openai", status: "notYet" },
+  { key: "claudeWeb", logo: "claude", status: "steps", client: "claude", video: CLAUDE_DEMO },
+  { key: "claudeMobile", logo: "claude", status: "viaWeb", client: "claude", video: CLAUDE_DEMO },
+  { key: "chatgptWeb", logo: "openai", status: "steps", client: "chatgpt", video: CHATGPT_DEMO },
+  { key: "chatgptAndroid", logo: "openai", status: "notYet", video: CHATGPT_DEMO },
   { key: "gemini", logo: "gemini", status: "notYet" },
   // Developer tools: the same tested steps the old /mcp page's tabs carried.
   { key: "claudeCode", logo: "claude", status: "steps", client: "claudeCode" },

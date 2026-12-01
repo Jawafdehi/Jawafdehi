@@ -9,7 +9,8 @@ import { useSearchParams } from "react-router-dom";
 import { ArrowUpRight } from "@/components/icons";
 import { ClientSteps } from "@/components/mcp/connect-panel";
 import { PlatformLogo } from "@/components/ai/platform-logo";
-import { AI_PLATFORMS, selectedPlatform, type AiPlatform } from "@/lib/ai-platforms";
+import { AI_PLATFORMS, AI_PLAYLIST_URL, selectedPlatform, type AiPlatform } from "@/lib/ai-platforms";
+import { LiteYouTube } from "@/components/ui/lite-youtube";
 import { cn } from "@/lib/utils";
 
 const tileClass =
@@ -143,6 +144,29 @@ function PlatformPanel({
         <PlatformLogo logo={platform.logo} className="h-8 w-8 text-foreground" />
         {name}
       </h3>
+      {platform.video ? (
+        <div className="mt-6 max-w-3xl">
+          <LiteYouTube
+            key={platform.video.id}
+            id={platform.video.id}
+            title={t(`ai.videos.${platform.video.key}`)}
+            playLabel={t("ai.videos.play", { title: t(`ai.videos.${platform.video.key}`) })}
+          />
+          <p className="mt-3 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+            <span>{t("ai.videos.length", { length: t(`ai.videos.${platform.video.key}Length`) })}</span>
+            <span aria-hidden="true">·</span>
+            <a
+              href={AI_PLAYLIST_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {t("ai.videos.all")}
+              <ArrowUpRight aria-hidden="true" className="h-3 w-3" />
+            </a>
+          </p>
+        </div>
+      ) : null}
       {platform.status === "steps" && platform.client ? (
         <div className="mt-8">
           <ClientSteps client={platform.client} />
