@@ -35,7 +35,8 @@ import OurTeam from "./pages/OurTeam";
 import Volunteer from "./pages/Volunteer";
 import OurProducts from "./pages/OurProducts";
 // Pre-rendered, so it must stay eager — see the split policy above.
-import Mcp from "./pages/Mcp";
+import Ai from "./pages/Ai";
+import { McpRedirect } from "@/components/McpRedirect";
 // Pre-rendered, so it must stay eager — see the split policy above.
 import Likhit from "./pages/Likhit";
 import WeeklyMeetings from "./pages/WeeklyMeetings";
@@ -164,7 +165,9 @@ export const ROUTE_ELEMENTS: Record<RoutePath, ReactElement> = {
   "/volunteer": <Volunteer />,
   "/donate": <Donate />,
   "/products": <OurProducts />,
-  "/mcp": <Mcp />,
+  "/ai": <Ai />,
+  // Moved to /ai; the edge answers /mcp with a 302 (worker.ts).
+  "/mcp": <McpRedirect />,
   // Folded into Updates & News: the changelog is its "Product updates" filter.
   "/whats-new": <WhatsNewRedirect />,
   "/likhit": <Likhit />,

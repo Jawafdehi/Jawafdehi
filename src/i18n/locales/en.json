@@ -2684,7 +2684,7 @@
           {
             "id": "connect-ai",
             "question": "How do I use the archive from Claude, ChatGPT or another AI tool?",
-            "answer": "Add the Jawafdehi MCP server, `https://api.jawafdehi.org/mcp`, to your AI tool. **MCP** (Model Context Protocol) is an open standard that lets AI assistants use outside tools and data. In Claude, open Settings → Connectors and add a custom connector; in ChatGPT, open Plugins and add a custom MCP server. In Claude Code, run `claude mcp add --transport http jawafdehi https://api.jawafdehi.org/mcp`. It is **free**, and needs a free Jawafdehi account: you sign in once when you first connect. Step-by-step instructions are at jawafdehi.org/mcp."
+            "answer": "Add the Jawafdehi MCP server, `https://api.jawafdehi.org/mcp`, to your AI tool. **MCP** (Model Context Protocol) is an open standard that lets AI assistants use outside tools and data.\n\n**Claude:**\n\n1. In claude.ai, open Plugins in the left sidebar, then click Add → Add custom connector.\n2. Name it Jawafdehi, paste the MCP server URL `https://api.jawafdehi.org/mcp`, and click Continue.\n3. Under Authentication choose Sign in now; under OAuth client choose Register automatically. Click Add.\n4. On the Jawafdehi sign-in page, click Sign in with Google.\n5. Back in claude.ai, open Jawafdehi → Permissions and change Needs approval to Always allow.\n6. Done. Chat as usual, for example: “What does Jawafdehi say about the Rabi Lamichhane case?”\n\n**ChatGPT:**\n\n1. In chatgpt.com, open Plugins in the left sidebar, then click Add → Add custom MCP server.\n2. Name: Jawafdehi. Connection: paste the server URL `https://api.jawafdehi.org/mcp`.\n3. Tick I understand and want to continue, then click Create as a plugin.\n4. Click Continue to Jawafdehi and sign in. Jawafdehi then appears under Installed.\n5. In a chat, type @Jawafdehi and your question, for example: “What happened in the Rabi Lamichhane case?”\n\nIn Claude Code, run `claude mcp add --transport http jawafdehi https://api.jawafdehi.org/mcp`. It is **free**, and needs a free Jawafdehi account: you sign in once when you first connect. Step-by-step instructions, with videos, are at jawafdehi.org/ai."
           },
           {
             "id": "ai-accuracy",
@@ -2882,6 +2882,75 @@
       "note": "For an interview, a comment, or an asset that isn't here, write to us and we'll come back to you."
     }
   },
+  "ai": {
+    "choose": {
+      "title": "Choose a platform",
+      "lead": "Pick where you use AI. Each one opens its own setup."
+    },
+    "status": {
+      "open": "Open now",
+      "steps": "Setup steps",
+      "viaWeb": "Set up on the web first",
+      "notYet": "Coming soon"
+    },
+    "panelLabel": "Setup for {{name}}",
+    "trademarks": "Claude is a trademark of Anthropic; ChatGPT and OpenAI are trademarks of OpenAI; Gemini is a trademark of Google. Their logos are shown only to name each platform. Jawafdehi is not affiliated with or endorsed by them.",
+    "platforms": {
+      "web": {
+        "name": "Jawafdehi Chat — Web",
+        "where": "chat.jawafdehi.org, our own chat"
+      },
+      "claudeWeb": {
+        "name": "Claude — Web",
+        "where": "claude.ai and the desktop app"
+      },
+      "claudeMobile": {
+        "name": "Claude — iOS / Android",
+        "where": "Mobile app",
+        "body": [
+          "The Claude apps for iOS and Android can't add a new connector themselves. Add Jawafdehi once on the web (the Claude — Web tile), signed in to the same Claude account.",
+          "After that, Jawafdehi is available in the Claude app on your phone too."
+        ]
+      },
+      "chatgptWeb": {
+        "name": "ChatGPT — Web",
+        "where": "chatgpt.com"
+      },
+      "chatgptAndroid": {
+        "name": "ChatGPT — Android",
+        "where": "Mobile app",
+        "body": [
+          "Not yet. In ChatGPT, a custom server like ours can only be added on chatgpt.com, and Jawafdehi's listing in ChatGPT's app directory is still waiting for OpenAI's approval.",
+          "Until then, use ChatGPT on the web (the ChatGPT — Web tile), or Jawafdehi Chat in your phone's browser."
+        ]
+      },
+      "gemini": {
+        "name": "Gemini",
+        "where": "Google's Gemini app",
+        "body": [
+          "Not yet. The Gemini app can't connect to outside servers like Jawafdehi's today, so there is no way to add it.",
+          "We'll put the steps here as soon as there is. Until then, use Jawafdehi Chat."
+        ]
+      },
+      "claudeCode": {
+        "name": "Claude Code",
+        "where": "Terminal"
+      },
+      "codex": {
+        "name": "Codex",
+        "where": "CLI, IDE and ChatGPT desktop app"
+      }
+    },
+    "videos": {
+      "claude": "Jawafdehi in Claude: Nepal's accountability archive, inside your AI",
+      "claudeLength": "1:52",
+      "chatgpt": "Jawafdehi in ChatGPT: Nepal's accountability archive, inside your AI",
+      "chatgptLength": "2:02",
+      "play": "Play video: {{title}}",
+      "length": "Video, {{length}}",
+      "all": "Watch all videos (YouTube)"
+    }
+  },
   "mcp": {
     "meta": {
       "title": "Connect to Jawafdehi MCP",
@@ -2904,26 +2973,29 @@
         "claude": {
           "name": "Claude",
           "steps": [
-            "Open Customize → Connectors, then Add → Add custom connector.",
-            "Name it Jawafdehi, with this URL:",
-            "Authentication: Sign in now. Click Add, then Connect, and sign in with Google."
+            "In claude.ai, open Plugins in the left sidebar, then click Add → Add custom connector.",
+            "Name it Jawafdehi, paste this MCP server URL, and click Continue:",
+            "Under Authentication choose Sign in now; under OAuth client choose Register automatically. Click Add.",
+            "On the Jawafdehi sign-in page, click Sign in with Google.",
+            "Back in claude.ai, open Jawafdehi → Permissions and change Needs approval to Always allow."
           ],
-          "important": "Under OAuth client, choose Register automatically, not the “Recommended” option.",
-          "after": "Ask a question that mentions Jawafdehi; click Always allow when asked.",
+          "after": "Done. Chat as usual, for example: “What does Jawafdehi say about the Rabi Lamichhane case?”",
           "platforms": [
             "Web",
             "Desktop",
-            "Mobile"
+            "iOS",
+            "Android"
           ]
         },
         "chatgpt": {
           "name": "ChatGPT",
           "steps": [
-            "Open chatgpt.com/plugins, then Add → Add custom MCP server.",
-            "Name it Jawafdehi, with this server URL:",
-            "Click Create as a plugin, then Connect Jawafdehi and sign in with Google."
+            "In chatgpt.com, open Plugins in the left sidebar, then click Add → Add custom MCP server.",
+            "Name: Jawafdehi. Connection: paste this server URL:",
+            "Tick I understand and want to continue, then click Create as a plugin.",
+            "Click Continue to Jawafdehi and sign in. Jawafdehi then appears under Installed."
           ],
-          "after": "In a chat, type @Jawafdehi before your question; click Always allow when asked.",
+          "after": "In a chat, type @Jawafdehi and your question, for example: “What happened in the Rabi Lamichhane case?”",
           "platforms": [
             "Web"
           ]
@@ -2941,8 +3013,9 @@
         "codex": {
           "name": "Codex",
           "steps": [
-            "Add this to ~/.codex/config.toml:",
-            "Type /mcp in Codex to check it is connected. The ChatGPT desktop app shares this setting (Settings → MCP servers)."
+            "Run this in your terminal:",
+            "Codex starts the sign-in: open the link it prints (your browser may open by itself) and click Sign in with Google.",
+            "Run codex mcp list to check: jawafdehi shows as enabled, with OAuth."
           ],
           "platforms": [
             "CLI",

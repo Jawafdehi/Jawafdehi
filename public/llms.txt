@@ -35,7 +35,7 @@ Full guide for agents, with API notes: https://jawafdehi.org/llms-full.txt
 ## For machines
 
 - [Public REST API](https://api.jawafdehi.org/api/schema/): OpenAPI 3 schema; public reads need no key
-- [Jawafdehi MCP](https://jawafdehi.org/mcp/): connect Claude, ChatGPT or another assistant to `https://api.jawafdehi.org/mcp` (free Jawafdehi account)
+- [Jawafdehi MCP](https://jawafdehi.org/ai/): connect Claude, ChatGPT or another assistant to `https://api.jawafdehi.org/mcp` (free Jawafdehi account)
 - [Sitemap](https://jawafdehi.org/sitemap.xml)
 
 ## Contact

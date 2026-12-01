@@ -108,7 +108,7 @@ function ChatPreview() {
   );
 }
 
-const MCP: Product = { key: "mcp", name: "Jawafdehi MCP", to: "/mcp/", preview: McpPreview };
+const MCP: Product = { key: "mcp", name: "Jawafdehi MCP", to: "/ai/", preview: McpPreview };
 const LIKHIT: Product = { key: "likhit", name: "likhit", to: "/likhit/", preview: LikhitPreview };
 const API: Product = { key: "api", name: "Jawafdehi API", href: `${API_BASE_URL}/api/swagger/`, preview: ApiPreview };
 const CHAT: Product = { key: "chat", name: "AI Research Chat", href: CHAT_URL, preview: ChatPreview };

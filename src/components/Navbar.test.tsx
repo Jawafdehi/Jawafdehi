@@ -91,12 +91,12 @@ describe("Navbar — the Jawafdehi MCP entry", () => {
 
     fireEvent.keyDown(screen.getByRole("button", { name: /Archive/ }), { key: "Enter" });
 
-    // The header's "Connect your AI" button also links to /mcp, so look for the
-    // dropdown's own entry by its text rather than taking the first /mcp link.
+    // The header's "Connect your AI" button also links to /ai, so look for the
+    // dropdown's own entry by its text rather than taking the first /ai link.
     await waitFor(() => {
       const link = screen
         .getAllByRole("link")
-        .find((el) => el.getAttribute("href") === "/mcp/" && el.textContent?.includes("Jawafdehi MCP"));
+        .find((el) => el.getAttribute("href") === "/ai/" && el.textContent?.includes("Jawafdehi MCP"));
       expect(link).toBeTruthy();
     });
   });
@@ -108,7 +108,7 @@ describe("Navbar — the Jawafdehi MCP entry", () => {
 
     await waitFor(() => {
       const links = screen.getAllByRole("link");
-      expect(links.some((el) => el.getAttribute("href") === "/mcp/")).toBe(true);
+      expect(links.some((el) => el.getAttribute("href") === "/ai/")).toBe(true);
     });
   });
 
@@ -120,13 +120,13 @@ describe("Navbar — the Jawafdehi MCP entry", () => {
   // all would still pass.
   //
   // The active item is a pill inside the nav track: white on light pages,
-  // full-white text with no fill on the dark heroes (/mcp), where the at-rest
+  // full-white text with no fill on the dark heroes (/ai), where the at-rest
   // header is light-on-dark.
   it.each([
     // Both forms: the links are slash-terminated (the canonical URL), and the
     // slashed path is what a visitor's address bar actually holds.
-    ["/mcp", "text-primary-foreground"],
-    ["/mcp/", "text-primary-foreground"],
+    ["/ai", "text-primary-foreground"],
+    ["/ai/", "text-primary-foreground"],
     ["/search", "bg-surface"],
     ["/search/", "bg-surface"],
   ])("keeps the Archive trigger active on %s", (path, activeClass) => {

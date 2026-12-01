@@ -23,6 +23,7 @@ import {
 } from './src/lib/material-meta';
 import { JAWAFDEHI_WEEKLY_SERIES } from './src/config/constants';
 import { archiveSearchUrl, materialsFolderUrl, retiredBrowseType } from './src/lib/archive-redirect';
+import { mcpRedirectTarget } from './src/lib/ai-platforms';
 import {
   AUTHOR_CARD_HEIGHT,
   AUTHOR_CARD_WIDTH,
@@ -147,12 +148,14 @@ function securityHeaders(): Record<string, string> {
   //   frame-src   — zeffy.com, the /donate donation form (components/donate/pay-card).
   //                 There was no frame-src at all, so it fell through to
   //                 `default-src 'self'` and the donation dialog would have opened
-  //                 on a blocked frame. Scoped to that one host: nothing else on
-  //                 this site frames a third party.
+  //                 on a blocked frame. Also youtube-nocookie.com: the /ai demo
+  //                 videos' player, framed only after a reader presses play
+  //                 (components/ui/lite-youtube). Posters come from
+  //                 i.ytimg.com, already covered by img-src https:.
   // Without these the SPA loads gtag/Sentry/RUM but the browser blocks every
   // request, so analytics silently record nothing and prod errors never reach Sentry.
   return {
-    'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: https:; font-src 'self' https://fonts.gstatic.com; frame-src 'self' https://www.zeffy.com; connect-src 'self' https://api.jawafdehi.org https://portal.jawafdehi.org https://jawafdehi.org https://nes.jawafdehi.org https://auth.jawafdehi.org https://*.ingest.de.sentry.io https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://cloudflareinsights.com; worker-src 'self' blob:;",
+    'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: https:; font-src 'self' https://fonts.gstatic.com; frame-src 'self' https://www.zeffy.com https://www.youtube-nocookie.com; connect-src 'self' https://api.jawafdehi.org https://portal.jawafdehi.org https://jawafdehi.org https://nes.jawafdehi.org https://auth.jawafdehi.org https://*.ingest.de.sentry.io https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://cloudflareinsights.com; worker-src 'self' blob:;",
     'X-Frame-Options': 'DENY',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
@@ -1552,6 +1555,19 @@ export default {
         status: 302,
         headers: {
           'Location': folderUrl,
+          'Cache-Control': 'public, max-age=3600',
+          ...secHeaders,
+        },
+      });
+    }
+
+    // The "connect your AI" page moved from /mcp to /ai. 302, not 301, while
+    // the new page is fresh: the query string (e.g. ?platform=) rides along.
+    if (endpoint === '/mcp') {
+      return new Response(null, {
+        status: 302,
+        headers: {
+          'Location': mcpRedirectTarget(url.search),
           'Cache-Control': 'public, max-age=3600',
           ...secHeaders,
         },

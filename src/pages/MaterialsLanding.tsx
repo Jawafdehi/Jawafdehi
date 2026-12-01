@@ -156,7 +156,7 @@ export default function MaterialsLanding() {
             {/* The archive inside the reader's own AI tool: the MCP page. The same
                 soft white fill as the header's Connect your AI on navy. */}
             <Link
-              to="/mcp/"
+              to="/ai/"
               className="inline-flex h-12 items-center gap-2 rounded-full bg-primary-foreground/10 px-5 text-base text-primary-foreground transition-colors duration-150 hover:bg-primary-foreground/[0.16] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground/60"
             >
               {t("materialsLanding.ctaConnect", "Connect your AI")}

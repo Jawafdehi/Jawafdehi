@@ -2683,8 +2683,8 @@
         "questions": [
           {
             "id": "connect-ai",
-            "question": "क्लाउड, च्याटजिपिटी वा अरू एआई टुलबाट अभिलेख कसरी प्रयोग गर्ने?",
-            "answer": "आफ्नो एआई टुलमा जवाफदेही MCP सर्भर, `https://api.jawafdehi.org/mcp`, थप्नुहोस्। **MCP** (मोडेल कन्टेक्स्ट प्रोटोकल) एउटा खुला मापदण्ड हो, जसले एआईलाई बाहिरी टुल र डेटा प्रयोग गर्न दिन्छ। क्लाउडमा Settings → Connectors खोलेर कस्टम कनेक्टर थप्नुहोस्; च्याटजिपिटीमा Plugins खोलेर custom MCP server थप्नुहोस्। क्लाउड कोडमा `claude mcp add --transport http jawafdehi https://api.jawafdehi.org/mcp` चलाउनुहोस्। यो **निःशुल्क** छ, तर निःशुल्क जवाफदेही खाता चाहिन्छ: पहिलो पटक जोड्दा एक पटक साइन इन गर्नुहोस्। विस्तृत निर्देशन jawafdehi.org/mcp मा छ।"
+            "question": "Claude, ChatGPT वा अरू एआई टुलबाट अभिलेख कसरी प्रयोग गर्ने?",
+            "answer": "आफ्नो एआई टुलमा जवाफदेही MCP सर्भर, `https://api.jawafdehi.org/mcp`, थप्नुहोस्। **MCP** (मोडेल कन्टेक्स्ट प्रोटोकल) एउटा खुला मापदण्ड हो, जसले एआईलाई बाहिरी टुल र डेटा प्रयोग गर्न दिन्छ।\n\n**Claude:**\n\n1. claude.ai मा बायाँ साइडबारको Plugins खोल्नुहोस्, त्यसपछि Add → Add custom connector थिच्नुहोस्।\n2. नाम Jawafdehi राख्नुहोस्, MCP server URL `https://api.jawafdehi.org/mcp` टाँस्नुहोस्, र Continue थिच्नुहोस्।\n3. Authentication मा Sign in now, र OAuth client मा Register automatically छान्नुहोस्। Add थिच्नुहोस्।\n4. जवाफदेहीको साइन इन पेजमा Sign in with Google थिच्नुहोस्।\n5. claude.ai मा फर्केर Jawafdehi → Permissions खोल्नुहोस्, र Needs approval लाई Always allow मा बदल्नुहोस्।\n6. सेटअप सकियो। पहिलेजस्तै च्याट गर्नुहोस्, जस्तै: “जवाफदेहीमा रबि लामिछानेको मुद्दाको बारेमा के लेखेको छ?”\n\n**ChatGPT:**\n\n1. chatgpt.com मा बायाँ साइडबारको Plugins खोल्नुहोस्, त्यसपछि Add → Add custom MCP server थिच्नुहोस्।\n2. Name मा Jawafdehi, र Connection मा server URL `https://api.jawafdehi.org/mcp` टाँस्नुहोस्।\n3. I understand and want to continue पढेर टिक लगाउनुहोस्, त्यसपछि Create as a plugin थिच्नुहोस्।\n4. Continue to Jawafdehi थिचेर साइन इन गर्नुहोस्। त्यसपछि Installed मा Jawafdehi देखिन्छ।\n5. च्याटमा @Jawafdehi लेखेर प्रश्न सोध्नुहोस्, जस्तै: “What happened in the Rabi Lamichhane case?”\n\nClaude Code मा `claude mcp add --transport http jawafdehi https://api.jawafdehi.org/mcp` चलाउनुहोस्। यो **निःशुल्क** छ, तर निःशुल्क जवाफदेही खाता चाहिन्छ: पहिलो पटक जोड्दा एक पटक साइन इन गर्नुहोस्। भिडियोसहितको विस्तृत निर्देशन jawafdehi.org/ai मा छ।"
           },
           {
             "id": "ai-accuracy",
@@ -2882,10 +2882,79 @@
       "note": "अन्तर्वार्ता, प्रतिक्रिया वा यहाँ नभएको कुनै सामग्रीका लागि हामीलाई लेख्नुहोस्, हामी सम्पर्क गर्नेछौं।"
     }
   },
+  "ai": {
+    "choose": {
+      "title": "प्लेटफर्म छान्नुहोस्",
+      "lead": "तपाईं एआई कहाँ चलाउनुहुन्छ, छान्नुहोस्। हरेकको आफ्नै सेटअप खुल्छ।"
+    },
+    "status": {
+      "open": "अहिले खोल्नुहोस्",
+      "steps": "सेटअपका चरण",
+      "viaWeb": "पहिले Web मा सेटअप",
+      "notYet": "छिट्टै आउँदै"
+    },
+    "panelLabel": "{{name}} को सेटअप",
+    "trademarks": "Claude Anthropic को ट्रेडमार्क हो; ChatGPT र OpenAI OpenAI का ट्रेडमार्क हुन्; Gemini Google को ट्रेडमार्क हो। तिनका लोगो हरेक प्लेटफर्मको नाम चिनाउन मात्र देखाइएका हुन्। जवाफदेही तिनीहरूसँग आबद्ध छैन, न तिनले यसलाई समर्थन गरेका छन्।",
+    "platforms": {
+      "web": {
+        "name": "जवाफदेही च्याट — Web",
+        "where": "chat.jawafdehi.org, हाम्रो आफ्नै च्याट"
+      },
+      "claudeWeb": {
+        "name": "Claude — Web",
+        "where": "claude.ai र डेस्कटप एप"
+      },
+      "claudeMobile": {
+        "name": "Claude — iOS / Android",
+        "where": "मोबाइल एप",
+        "body": [
+          "Claude को मोबाइल एपबाट नयाँ कनेक्टर थप्न मिल्दैन। उही Claude खातामा साइन इन गरेर Web मा (Claude — Web टाइल) एक पटक जवाफदेही थप्नुहोस्।",
+          "त्यसपछि जवाफदेही तपाईंको फोनको Claude एपमा पनि चल्छ।"
+        ]
+      },
+      "chatgptWeb": {
+        "name": "ChatGPT — Web",
+        "where": "chatgpt.com"
+      },
+      "chatgptAndroid": {
+        "name": "ChatGPT — Android",
+        "where": "मोबाइल एप",
+        "body": [
+          "अहिलेसम्म छैन। ChatGPT मा हाम्रो जस्तो कस्टम सर्भर chatgpt.com बाट मात्र थप्न मिल्छ, र ChatGPT को एप डाइरेक्टरीमा जवाफदेही राख्ने निवेदन OpenAI को स्वीकृति कुरिरहेको छ।",
+          "त्यतिन्जेल Web मा ChatGPT (ChatGPT — Web टाइल) वा फोनको ब्राउजरमा जवाफदेही च्याट प्रयोग गर्नुहोस्।"
+        ]
+      },
+      "gemini": {
+        "name": "Gemini",
+        "where": "Google को Gemini एप",
+        "body": [
+          "अहिलेसम्म छैन। Gemini एपले अहिले जवाफदेहीजस्ता बाहिरी सर्भरसँग जोडिन सक्दैन, त्यसैले यसलाई थप्ने उपाय छैन।",
+          "उपाय आउनेबित्तिकै चरणहरू यहीँ राख्नेछौं। त्यतिन्जेल जवाफदेही च्याट प्रयोग गर्नुहोस्।"
+        ]
+      },
+      "claudeCode": {
+        "name": "Claude Code",
+        "where": "टर्मिनल"
+      },
+      "codex": {
+        "name": "Codex",
+        "where": "CLI, IDE र ChatGPT डेस्कटप एप"
+      }
+    },
+    "videos": {
+      "claude": "Claude मा जवाफदेही: नेपालको जवाफदेहिता अभिलेख, तपाईंको एआईभित्र",
+      "claudeLength": "१:५२",
+      "chatgpt": "ChatGPT मा जवाफदेही: नेपालको जवाफदेहिता अभिलेख, तपाईंको एआईभित्र",
+      "chatgptLength": "२:०२",
+      "play": "भिडियो हेर्नुहोस्: {{title}}",
+      "length": "भिडियो, {{length}}",
+      "all": "सबै भिडियो हेर्नुहोस् (YouTube)"
+    }
+  },
   "mcp": {
     "meta": {
       "title": "जवाफदेही MCP सँग जोड्नुहोस्",
-      "description": "मोडेल कन्टेक्स्ट प्रोटोकल मार्फत क्लाउड, च्याटजिपिटी र अन्य एआई उपकरणलाई जवाफदेहीको अभिलेखसँग जोड्नुहोस्। एउटै सर्भर ठेगाना; निःशुल्क जवाफदेही खाताबाट साइन इन गर्नुहोस्।"
+      "description": "मोडेल कन्टेक्स्ट प्रोटोकल मार्फत Claude, ChatGPT र अन्य एआई उपकरणलाई जवाफदेहीको अभिलेखसँग जोड्नुहोस्। एउटै सर्भर ठेगाना; निःशुल्क जवाफदेही खाताबाट साइन इन गर्नुहोस्।"
     },
     "hero": {
       "back": "अभिलेखमा फर्कनुहोस्",
@@ -2902,34 +2971,37 @@
       "importantLabel": "महत्त्वपूर्ण:",
       "clients": {
         "claude": {
-          "name": "क्लाउड",
+          "name": "Claude",
           "steps": [
-            "Customize → Connectors खोल्नुहोस्, त्यसपछि Add → Add custom connector।",
-            "नाम Jawafdehi राख्नुहोस्, यो URL सहित:",
-            "Authentication: Sign in now। Add, त्यसपछि Connect थिच्नुहोस्, र गुगलबाट साइन इन गर्नुहोस्।"
+            "claude.ai मा बायाँ साइडबारको Plugins खोल्नुहोस्, त्यसपछि Add → Add custom connector थिच्नुहोस्।",
+            "नाम Jawafdehi राख्नुहोस्, यो MCP server URL टाँस्नुहोस्, र Continue थिच्नुहोस्:",
+            "Authentication मा Sign in now, र OAuth client मा Register automatically छान्नुहोस्। Add थिच्नुहोस्।",
+            "जवाफदेहीको साइन इन पेजमा Sign in with Google थिच्नुहोस्।",
+            "claude.ai मा फर्केर Jawafdehi → Permissions खोल्नुहोस्, र Needs approval लाई Always allow मा बदल्नुहोस्।"
           ],
-          "important": "OAuth client मा “Recommended” होइन, Register automatically छान्नुहोस्।",
-          "after": "जवाफदेहीको नाम लिएर प्रश्न सोध्नुहोस्; सोधिँदा Always allow थिच्नुहोस्।",
+          "after": "सेटअप सकियो। पहिलेजस्तै च्याट गर्नुहोस्, जस्तै: “जवाफदेहीमा रबि लामिछानेको मुद्दाको बारेमा के लेखेको छ?”",
           "platforms": [
-            "वेब",
+            "Web",
             "डेस्कटप",
-            "मोबाइल"
+            "iOS",
+            "Android"
           ]
         },
         "chatgpt": {
-          "name": "च्याटजिपिटी",
+          "name": "ChatGPT",
           "steps": [
-            "chatgpt.com/plugins खोल्नुहोस्, त्यसपछि Add → Add custom MCP server।",
-            "नाम Jawafdehi राख्नुहोस्, यो सर्भर URL सहित:",
-            "Create as a plugin थिच्नुहोस्, त्यसपछि Connect Jawafdehi थिचेर Google बाट साइन इन गर्नुहोस्।"
+            "chatgpt.com मा बायाँ साइडबारको Plugins खोल्नुहोस्, त्यसपछि Add → Add custom MCP server थिच्नुहोस्।",
+            "Name मा Jawafdehi, र Connection मा यो server URL टाँस्नुहोस्:",
+            "I understand and want to continue पढेर टिक लगाउनुहोस्, त्यसपछि Create as a plugin थिच्नुहोस्।",
+            "Continue to Jawafdehi थिचेर साइन इन गर्नुहोस्। त्यसपछि Installed मा Jawafdehi देखिन्छ।"
           ],
-          "after": "च्याटमा प्रश्नअघि @Jawafdehi लेख्नुहोस्; सोधिँदा Always allow थिच्नुहोस्।",
+          "after": "च्याटमा @Jawafdehi लेखेर प्रश्न सोध्नुहोस्, जस्तै: “What happened in the Rabi Lamichhane case?”",
           "platforms": [
-            "वेब"
+            "Web"
           ]
         },
         "claudeCode": {
-          "name": "क्लाउड कोड",
+          "name": "Claude Code",
           "steps": [
             "यी कमान्ड आफ्नो टर्मिनलमा चलाउनुहोस्:",
             "ब्राउजर खुल्दा गुगलबाट साइन इन गर्नुहोस्।"
@@ -2939,15 +3011,16 @@
           ]
         },
         "codex": {
-          "name": "कोडेक्स",
+          "name": "Codex",
           "steps": [
-            "यो ~/.codex/config.toml मा थप्नुहोस्:",
-            "जोडियो कि भनेर जाँच्न कोडेक्समा /mcp टाइप गर्नुहोस्। च्याटजिपिटी डेस्कटप एपले पनि यही सेटिङ प्रयोग गर्छ (Settings → MCP servers)।"
+            "यो कमान्ड आफ्नो टर्मिनलमा चलाउनुहोस्:",
+            "Codex ले साइन इन सुरु गर्छ: त्यसले देखाएको लिंक खोल्नुहोस् (ब्राउजर आफैं खुल्न सक्छ) र Sign in with Google थिच्नुहोस्।",
+            "जाँच्न codex mcp list चलाउनुहोस्: jawafdehi, enabled र OAuth सहित देखिन्छ।"
           ],
           "platforms": [
             "CLI",
             "IDE",
-            "च्याटजिपिटी डेस्कटप एप"
+            "ChatGPT डेस्कटप एप"
           ]
         }
       },
@@ -2958,7 +3031,7 @@
       "problem": "नेपालमा भ्रष्टाचारका प्रमाण सार्वजनिक छन्, तर छरिएका छन्। महालेखा परीक्षकका प्रतिवेदन स्क्यान गरिएका हजारौं पानाका नेपाली कागजात हुन्; अख्तियारका अभियोगपत्र एउटा वेबसाइटमा छन्, फैसला दर्जनौं अदालतका वेबसाइटमा, र खरिद सूचना बोलपत्रमा।",
       "problemPoint": "एउटै पदाधिकारी, आयोजना वा सार्वजनिक निकायलाई यी सबैमा जोड्न एक पत्रकारलाई दिनौं लाग्छ।",
       "whatLabel": "यो के हो",
-      "what": "जवाफदेहीले यी अभिलेख एउटै खुला डेटाबेसमा जम्मा गरेको छ। जवाफदेही MCP त्यो डेटाबेसलाई क्लाउड वा च्याटजिपिटीमा जोड्ने कनेक्टर हो।",
+      "what": "जवाफदेहीले यी अभिलेख एउटै खुला डेटाबेसमा जम्मा गरेको छ। जवाफदेही MCP त्यो डेटाबेसलाई Claude वा ChatGPT मा जोड्ने कनेक्टर हो।",
       "whatPoint": "तपाईं सोध्नुहुन्छ; सहायकले अभिलेख खोज्छ, कागजात पढ्छ र स्रोतसहित जवाफ दिन्छ।"
     },
     "inside": {
@@ -3027,7 +3100,7 @@
     "pilot": {
       "title": "पाइलटमा सामेल हुनुहोस्",
       "tagline": "वास्तविक समाचारमा प्रयोग गरेर हेर्नुहोस्।",
-      "body": "क्लाउड वा च्याटजिपिटीमा, पत्रकार र अनुसन्धानकर्ताको सानो समूहका लागि।",
+      "body": "Claude वा ChatGPT मा, पत्रकार र अनुसन्धानकर्ताको सानो समूहका लागि।",
       "steps": [
         "पाइलट अवधिभर निःशुल्क पहुँच",
         "२० मिनेटको सेटअप र डेमो कल",
@@ -3041,7 +3114,7 @@
     },
     "demo": {
       "title": "चलाएर हेर्नुहोस्",
-      "label": "क्लाउड र च्याटजिपिटीमा जवाफदेही MCP को डेमो"
+      "label": "Claude र ChatGPT मा जवाफदेही MCP को डेमो"
     },
     "skill": {
       "title": "आफ्नो AI लाई अभिलेख सिकाउनुहोस्",
