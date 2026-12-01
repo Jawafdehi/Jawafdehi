@@ -25,15 +25,18 @@ export type AiPlatform = {
   /** For `open`: where the tile goes. */
   href?: string;
   /** For `steps` and `viaWeb`: the client whose tested steps apply. */
-  client?: "claude" | "chatgpt" | "claudeCode" | "codex";
+  client?: "claude" | "chatgpt" | "gemini" | "claudeCode" | "codex";
   /** A demo on the Jawafdehi Initiative YouTube channel, shown in the panel. */
   video?: DemoVideo;
 };
 
-export type DemoVideo = { id: string; key: "claude" | "chatgpt" };
+export type DemoVideo = { id: string; key: "claude" | "chatgpt" | "gemini" };
 
 const CLAUDE_DEMO: DemoVideo = { id: "TtLjD-Lh-vM", key: "claude" };
 const CHATGPT_DEMO: DemoVideo = { id: "n-cmLmF0Elc", key: "chatgpt" };
+// Gemini's demo is not recorded yet. When it is published, add
+// `const GEMINI_DEMO: DemoVideo = { id: "<youtube id>", key: "gemini" };`, set
+// `video: GEMINI_DEMO` on the gemini tile, and add ai.videos.gemini/geminiLength.
 
 /** The "Jawafdehi + AI" playlist: every demo video. */
 export const AI_PLAYLIST_URL = "https://www.youtube.com/playlist?list=PLOlldwJP4R3U";
@@ -44,7 +47,7 @@ export const AI_PLATFORMS: readonly AiPlatform[] = [
   { key: "claudeMobile", logo: "claude", status: "viaWeb", client: "claude", video: CLAUDE_DEMO },
   { key: "chatgptWeb", logo: "openai", status: "steps", client: "chatgpt", video: CHATGPT_DEMO },
   { key: "chatgptAndroid", logo: "openai", status: "notYet", video: CHATGPT_DEMO },
-  { key: "gemini", logo: "gemini", status: "notYet" },
+  { key: "gemini", logo: "gemini", status: "steps", client: "gemini" },
   // Developer tools: the same tested steps the old /mcp page's tabs carried.
   { key: "claudeCode", logo: "claude", status: "steps", client: "claudeCode" },
   { key: "codex", logo: "openai", status: "steps", client: "codex" },

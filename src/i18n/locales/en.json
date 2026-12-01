@@ -2926,11 +2926,7 @@
       },
       "gemini": {
         "name": "Gemini",
-        "where": "Google's Gemini app",
-        "body": [
-          "Not yet. The Gemini app can't connect to outside servers like Jawafdehi's today, so there is no way to add it.",
-          "We'll put the steps here as soon as there is. Until then, use Jawafdehi Chat."
-        ]
+        "where": "gemini.google.com"
       },
       "claudeCode": {
         "name": "Claude Code",
@@ -2996,6 +2992,21 @@
             "Click Continue to Jawafdehi and sign in. Jawafdehi then appears under Installed."
           ],
           "after": "In a chat, type @Jawafdehi and your question, for example: “What happened in the Rabi Lamichhane case?”",
+          "platforms": [
+            "Web"
+          ]
+        },
+        "gemini": {
+          "name": "Gemini",
+          "steps": [
+            "In gemini.google.com, open Customize in the left sidebar, then Connectors, and click + Custom.",
+            "Paste this MCP server URL and click Next:",
+            "Tick I understand and accept the security and privacy risks of connecting this custom app, then click Connect.",
+            "On Google's Link your Google Account and [Custom] Jawafdehi account screen, click Agree and continue. Sign in to Jawafdehi if asked (Sign in with Google).",
+            "Under Save your custom app, keep the name Jawafdehi and click Connect. Jawafdehi now appears under Custom apps."
+          ],
+          "after": "In a chat, type @Jawafdehi, pick it, then ask your question, for example: “What happened in the Rabi Lamichhane case?”",
+          "important": "Google currently offers custom apps only on personal Google accounts (not work or school), for people 18 or older, in the US, in English.",
           "platforms": [
             "Web"
           ]

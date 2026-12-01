@@ -2926,11 +2926,7 @@
       },
       "gemini": {
         "name": "Gemini",
-        "where": "Google को Gemini एप",
-        "body": [
-          "अहिलेसम्म छैन। Gemini एपले अहिले जवाफदेहीजस्ता बाहिरी सर्भरसँग जोडिन सक्दैन, त्यसैले यसलाई थप्ने उपाय छैन।",
-          "उपाय आउनेबित्तिकै चरणहरू यहीँ राख्नेछौं। त्यतिन्जेल जवाफदेही च्याट प्रयोग गर्नुहोस्।"
-        ]
+        "where": "gemini.google.com"
       },
       "claudeCode": {
         "name": "Claude Code",
@@ -2996,6 +2992,21 @@
             "Continue to Jawafdehi थिचेर साइन इन गर्नुहोस्। त्यसपछि Installed मा Jawafdehi देखिन्छ।"
           ],
           "after": "च्याटमा @Jawafdehi लेखेर प्रश्न सोध्नुहोस्, जस्तै: “What happened in the Rabi Lamichhane case?”",
+          "platforms": [
+            "Web"
+          ]
+        },
+        "gemini": {
+          "name": "Gemini",
+          "steps": [
+            "gemini.google.com मा बायाँ साइडबारको Customize खोल्नुहोस्, त्यसपछि Connectors मा गएर + Custom थिच्नुहोस्।",
+            "यो MCP server URL टाँस्नुहोस् र Next थिच्नुहोस्:",
+            "I understand and accept the security and privacy risks of connecting this custom app पढेर टिक लगाउनुहोस्, त्यसपछि Connect थिच्नुहोस्।",
+            "Google को Link your Google Account and [Custom] Jawafdehi account स्क्रिनमा Agree and continue थिच्नुहोस्। जवाफदेहीमा साइन इन गर्न भनेमा Sign in with Google थिचेर साइन इन गर्नुहोस्।",
+            "Save your custom app मा नाम Jawafdehi नै राखेर Connect थिच्नुहोस्। त्यसपछि Custom apps मा Jawafdehi देखिन्छ।"
+          ],
+          "after": "च्याटमा @Jawafdehi लेखेर छान्नुहोस्, अनि प्रश्न सोध्नुहोस्, जस्तै: “What happened in the Rabi Lamichhane case?”",
+          "important": "Google ले अहिले custom apps व्यक्तिगत Google खाता (काम वा स्कुलको होइन), १८ वर्ष वा माथिका, अमेरिकामा रहेका र अंग्रेजी प्रयोग गर्नेलाई मात्र दिएको छ।",
           "platforms": [
             "Web"
           ]

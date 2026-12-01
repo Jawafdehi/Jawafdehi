@@ -112,12 +112,23 @@ describe("Ai page", () => {
     expect(within(panel).getByText(en.mcp.connect.clients.claude.steps[0])).toBeTruthy();
   });
 
-  it("says plainly that Gemini has no path yet, and offers no steps", async () => {
-    await i18n.changeLanguage("en");
+  it.each(["en", "ne"] as const)("shows Gemini's tested steps, the server URL and its limits in %s", async (lng) => {
+    await i18n.changeLanguage(lng);
+    const locale = lng === "en" ? en : ne;
     renderPage("/ai/?platform=gemini");
-    const panel = screen.getByRole("region", { name: "Setup for Gemini" });
-    expect(within(panel).getByText(en.ai.platforms.gemini.body[0])).toBeTruthy();
-    expect(within(panel).queryByRole("list")).toBeNull();
+    const panel = screen.getByRole("region", { name: locale.ai.panelLabel.replace("{{name}}", "Gemini") });
+    const gemini = locale.mcp.connect.clients.gemini;
+    for (const step of gemini.steps) expect(within(panel).getByText(step)).toBeTruthy();
+    expect(within(panel).getByText(gemini.after)).toBeTruthy();
+    expect(within(panel).getByText(gemini.important)).toBeTruthy();
+    expect(within(panel).getAllByText("https://api.jawafdehi.org/mcp").length).toBeGreaterThan(0);
+    // Product names and on-screen labels stay in English in both languages,
+    // so a reader can match them to Gemini's own UI.
+    for (const label of ["Customize", "Connectors", "+ Custom", "Next", "Agree and continue", "Custom apps", "@Jawafdehi"]) {
+      expect(gemini.steps.join(" ") + gemini.after).toContain(label);
+    }
+    // No video yet: the panel must not show an empty player.
+    expect(within(panel).queryByRole("button", { name: /^(Play video|भिडियो हेर्नुहोस्)/ })).toBeNull();
   });
 
   it("scrolls to the chosen platform's setup and focuses its heading, instantly under reduced motion", async () => {

@@ -22,14 +22,14 @@ describe("AI_PLATFORMS", () => {
     expect(AI_PLATFORMS[0]).toMatchObject({ status: "open", href: "https://chat.jawafdehi.org" });
   });
 
-  it("gives steps only where tested steps exist, and says 'not yet' for ChatGPT Android and Gemini", () => {
+  it("gives steps only where tested steps exist, and says 'not yet' for ChatGPT Android", () => {
     const byKey = Object.fromEntries(AI_PLATFORMS.map((p) => [p.key, p]));
-    for (const key of ["claudeWeb", "chatgptWeb"]) {
+    for (const key of ["claudeWeb", "chatgptWeb", "gemini"]) {
       const client = byKey[key].client!;
       expect(en.mcp.connect.clients[client].steps.length).toBeGreaterThan(0);
     }
     expect(byKey.chatgptAndroid.status).toBe("notYet");
-    expect(byKey.gemini.status).toBe("notYet");
+    expect(byKey.gemini).toMatchObject({ status: "steps", client: "gemini" });
   });
 
   it.each([["en", en], ["ne", ne]] as const)("has a name, place and (where needed) body in %s", (_lng, locale) => {
