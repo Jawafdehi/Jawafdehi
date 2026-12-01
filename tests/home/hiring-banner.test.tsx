@@ -23,6 +23,7 @@ import {
   HIRING_BANNER_DISMISSED_ATTR,
   HIRING_BANNER_DISMISSED_KEY,
   hiringBannerActive,
+  subscribeHiringBannerEnd,
 } from "@/lib/hiring-banner";
 
 const at = (path: string) => (
@@ -75,6 +76,21 @@ describe("hiringBannerActive", () => {
     expect(hiringBannerActive(now, { enabled: false, endsAt: null })).toBe(false);
     expect(hiringBannerActive(now, { enabled: true, endsAt: "2026-12-02T00:00:00Z" })).toBe(true);
     expect(hiringBannerActive(now, { enabled: true, endsAt: "2026-11-30T00:00:00Z" })).toBe(false);
+  });
+  it("notifies once the end date passes, so an open page drops the strip", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(now);
+    const onChange = vi.fn();
+    const config = { enabled: true, endsAt: "2026-12-01T01:00:00Z" };
+    const unsubscribe = subscribeHiringBannerEnd(onChange, config);
+    vi.advanceTimersByTime(59 * 60 * 1000);
+    expect(onChange).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(2 * 60 * 1000);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(hiringBannerActive(Date.now(), config)).toBe(false);
+    unsubscribe();
+    expect(vi.getTimerCount()).toBe(0);
+    vi.useRealTimers();
   });
   it("ships switched on", () => {
     expect(HIRING_BANNER.enabled).toBe(true);

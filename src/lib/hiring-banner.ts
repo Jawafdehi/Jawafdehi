@@ -34,7 +34,33 @@ export function hiringBannerActive(now: number, config: { enabled: boolean; ends
   return now < Date.parse(config.endsAt);
 }
 
-const subscribe = () => () => {};
+// setTimeout's ceiling (~24.8 days); a later end just re-arms on the next tick.
+const MAX_TIMEOUT_MS = 2_147_483_647;
+
+/**
+ * Notifies React once at the end date, so a homepage left open across it
+ * drops the strip without a reload. Nothing to watch when there is no end date.
+ */
+export function subscribeHiringBannerEnd(
+  onChange: () => void,
+  config: { enabled: boolean; endsAt: string | null } = HIRING_BANNER,
+): () => void {
+  if (!config.enabled || config.endsAt === null) return () => {};
+  const endsAt = Date.parse(config.endsAt);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const arm = () => {
+    const wait = endsAt - Date.now();
+    if (wait <= 0) return;
+    timer = setTimeout(() => {
+      onChange();
+      arm();
+    }, Math.min(wait + 50, MAX_TIMEOUT_MS));
+  };
+  arm();
+  return () => clearTimeout(timer);
+}
+
+const subscribe = (onChange: () => void) => subscribeHiringBannerEnd(onChange);
 
 /**
  * Deterministic on the server (always "active" unless switched off), real on
