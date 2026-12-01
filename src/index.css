@@ -660,6 +660,12 @@ All colors MUST be HSL.
   to { width: 100%; }
 }
 
+/* Homepage hiring strip (components/home/hiring-banner.tsx): index.html marks a
+   dismissed strip on <html> before first paint. */
+html[data-hiring-dismissed] .hiring-banner {
+  display: none;
+}
+
 /* Host-specific footer copy (src/lib/site-host.ts). Pre-rendered HTML carries
    both variants; index.html sets data-site="np" on jawafdehi.org.np before
    first paint. After the client renders, only one variant is in the DOM. */

@@ -3396,5 +3396,11 @@
     "accusedCount": "{{count}} जना",
     "claimedAmount": "बिगो",
     "autoNote": "दायर गरिएको निकाय, मुद्दा, प्रतिवादी र बिगो उतारबाट स्वचालित रूपमा निकालिएका हुन्, त्रुटि हुन सक्छ। सक्कल कागजात नै आधिकारिक हो।"
+  },
+  "hiringBanner": {
+    "label": "भर्ती सूचना",
+    "sentence": "We're hiring a Legal Researcher.",
+    "cta": "Learn more",
+    "dismiss": "भर्ती सूचना बन्द गर्नुहोस्"
   }
 }
