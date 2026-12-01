@@ -2890,7 +2890,7 @@
     "status": {
       "open": "अहिले खोल्नुहोस्",
       "steps": "सेटअपका चरण",
-      "viaWeb": "पहिले वेबमा सेटअप",
+      "viaWeb": "पहिले Web मा सेटअप",
       "notYet": "छिट्टै आउँदै"
     },
     "panelLabel": "{{name}} को सेटअप",
@@ -2900,23 +2900,23 @@
     },
     "platforms": {
       "web": {
-        "name": "जवाफदेही च्याट",
+        "name": "जवाफदेही च्याट — Web",
         "where": "chat.jawafdehi.org, हाम्रो आफ्नै च्याट"
       },
       "claudeWeb": {
-        "name": "Claude — वेब",
+        "name": "Claude — Web",
         "where": "claude.ai र डेस्कटप एप"
       },
       "claudeMobile": {
         "name": "Claude — iOS / Android",
         "where": "मोबाइल एप",
         "body": [
-          "Claude को मोबाइल एपबाट नयाँ कनेक्टर थप्न मिल्दैन। उही Claude खातामा साइन इन गरेर वेबमा (Claude — वेब टाइल) एक पटक जवाफदेही थप्नुहोस्।",
+          "Claude को मोबाइल एपबाट नयाँ कनेक्टर थप्न मिल्दैन। उही Claude खातामा साइन इन गरेर Web मा (Claude — Web टाइल) एक पटक जवाफदेही थप्नुहोस्।",
           "त्यसपछि जवाफदेही तपाईंको फोनको Claude एपमा पनि चल्छ।"
         ]
       },
       "chatgptWeb": {
-        "name": "ChatGPT — वेब",
+        "name": "ChatGPT — Web",
         "where": "chatgpt.com"
       },
       "chatgptAndroid": {
@@ -2924,7 +2924,7 @@
         "where": "मोबाइल एप",
         "body": [
           "अहिलेसम्म छैन। ChatGPT मा हाम्रो जस्तो कस्टम सर्भर chatgpt.com बाट मात्र थप्न मिल्छ, र ChatGPT को एप डाइरेक्टरीमा जवाफदेही राख्ने निवेदन OpenAI को स्वीकृति कुरिरहेको छ।",
-          "त्यतिन्जेल वेबमा ChatGPT (ChatGPT — वेब टाइल) वा फोनको ब्राउजरमा जवाफदेही च्याट प्रयोग गर्नुहोस्।"
+          "त्यतिन्जेल Web मा ChatGPT (ChatGPT — Web टाइल) वा फोनको ब्राउजरमा जवाफदेही च्याट प्रयोग गर्नुहोस्।"
         ]
       },
       "gemini": {
@@ -2966,7 +2966,7 @@
           "important": "OAuth client मा “Recommended” होइन, Register automatically छान्नुहोस्।",
           "after": "जवाफदेहीको नाम लिएर प्रश्न सोध्नुहोस्; सोधिँदा Always allow थिच्नुहोस्।",
           "platforms": [
-            "वेब",
+            "Web",
             "डेस्कटप",
             "iOS",
             "Android"
@@ -2981,7 +2981,7 @@
           ],
           "after": "च्याटमा प्रश्नअघि @Jawafdehi लेख्नुहोस्; सोधिँदा Always allow थिच्नुहोस्।",
           "platforms": [
-            "वेब"
+            "Web"
           ]
         },
         "claudeCode": {

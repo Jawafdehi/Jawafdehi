@@ -2900,7 +2900,7 @@
     },
     "platforms": {
       "web": {
-        "name": "Jawafdehi Chat",
+        "name": "Jawafdehi Chat — Web",
         "where": "chat.jawafdehi.org, our own chat"
       },
       "claudeWeb": {
