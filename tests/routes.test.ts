@@ -37,7 +37,7 @@ describe("the route table", () => {
       "/about",
       "/team",
       "/products",
-      "/mcp",
+      "/ai",
       "/likhit",
       "/openhouse",
       "/saptahik",

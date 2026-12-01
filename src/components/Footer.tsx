@@ -103,7 +103,7 @@ export const Footer = () => {
     { label: t("footer.contributorPortal"), to: `${API_BASE_URL}/admin`, external: true },
     { label: t("nav.faq"), to: "/faq/" },
     { label: t("footer.pressKit"), to: "/press-kit/" },
-    { label: t("footer.mcp"), to: "/mcp/" },
+    { label: t("footer.mcp"), to: "/ai/" },
     { label: t("footer.whatsNew"), to: "/updates/?filter=product" },
     { label: t("footer.likhit"), to: "/likhit/" },
     { label: t("footer.githubRepo"), to: "https://github.com/Jawafdehi/Jawafdehi", external: true },

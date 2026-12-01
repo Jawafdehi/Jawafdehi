@@ -98,7 +98,7 @@ export function Navbar() {
       { key: "materials", label: t("nav.materials", "Documents & other materials"), to: "/materials/" },
       // Research lives on its own site now; the in-app report page is gone.
       { key: "research", label: t("nav.research", "Research"), to: RESEARCH_URL, external: true },
-      { key: "mcp", label: t("nav.mcp", "Jawafdehi MCP"), to: "/mcp/" },
+      { key: "mcp", label: t("nav.mcp", "Jawafdehi MCP"), to: "/ai/" },
     ],
     [t],
   );
@@ -427,7 +427,7 @@ export function Navbar() {
               )}
             >
               {/* Markets the MCP connector: the archive inside the reader's own AI tool. */}
-              <Link to="/mcp/">
+              <Link to="/ai/">
                 <Plug aria-hidden="true" />
                 {t("header.connectYourAi")}
               </Link>
@@ -565,7 +565,7 @@ export function Navbar() {
                     size="navSheet"
                     onClick={() => setIsOpen(false)}
                   >
-                    <Link to="/mcp/">
+                    <Link to="/ai/">
                       <Plug aria-hidden="true" />
                       {t("header.connectYourAi")}
                     </Link>

@@ -5,7 +5,7 @@
  */
 
 /** Routes whose page opens on a navy hero. */
-const DARK_HERO_PATHS = new Set(["/", "/mcp", "/mcp/", "/likhit", "/likhit/"]);
+const DARK_HERO_PATHS = new Set(["/", "/ai", "/ai/", "/likhit", "/likhit/"]);
 
 // /materials opens on the navy landing unless its query sends it on to
 // /search (pages/Materials.tsx). The folder browser's own ?path= and ?view=

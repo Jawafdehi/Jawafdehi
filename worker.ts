@@ -23,6 +23,7 @@ import {
 } from './src/lib/material-meta';
 import { JAWAFDEHI_WEEKLY_SERIES } from './src/config/constants';
 import { archiveSearchUrl, materialsFolderUrl, retiredBrowseType } from './src/lib/archive-redirect';
+import { mcpRedirectTarget } from './src/lib/ai-platforms';
 import {
   AUTHOR_CARD_HEIGHT,
   AUTHOR_CARD_WIDTH,
@@ -1552,6 +1553,19 @@ export default {
         status: 302,
         headers: {
           'Location': folderUrl,
+          'Cache-Control': 'public, max-age=3600',
+          ...secHeaders,
+        },
+      });
+    }
+
+    // The "connect your AI" page moved from /mcp to /ai. 302, not 301, while
+    // the new page is fresh: the query string (e.g. ?platform=) rides along.
+    if (endpoint === '/mcp') {
+      return new Response(null, {
+        status: 302,
+        headers: {
+          'Location': mcpRedirectTarget(url.search),
           'Cache-Control': 'public, max-age=3600',
           ...secHeaders,
         },

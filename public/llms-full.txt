@@ -63,7 +63,7 @@ Entity, material and series records are JSON-LD (schema.org plus a `jawafdehi:` 
 
 ## MCP server
 
-Jawafdehi runs a Model Context Protocol server at `https://api.jawafdehi.org/mcp`. It lets Claude, ChatGPT, Claude Code, Codex and other MCP clients search the archive, read cases, entities, court cases and documents, and answer with sources. Every tool needs a free Jawafdehi account (OAuth sign-in, Google supported); editing tools are for Jawafdehi staff only. Setup: https://jawafdehi.org/mcp/
+Jawafdehi runs a Model Context Protocol server at `https://api.jawafdehi.org/mcp`. It lets Claude, ChatGPT, Claude Code, Codex and other MCP clients search the archive, read cases, entities, court cases and documents, and answer with sources. Every tool needs a free Jawafdehi account (OAuth sign-in, Google supported); editing tools are for Jawafdehi staff only. Setup: https://jawafdehi.org/ai/
 
 ## Contact and corrections
 

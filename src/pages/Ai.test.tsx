@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -7,19 +7,19 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import i18n from "@/i18n/config";
 import en from "@/i18n/locales/en.json";
 import ne from "@/i18n/locales/ne.json";
-import Mcp from "@/pages/Mcp";
+import Ai from "@/pages/Ai";
 
-// The /mcp page is the connector's public documentation for the Claude and
+// The /ai page (formerly /mcp) is the connector's public documentation for the Claude and
 // ChatGPT directory listings (JAW-52): install steps, sign-in, example prompts
 // and a support contact, in both languages. On the redesigned page the example
 // prompts are the "questions" carousel and sign-in/help are McpAccess.
 
-const renderPage = () =>
+const renderPage = (path = "/ai/") =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <HelmetProvider>
-        <MemoryRouter>
-          <Mcp />
+        <MemoryRouter initialEntries={[path]}>
+          <Ai />
         </MemoryRouter>
       </HelmetProvider>
     </QueryClientProvider>,
@@ -30,7 +30,7 @@ afterEach(async () => {
   await i18n.changeLanguage("ne");
 });
 
-describe("Mcp page", () => {
+describe("Ai page", () => {
   it.each(["en", "ne"] as const)("shows at least three example prompts in %s", async (lng) => {
     await i18n.changeLanguage(lng);
     renderPage();
@@ -76,5 +76,47 @@ describe("Mcp page", () => {
 
   it("has the same example count in both languages", () => {
     expect(ne.mcp.questions.items).toHaveLength(en.mcp.questions.items.length);
+  });
+
+  it("puts the platform chooser right under the headline, above the explainer", async () => {
+    await i18n.changeLanguage("en");
+    renderPage();
+    const headline = screen.getByRole("heading", { level: 1, name: en.mcp.hero.title });
+    const chooser = screen.getByRole("heading", { level: 2, name: en.ai.choose.title });
+    const overview = document.getElementById("overview") as HTMLElement;
+    expect(headline.compareDocumentPosition(chooser) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(chooser.compareDocumentPosition(overview) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it.each(["en", "ne"] as const)("names every tile in %s", async (lng) => {
+    await i18n.changeLanguage(lng);
+    renderPage();
+    const locale = lng === "en" ? en : ne;
+    const section = document.getElementById("choose") as HTMLElement;
+    expect(within(section).getByRole("link", { name: new RegExp(`^${locale.ai.platforms.web.name} `) }).getAttribute("href")).toBe(
+      "https://chat.jawafdehi.org",
+    );
+    for (const key of ["claudeWeb", "claudeMobile", "chatgptWeb", "chatgptAndroid", "gemini"] as const) {
+      expect(within(section).getByRole("button", { name: new RegExp(`^${locale.ai.platforms[key].name} ${locale.ai.platforms[key].where}`) })).toBeTruthy();
+    }
+  });
+
+  it("opens Claude's tested steps from its tile", async () => {
+    await i18n.changeLanguage("en");
+    renderPage();
+    const tile = screen.getByRole("button", { name: /^Claude Web and desktop app/ });
+    expect(tile.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(tile);
+    expect(tile.getAttribute("aria-expanded")).toBe("true");
+    const panel = screen.getByRole("region", { name: "Setup for Claude" });
+    expect(within(panel).getByText(en.mcp.connect.clients.claude.steps[0])).toBeTruthy();
+  });
+
+  it("says plainly that Gemini has no path yet, and offers no steps", async () => {
+    await i18n.changeLanguage("en");
+    renderPage("/ai/?platform=gemini");
+    const panel = screen.getByRole("region", { name: "Setup for Gemini" });
+    expect(within(panel).getByText(en.ai.platforms.gemini.body[0])).toBeTruthy();
+    expect(within(panel).queryByRole("list")).toBeNull();
   });
 });

@@ -59,7 +59,7 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
       en: "Four new MCP tools let an assistant open a document, see what is inside, and read one part at a time: a page range, a table or a figure, even in an Auditor General report hundreds of pages long.",
       ne: "चार नयाँ MCP टुलले सहायकलाई कागजात खोल्न, भित्र के छ हेर्न, र एकपटकमा एउटा भाग पढ्न दिन्छन्: केही पाना, एउटा तालिका वा चित्र, सयौं पानाको महालेखा परीक्षकको प्रतिवेदनमा पनि।",
     },
-    href: "/mcp/",
+    href: "/ai/",
   },
   {
     id: "mcp-connect-page",
@@ -74,7 +74,7 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
       en: "The Jawafdehi MCP brings the archive into Claude, ChatGPT or any MCP client. Ask about cases, court records and documents, and get answers that cite their sources.",
       ne: "जवाफदेही MCP ले अभिलेखलाई क्लाउड, च्याटजिपिटी वा कुनै पनि MCP क्लाइन्टभित्र ल्याउँछ। मुद्दा, अदालती अभिलेख र कागजातबारे सोध्नुहोस्, र स्रोतसहितको जवाफ पाउनुहोस्।",
     },
-    href: "/mcp/",
+    href: "/ai/",
   },
   {
     id: "likhit-quality-and-privacy",

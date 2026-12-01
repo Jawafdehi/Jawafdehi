@@ -2684,7 +2684,7 @@
           {
             "id": "connect-ai",
             "question": "How do I use the archive from Claude, ChatGPT or another AI tool?",
-            "answer": "Add the Jawafdehi MCP server, `https://api.jawafdehi.org/mcp`, to your AI tool. **MCP** (Model Context Protocol) is an open standard that lets AI assistants use outside tools and data. In Claude, open Settings → Connectors and add a custom connector; in ChatGPT, open Plugins and add a custom MCP server. In Claude Code, run `claude mcp add --transport http jawafdehi https://api.jawafdehi.org/mcp`. It is **free**, and needs a free Jawafdehi account: you sign in once when you first connect. Step-by-step instructions are at jawafdehi.org/mcp."
+            "answer": "Add the Jawafdehi MCP server, `https://api.jawafdehi.org/mcp`, to your AI tool. **MCP** (Model Context Protocol) is an open standard that lets AI assistants use outside tools and data. In Claude, open Settings → Connectors and add a custom connector; in ChatGPT, open Plugins and add a custom MCP server. In Claude Code, run `claude mcp add --transport http jawafdehi https://api.jawafdehi.org/mcp`. It is **free**, and needs a free Jawafdehi account: you sign in once when you first connect. Step-by-step instructions are at jawafdehi.org/ai."
           },
           {
             "id": "ai-accuracy",
@@ -2880,6 +2880,61 @@
       "reportLabel": "Reporting a case or sending a tip",
       "privacyLabel": "Data and deletion requests",
       "note": "For an interview, a comment, or an asset that isn't here, write to us and we'll come back to you."
+    }
+  },
+  "ai": {
+    "choose": {
+      "title": "Choose a platform",
+      "lead": "Pick where you use AI. Each one opens its own setup."
+    },
+    "status": {
+      "open": "Open now",
+      "steps": "Setup steps",
+      "viaWeb": "Set up on the web first",
+      "notYet": "Coming soon"
+    },
+    "panelLabel": "Setup for {{name}}",
+    "trademarks": "Claude is a trademark of Anthropic; ChatGPT and OpenAI are trademarks of OpenAI; Gemini is a trademark of Google. Their logos are shown only to name each platform. Jawafdehi is not affiliated with or endorsed by them.",
+    "developers": {
+      "title": "For developers: Claude Code and Codex"
+    },
+    "platforms": {
+      "web": {
+        "name": "Jawafdehi Chat",
+        "where": "chat.jawafdehi.org, our own chat"
+      },
+      "claudeWeb": {
+        "name": "Claude",
+        "where": "Web and desktop app"
+      },
+      "claudeMobile": {
+        "name": "Claude mobile",
+        "where": "iPhone and Android app",
+        "body": [
+          "Claude's phone apps can't add a new connector themselves. Add Jawafdehi once on the web (the Claude tile), signed in to the same Claude account.",
+          "After that, Jawafdehi is available in the Claude app on your phone too."
+        ]
+      },
+      "chatgptWeb": {
+        "name": "ChatGPT",
+        "where": "chatgpt.com on the web"
+      },
+      "chatgptAndroid": {
+        "name": "ChatGPT Android",
+        "where": "Android app",
+        "body": [
+          "Not yet. In ChatGPT, a custom server like ours can only be added on chatgpt.com, and Jawafdehi's listing in ChatGPT's app directory is still waiting for OpenAI's approval.",
+          "Until then, use ChatGPT on the web (the ChatGPT tile), or Jawafdehi Chat in your phone's browser."
+        ]
+      },
+      "gemini": {
+        "name": "Gemini",
+        "where": "Google's Gemini app",
+        "body": [
+          "Not yet. The Gemini app can't connect to outside servers like Jawafdehi's today, so there is no way to add it.",
+          "We'll put the steps here as soon as there is. Until then, use Jawafdehi Chat."
+        ]
+      }
     }
   },
   "mcp": {

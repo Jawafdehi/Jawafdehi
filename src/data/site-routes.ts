@@ -234,13 +234,13 @@ export const SITE_ROUTES = [
     sitemapTitle: "Products — Jawafdehi",
   },
   {
-    path: "/mcp",
+    path: "/ai",
     chrome: "app",
     titleKey: "mcp.meta.title",
     descriptionKey: "searchCommand.descriptions.mcp",
-    keywords: ["mcp", "ai", "claude", "chatgpt", "openai", "connector", "api", "model context protocol"],
+    keywords: ["mcp", "ai", "claude", "chatgpt", "openai", "gemini", "chat", "connector", "api", "model context protocol"],
     icon: "Bot",
-    sitemapTitle: "Connect to Jawafdehi MCP — Jawafdehi",
+    sitemapTitle: "Connect your AI — Jawafdehi",
   },
   {
     path: "/likhit",
@@ -409,6 +409,8 @@ export const SITE_ROUTES = [
   { path: "/courtcases", chrome: "app" },
   // Folded into Updates & News (?filter=product); the edge 301s it.
   { path: "/whats-new", chrome: "app" },
+  // The "connect your AI" page moved to /ai; the edge 302s /mcp there.
+  { path: "/mcp", chrome: "app" },
 ] as const satisfies readonly SiteRoute[];
 
 // Every path the SPA will render, as a React Router pattern.

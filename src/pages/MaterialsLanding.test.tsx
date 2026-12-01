@@ -119,7 +119,7 @@ describe("MaterialsLanding hero", () => {
   it("offers browsing and connecting an AI, and no holdings line", async () => {
     getDocumentSources.mockResolvedValue(catalogue());
     renderPage();
-    expect(screen.getByRole("link", { name: /Connect your AI/ }).getAttribute("href")).toBe("/mcp/");
+    expect(screen.getByRole("link", { name: /Connect your AI/ }).getAttribute("href")).toBe("/ai/");
     expect(screen.queryByText("CC BY-NC")).toBeNull();
   });
 });
