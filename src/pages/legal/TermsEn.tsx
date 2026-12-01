@@ -54,6 +54,9 @@ export function TermsEn() {
       <p>
         AI assistants can misread, mis-summarize, or invent details. Check anything that matters against the case pages, court records, and source documents the assistant cites, and remember that nothing on the Platform is legal advice (Sections 2 and 5). Your use of the AI assistant itself is governed by the terms of the company that runs it, not by these Terms. How we handle data from the connector is described in Section 2.10 of our <a href="/privacy/#ai-assistants" className="text-primary hover:underline">Privacy Policy</a>.
       </p>
+      <p>
+        The Jawafdehi plugin in ChatGPT's plugin directory is published by Jawafdehi Initiative Inc., a US nonprofit, on behalf of Jawafdehi Initiative, which operates the Platform and the connector behind it (Section 2). These Terms apply to its use. Questions about the plugin: <SiteEmail local="inquiry" />.
+      </p>
 
       <h2 id="data-license">4. Data License (CC BY-NC 4.0)</h2>
       <p>
