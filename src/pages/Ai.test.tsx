@@ -96,7 +96,7 @@ describe("Ai page", () => {
     expect(within(section).getByRole("link", { name: new RegExp(`^${locale.ai.platforms.web.name} `) }).getAttribute("href")).toBe(
       "https://chat.jawafdehi.org",
     );
-    for (const key of ["claudeWeb", "claudeMobile", "chatgptWeb", "chatgptAndroid", "gemini"] as const) {
+    for (const key of ["claudeWeb", "claudeMobile", "chatgptWeb", "chatgptAndroid", "gemini", "claudeCode", "codex"] as const) {
       expect(within(section).getByRole("button", { name: new RegExp(`^${locale.ai.platforms[key].name} ${locale.ai.platforms[key].where}`) })).toBeTruthy();
     }
   });
@@ -163,5 +163,13 @@ describe("Ai page", () => {
     } finally {
       Element.prototype.scrollIntoView = original;
     }
+  });
+
+  it("opens the Claude Code commands from its tile, like the other platforms", async () => {
+    await i18n.changeLanguage("en");
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: /^Claude Code Terminal/ }));
+    const panel = screen.getByRole("region", { name: "Setup for Claude Code" });
+    expect(within(panel).getByText(en.mcp.connect.clients.claudeCode.steps[0])).toBeTruthy();
   });
 });

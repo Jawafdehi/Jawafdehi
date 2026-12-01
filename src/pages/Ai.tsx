@@ -10,12 +10,10 @@ import { useTranslation } from "react-i18next";
 
 import { ShaderBackdrop } from "@/components/brand-shaders/shader-backdrop";
 import { PlatformChooser } from "@/components/ai/platform-chooser";
-import { ConnectPanel } from "@/components/mcp/connect-panel";
 import { McpAccess, McpDemo, McpInside, McpOverview, McpPilot, McpQuestions, McpSkill } from "@/components/mcp/mcp-sections";
 import { WhatsNewSection } from "@/components/whats-new/whats-new-section";
 import { Seo } from "@/components/Seo";
 import { pageCard } from "@/utils/page-cards";
-import { Reveal } from "@/components/ui/reveal";
 import { SITE_NAME, SITE_URL } from "@/utils/seo";
 
 const Ai = () => {
@@ -35,18 +33,6 @@ const Ai = () => {
         <McpHero />
         <PlatformChooser />
 
-        {/* Developer tools: the terminal and IDE clients, which need no tile of
-            their own on a page for readers. */}
-        <section id="clients" className="scroll-mt-24 pt-16 md:pt-24">
-          <div className="layout-container">
-            <div className="rounded-[28px] border border-border/70 bg-surface p-6 md:p-10">
-              <Reveal>
-                <h2 className="font-home-section-title text-primary">{t("ai.developers.title")}</h2>
-              </Reveal>
-              <ConnectPanel clients={["claudeCode", "codex"]} />
-            </div>
-          </div>
-        </section>
 
         <McpOverview />
         <McpInside />

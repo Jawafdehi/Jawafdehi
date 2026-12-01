@@ -2895,9 +2895,6 @@
     },
     "panelLabel": "Setup for {{name}}",
     "trademarks": "Claude is a trademark of Anthropic; ChatGPT and OpenAI are trademarks of OpenAI; Gemini is a trademark of Google. Their logos are shown only to name each platform. Jawafdehi is not affiliated with or endorsed by them.",
-    "developers": {
-      "title": "For developers: Claude Code and Codex"
-    },
     "platforms": {
       "web": {
         "name": "Jawafdehi Chat — Web",
@@ -2934,6 +2931,14 @@
           "Not yet. The Gemini app can't connect to outside servers like Jawafdehi's today, so there is no way to add it.",
           "We'll put the steps here as soon as there is. Until then, use Jawafdehi Chat."
         ]
+      },
+      "claudeCode": {
+        "name": "Claude Code",
+        "where": "Terminal"
+      },
+      "codex": {
+        "name": "Codex",
+        "where": "CLI, IDE and ChatGPT desktop app"
       }
     }
   },

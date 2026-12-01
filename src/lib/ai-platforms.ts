@@ -25,7 +25,7 @@ export type AiPlatform = {
   /** For `open`: where the tile goes. */
   href?: string;
   /** For `steps` and `viaWeb`: the client whose tested steps apply. */
-  client?: "claude" | "chatgpt";
+  client?: "claude" | "chatgpt" | "claudeCode" | "codex";
 };
 
 export const AI_PLATFORMS: readonly AiPlatform[] = [
@@ -35,6 +35,9 @@ export const AI_PLATFORMS: readonly AiPlatform[] = [
   { key: "chatgptWeb", logo: "openai", status: "steps", client: "chatgpt" },
   { key: "chatgptAndroid", logo: "openai", status: "notYet" },
   { key: "gemini", logo: "gemini", status: "notYet" },
+  // Developer tools: the same tested steps the old /mcp page's tabs carried.
+  { key: "claudeCode", logo: "claude", status: "steps", client: "claudeCode" },
+  { key: "codex", logo: "openai", status: "steps", client: "codex" },
 ];
 
 /** The platform a `?platform=` value names, or null for none/unknown. Only

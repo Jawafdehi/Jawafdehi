@@ -55,7 +55,7 @@ export function PlatformChooser() {
         </h2>
         <p className="mt-3 max-w-2xl text-lg leading-8 text-foreground/75">{t("ai.choose.lead")}</p>
 
-        <ul className="mt-8 grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
+        <ul className="mt-8 grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
           {AI_PLATFORMS.map((platform) => {
             const name = t(`ai.platforms.${platform.key}.name`);
             const where = t(`ai.platforms.${platform.key}.where`);

@@ -13,6 +13,8 @@ describe("AI_PLATFORMS", () => {
       "chatgptWeb",
       "chatgptAndroid",
       "gemini",
+      "claudeCode",
+      "codex",
     ]);
   });
 
