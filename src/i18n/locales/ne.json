@@ -3399,9 +3399,8 @@
   },
   "hiringBanner": {
     "label": "भर्ती सूचना",
-    "sentence": "हामी कानुनी अनुसन्धानकर्ता (Legal Researcher) खोजिरहेका छौं: सशुल्क, रिमोट, लचिलो समय।",
-    "sentenceShort": "हामी कानुनी अनुसन्धानकर्ता खोजिरहेका छौं: सशुल्क, रिमोट, लचिलो समय।",
-    "cta": "विवरण हेर्नुहोस्",
+    "sentence": "We're hiring a Legal Researcher.",
+    "cta": "Learn more",
     "dismiss": "भर्ती सूचना बन्द गर्नुहोस्"
   }
 }

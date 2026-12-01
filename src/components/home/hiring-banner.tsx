@@ -26,8 +26,9 @@ import {
  * first paint, which CSS uses to hide it — so it never paints and then
  * collapses. The effect below then removes it from the tree.
  *
- * Phones get a shorter sentence (CSS, not JS, so the server and the client
- * render the same markup), which keeps it to two lines at 390px.
+ * The copy is English in both site languages (damo's call), so the sentence
+ * is marked lang="en" for screen readers on the Nepali site; the landmark and
+ * close-button labels stay localised. Both locales carry the same strings.
  */
 export function HiringBanner() {
   const { t } = useTranslation();
@@ -54,9 +55,8 @@ export function HiringBanner() {
     >
       <div className="layout-container flex items-center justify-center px-11 py-1.5 text-center sm:px-14">
         {/* leading-6: a snug line box clips Devanagari descenders at 14px. */}
-        <p className="text-sm leading-6">
-          <span className="hidden sm:inline">{t("hiringBanner.sentence")}</span>
-          <span className="sm:hidden">{t("hiringBanner.sentenceShort")}</span>{" "}
+        <p lang="en" className="text-sm leading-6">
+          {t("hiringBanner.sentence")}{" "}
           <Link
             to={HIRING_BANNER.href}
             className="group whitespace-nowrap font-semibold underline underline-offset-4 hover:text-alert-foreground/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-alert-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-alert"

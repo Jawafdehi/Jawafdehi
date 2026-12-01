@@ -3399,9 +3399,8 @@
   },
   "hiringBanner": {
     "label": "Job opening",
-    "sentence": "We're hiring a Legal Researcher: paid, remote, flexible hours.",
-    "sentenceShort": "We're hiring a Legal Researcher: paid, remote, flexible hours.",
-    "cta": "Details",
+    "sentence": "We're hiring a Legal Researcher.",
+    "cta": "Learn more",
     "dismiss": "Dismiss the job opening announcement"
   }
 }

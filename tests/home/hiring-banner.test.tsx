@@ -41,10 +41,11 @@ afterEach(() => {
 describe("HiringBanner", () => {
   it("shows on the homepage with a link to the opening and a labelled close button", () => {
     render(at("/"));
-    const link = screen.getByRole("link", { name: /Details/ });
+    const link = screen.getByRole("link", { name: "Learn more" });
     expect(link.getAttribute("href")).toBe("/updates/2026-11-18-legal-researcher-opening");
     expect(screen.getByRole("button", { name: en.hiringBanner.dismiss })).toBeTruthy();
     expect(screen.getByRole("complementary", { name: en.hiringBanner.label })).toBeTruthy();
+    expect(screen.getByText(/We're hiring a Legal Researcher\./).closest("p")?.getAttribute("lang")).toBe("en");
   });
 
   it("is in the server-rendered homepage, so it takes its space before hydration", () => {
@@ -108,8 +109,11 @@ describe("pre-paint hide", () => {
 });
 
 describe("copy", () => {
-  it("has every key in both locales, Nepali leading with the Nepali role name", () => {
+  it("is the same English sentence and link in both site languages", () => {
     expect(Object.keys(ne.hiringBanner).sort()).toEqual(Object.keys(en.hiringBanner).sort());
-    expect(ne.hiringBanner.sentence).toContain("कानुनी अनुसन्धानकर्ता");
+    expect(en.hiringBanner.sentence).toBe("We're hiring a Legal Researcher.");
+    expect(en.hiringBanner.cta).toBe("Learn more");
+    expect(ne.hiringBanner.sentence).toBe(en.hiringBanner.sentence);
+    expect(ne.hiringBanner.cta).toBe(en.hiringBanner.cta);
   });
 });
