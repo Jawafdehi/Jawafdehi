@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { JDSApiError, subscribeToNewsletter } from "@/services/jds-api";
 import { cn } from "@/lib/utils";
 import { NEWSLETTER_PRIVACY_VERSION } from "@/config/newsletter";
+import { WHATSAPP_PATTERN, whatsappDigitCount } from "@/lib/contact-validation";
 
 type NewsletterFormProps = {
   /** Extra field shown by the landing-page section but not the entry modal. */
@@ -33,13 +34,18 @@ type SubmitStatus = "idle" | "submitting" | "success";
 type FieldErrors = {
   firstName: boolean;
   email: boolean;
+  whatsapp: boolean;
   consent: boolean;
 };
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** Minimum digits the API accepts once separators are stripped (see
+ * `_WHATSAPP_ALLOWED` in the API's `newsletter/serializers.py`). */
+const MIN_WHATSAPP_DIGITS = 5;
 const EMPTY_FIELD_ERRORS: FieldErrors = {
   firstName: false,
   email: false,
+  whatsapp: false,
   consent: false,
 };
 
@@ -58,6 +64,7 @@ export function NewsletterForm({
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
+  const [whatsapp, setWhatsapp] = useState("");
   const [consented, setConsented] = useState(false);
   const [status, setStatus] = useState<SubmitStatus>("idle");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>(EMPTY_FIELD_ERRORS);
@@ -109,9 +116,17 @@ export function NewsletterForm({
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
+    const typedWhatsapp = whatsapp.trim();
     const nextFieldErrors = {
       firstName: !firstName.trim(),
       email: !EMAIL_PATTERN.test(email.trim()),
+      // Checked here too (not just server-side) so a number the API would
+      // reject is named at the field instead of a round trip into the
+      // generic error message.
+      whatsapp:
+        typedWhatsapp !== "" &&
+        (!WHATSAPP_PATTERN.test(typedWhatsapp) ||
+          whatsappDigitCount(typedWhatsapp) < MIN_WHATSAPP_DIGITS),
       consent: !consented,
     };
     setFieldErrors(nextFieldErrors);
@@ -128,6 +143,7 @@ export function NewsletterForm({
         firstName: firstName.trim(),
         lastName: withLastName ? lastName.trim() || undefined : undefined,
         email: email.trim(),
+        whatsapp: typedWhatsapp || undefined,
         consentAccepted: consented,
         consentSource: footer ? "footer" : compact ? "newsletter_modal" : "share_our_vision",
         privacyVersion: NEWSLETTER_PRIVACY_VERSION,
@@ -260,6 +276,35 @@ export function NewsletterForm({
         {fieldErrors.email && (
           <p id={`${fieldId}-email-error`} role="alert" className={fieldErrorClassName}>
             {t("newsletter.form.errorEmail")}
+          </p>
+        )}
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor={`${fieldId}-whatsapp`} className={labelClassName}>
+          {t("newsletter.form.whatsapp")}
+        </Label>
+        <Input
+          id={`${fieldId}-whatsapp`}
+          name="whatsapp"
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel"
+          placeholder={placeholders ? t("newsletter.form.whatsappPlaceholder") : "+977 98XXXXXXXX"}
+          aria-invalid={fieldErrors.whatsapp}
+          aria-describedby={fieldErrors.whatsapp ? `${fieldId}-whatsapp-error` : undefined}
+          value={whatsapp}
+          onChange={(e) => {
+            setWhatsapp(e.target.value);
+            if (fieldErrors.whatsapp) {
+              setFieldErrors((prev) => ({ ...prev, whatsapp: false }));
+            }
+          }}
+          className={getInputClassName(fieldErrors.whatsapp)}
+        />
+        {fieldErrors.whatsapp && (
+          <p id={`${fieldId}-whatsapp-error`} role="alert" className={fieldErrorClassName}>
+            {t("newsletter.form.errorWhatsapp")}
           </p>
         )}
       </div>

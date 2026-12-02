@@ -39,7 +39,7 @@ export function PrivacyEn() {
       <ul>
         <li>Your name (optional)</li>
         <li>Email address (optional)</li>
-        <li>Your WhatsApp number, if you sign up for an event and choose to give it</li>
+        <li>Your WhatsApp number, if you choose to give it when subscribing to our newsletter or signing up for an event — we use it only to send you Jawafdehi updates, and we never show it publicly</li>
         <li>Any information you choose to include in your submission</li>
       </ul>
       <p>
