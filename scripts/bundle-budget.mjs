@@ -392,7 +392,18 @@ const DIR = arg("dir", "dist/client");
 // pages/ConsultationsPage.tsx). The pages, the public OIDC client and the
 // `consultations.*` strings (src/i18n/lazy/) are all deferred. Re-read the CI
 // number before merging, per the note above about local vs CI gzip.
-const MAX_INITIAL_JS_GZIP = 692_300;
+//
+// 2026-12-04: 692_300 → 693_300. main went red on this check with #581
+// (signed-out consultation comments): CI run 47216001251 on 5a6f7ca2 is "over
+// the 676.1 KB limit by 0.0 KB", and locally main builds to 692,304 bytes, 4
+// over. The consultation issues page (#582) adds 27 more, 692,331 locally: one
+// SITE_ROUTES row and one ROUTE_ELEMENTS entry, the floor for a route. Its page,
+// form and strings ride the existing ConsultationsPage lazy chunk. A 27-byte
+// route cannot be trimmed below zero headroom, so the line moves.
+//
+// 693_300 leaves ~970 bytes over the measured branch, matching the headroom the
+// entries above leave.
+const MAX_INITIAL_JS_GZIP = 693_300;
 const GOAL_INITIAL_JS_GZIP = 350_000;
 
 // Packages that must not be in the initial payload, with a marker string that

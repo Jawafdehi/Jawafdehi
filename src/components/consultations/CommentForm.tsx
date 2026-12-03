@@ -18,7 +18,7 @@ import {
 } from "@/lib/consultations/comment-form";
 import { consultationsApi } from "@/services/consultations-api";
 import { publicSignInEnabled, signInPublic, type PublicUser } from "@/services/public-oidc";
-import type { CommentInput, ConsultationComment } from "@/types/consultation";
+import { ISSUE_AFFECTED, type CommentInput, type CommentKind, type ConsultationComment } from "@/types/consultation";
 
 interface CommentFormProps {
   slug: string;
@@ -28,9 +28,16 @@ interface CommentFormProps {
   allowSignedOut?: boolean;
   getToken: () => Promise<string | null>;
   onSubmitted: (comment: ConsultationComment) => void;
+  /** "issue": a problem the public faces (R13), with a title, group and who it affects. */
+  kind?: CommentKind;
+  /** Issues: the groups to file it under (the analysis categories); "other" is always offered. */
+  categories?: readonly { code: string; label: string }[];
+  /** Where sign-in comes back to. Default: the draft page at this section. */
+  returnPath?: string;
 }
 
-const empty = (section: string | null, name: string): CommentInput => ({
+const empty = (kind: CommentKind, section: string | null, name: string): CommentInput => ({
+  ...(kind === "issue" ? { kind, title: "", category: "", affected: "" as const } : {}),
   section,
   display_name: name,
   anonymous: false,
@@ -47,9 +54,15 @@ export function CommentForm({
   allowSignedOut = false,
   getToken,
   onSubmitted,
+  kind = "comment",
+  categories = [],
+  returnPath,
 }: Readonly<CommentFormProps>) {
   const { t, i18n } = useTranslation();
-  const [input, setInput] = useState<CommentInput>(() => empty(section, user?.name ?? ""));
+  const isIssue = kind === "issue";
+  // Field labels: an issue asks what happens and what should change.
+  const f = (key: string) => t(isIssue ? `consultations.issues.form.${key}` : `consultations.form.${key}`);
+  const [input, setInput] = useState<CommentInput>(() => empty(kind, section, user?.name ?? ""));
   const [errors, setErrors] = useState<CommentFormErrors>({});
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [serverError, setServerError] = useState<string | null>(null);
@@ -62,12 +75,12 @@ export function CommentForm({
   // cleared after a successful submit, so a re-run (StrictMode, a late profile)
   // restores it again instead of losing it.
   useEffect(() => {
-    const draft = loadDraft(slug);
-    setInput(draft && draft.section === section ? draft : empty(section, ""));
+    const draft = loadDraft(slug, kind);
+    setInput(draft && draft.section === section ? draft : empty(kind, section, ""));
     setErrors({});
     setStatus("idle");
     setServerError(null);
-  }, [slug, section]);
+  }, [slug, section, kind]);
 
   // The sign-in profile can arrive after the form opened: fill the name then,
   // without touching anything the person has typed.
@@ -93,7 +106,7 @@ export function CommentForm({
   const signIn = () => {
     saveDraft(slug, input);
     const hash = section ? `#s-${section}` : "";
-    void signInPublic(`/consultations/${slug}/${hash}`);
+    void signInPublic(returnPath ?? `/consultations/${slug}/${hash}`);
   };
 
   const submit = async (event: FormEvent) => {
@@ -114,10 +127,10 @@ export function CommentForm({
         }
       }
       const comment = await consultationsApi.createComment(slug, toPayload(input), token, website);
-      clearDraft(slug);
+      clearDraft(slug, kind);
       setSentSignedOut(!user);
       setStatus("sent");
-      setInput(empty(section, user?.name ?? ""));
+      setInput(empty(kind, section, user?.name ?? ""));
       onSubmitted(comment);
     } catch (error) {
       setStatus("error");
@@ -137,7 +150,7 @@ export function CommentForm({
       <div className="rounded-lg border border-border p-4 text-sm">
         {publicSignInEnabled() ? (
           <Button type="button" onClick={signIn} className="w-full">
-            {t("consultations.signInToComment")}
+            {isIssue ? t("consultations.issues.form.signIn") : t("consultations.signInToComment")}
           </Button>
         ) : (
           <p className="text-muted-foreground">{t("consultations.signInUnavailable")}</p>
@@ -154,10 +167,15 @@ export function CommentForm({
     ) : null;
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-4" aria-label={t("consultations.commentOnSection")}>
+    <form
+      onSubmit={submit}
+      noValidate
+      className="space-y-4"
+      aria-label={isIssue ? t("consultations.issues.form.label") : t("consultations.commentOnSection")}
+    >
       {!user && (
         <p className="text-xs text-muted-foreground">
-          {t("consultations.form.signedOutNote")}
+          {f("signedOutNote")}
           {publicSignInEnabled() && (
             <>
               {" "}
@@ -180,9 +198,25 @@ export function CommentForm({
           onChange={(e) => setWebsite(e.target.value)}
         />
       </div>
+      {isIssue && (
+        <div>
+          <Label htmlFor="cf-title">{f("title")}</Label>
+          <p className="text-xs text-muted-foreground">{f("titleHint")}</p>
+          <Input
+            id="cf-title"
+            value={input.title ?? ""}
+            maxLength={200}
+            onChange={(e) => set("title", e.target.value)}
+            aria-invalid={Boolean(errors.title)}
+            aria-describedby={errors.title ? "cf-title-err" : undefined}
+            className="mt-1"
+          />
+          {err("title")}
+        </div>
+      )}
       <div>
-        <Label htmlFor="cf-suggestion">{t("consultations.form.suggestion")}</Label>
-        <p className="text-xs text-muted-foreground">{t("consultations.form.suggestionHint")}</p>
+        <Label htmlFor="cf-suggestion">{f("suggestion")}</Label>
+        <p className="text-xs text-muted-foreground">{f("suggestionHint")}</p>
         <Textarea
           id="cf-suggestion"
           rows={5}
@@ -196,8 +230,8 @@ export function CommentForm({
       </div>
 
       <div>
-        <Label htmlFor="cf-justification">{t("consultations.form.justification")}</Label>
-        <p className="text-xs text-muted-foreground">{t("consultations.form.justificationHint")}</p>
+        <Label htmlFor="cf-justification">{f("justification")}</Label>
+        <p className="text-xs text-muted-foreground">{f("justificationHint")}</p>
         <Textarea
           id="cf-justification"
           rows={3}
@@ -209,12 +243,50 @@ export function CommentForm({
         {err("justification")}
       </div>
 
+      {isIssue && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <Label htmlFor="cf-category">{f("category")}</Label>
+            <select
+              id="cf-category"
+              value={input.category ?? ""}
+              onChange={(e) => set("category", e.target.value)}
+              className="font-input mt-1 h-10 w-full rounded-md border border-input bg-background px-3"
+            >
+              <option value="">{f("categoryNone")}</option>
+              {categories.map(({ code, label }) => (
+                <option key={code} value={code}>
+                  {label}
+                </option>
+              ))}
+              <option value="other">{f("categoryOther")}</option>
+            </select>
+          </div>
+          <div>
+            <Label htmlFor="cf-affected">{f("affected")}</Label>
+            <select
+              id="cf-affected"
+              value={input.affected ?? ""}
+              onChange={(e) => set("affected", e.target.value as CommentInput["affected"])}
+              className="font-input mt-1 h-10 w-full rounded-md border border-input bg-background px-3"
+            >
+              <option value="">{f("affectedNone")}</option>
+              {ISSUE_AFFECTED.map((a) => (
+                <option key={a} value={a}>
+                  {t(`consultations.issues.affected.${a}`)}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      )}
+
       <div className="space-y-2">
         <div className="flex items-start gap-2">
           <Checkbox id="cf-anonymous" checked={input.anonymous} onCheckedChange={(v) => set("anonymous", v === true)} />
           <div>
-            <Label htmlFor="cf-anonymous">{t("consultations.form.anonymous")}</Label>
-            <p className="text-xs text-muted-foreground">{t("consultations.form.anonymousHint")}</p>
+            <Label htmlFor="cf-anonymous">{f("anonymous")}</Label>
+            <p className="text-xs text-muted-foreground">{f("anonymousHint")}</p>
           </div>
         </div>
         {!input.anonymous && (
@@ -259,7 +331,7 @@ export function CommentForm({
             aria-invalid={Boolean(errors.consent_forward)}
           />
           <Label htmlFor="cf-consent" className="font-normal leading-snug">
-            {t("consultations.form.consent")}
+            {f("consent")}
           </Label>
         </div>
         {err("consent_forward")}
@@ -271,8 +343,8 @@ export function CommentForm({
       <div aria-live="polite">
         {status === "sent" && (
           <p className="text-sm text-foreground">
-            {t("consultations.form.submitted")}
-            {sentSignedOut && <> {t("consultations.form.submittedSignedOut")}</>}
+            {f("submitted")}
+            {sentSignedOut && <> {f("submittedSignedOut")}</>}
           </p>
         )}
         {serverError && <p className="text-sm text-destructive">{serverError}</p>}

@@ -1,20 +1,24 @@
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
-import { BarChart3, MessageSquare } from "@/components/icons";
-import { analysisPath, consultationPath, hasAnalysis } from "@/lib/consultations/analysis";
+import { BarChart3, Flag, MessageSquare } from "@/components/icons";
+import { analysisPath, consultationPath, hasAnalysis, issuesPath } from "@/lib/consultations/analysis";
 import { cn } from "@/lib/utils";
 
+export type ConsultationPage = "draft" | "issues" | "analysis";
+
 /**
- * Links between a consultation's two pages: the draft (where people comment) and
- * Jawafdehi's analysis of it. Renders nothing for a consultation without an
- * analysis, so the draft page needs no condition of its own.
+ * Links between a consultation's pages: the draft (where people comment), the
+ * issues people face (where they add their own) and Jawafdehi's analysis. Renders
+ * nothing for a consultation without an analysis, so the draft page needs no
+ * condition of its own.
  */
-export function ConsultationNav({ slug, current }: Readonly<{ slug: string; current: "draft" | "analysis" }>) {
+export function ConsultationNav({ slug, current }: Readonly<{ slug: string; current: ConsultationPage }>) {
   const { t } = useTranslation();
   if (!hasAnalysis(slug)) return null;
   const items = [
     { key: "draft" as const, to: consultationPath(slug), label: t("consultations.nav.draft"), Icon: MessageSquare },
+    { key: "issues" as const, to: issuesPath(slug), label: t("consultations.nav.issues"), Icon: Flag },
     { key: "analysis" as const, to: analysisPath(slug), label: t("consultations.nav.analysis"), Icon: BarChart3 },
   ];
   return (

@@ -107,6 +107,15 @@ describe("consultationsApi", () => {
     expect(http.get).toHaveBeenCalledWith("/api/consultations/a%2Fb/", {});
   });
 
+  it("asks for issues by kind, and matches an issue to a listed problem on approve", async () => {
+    await consultationsApi.comments("s", undefined, null, "issue");
+    expect(publicHttp.get).toHaveBeenLastCalledWith("/api/consultations/s/comments/", { params: { kind: "issue" } });
+    await consultationsApi.approve("s", 4, "NRN-12");
+    expect(http.post).toHaveBeenLastCalledWith("/api/consultations/s/comments/4/approve/", { problem_code: "NRN-12" });
+    await consultationsApi.approve("s", 5, "");
+    expect(http.post).toHaveBeenLastCalledWith("/api/consultations/s/comments/5/approve/", { problem_code: "" });
+  });
+
   it("approves, rejects with a reason, reads the queue and exports", async () => {
     await consultationsApi.approve("s", 3);
     expect(http.post).toHaveBeenLastCalledWith("/api/consultations/s/comments/3/approve/");

@@ -201,3 +201,48 @@ describe("CommentForm", () => {
     });
   });
 });
+
+describe("CommentForm for an issue", () => {
+  const issueProps = {
+    section: null,
+    kind: "issue" as const,
+    categories: [{ code: "G-02", label: "Banks" }],
+    returnPath: "/consultations/mofa-nrn/issues/#add-an-issue",
+  };
+
+  it("asks for a title and sends an issue with its topic and who it affects", async () => {
+    const { onSubmitted } = renderForm(issueProps);
+    fireEvent.change(screen.getByLabelText("consultations.issues.form.suggestion"), {
+      target: { value: "The cooperative refused my NRN citizenship." },
+    });
+    fireEvent.click(screen.getByLabelText("consultations.issues.form.consent"));
+    fireEvent.click(screen.getByRole("button", { name: "consultations.form.submit" }));
+    expect(await screen.findByText("consultations.form.errors.titleRequired")).toBeTruthy();
+    expect(api.createComment).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText("consultations.issues.form.title"), {
+      target: { value: " Can't open a cooperative account " },
+    });
+    fireEvent.change(screen.getByLabelText("consultations.issues.form.category"), { target: { value: "G-02" } });
+    fireEvent.change(screen.getByLabelText("consultations.issues.form.affected"), { target: { value: "nrn_citizen" } });
+    fireEvent.click(screen.getByRole("button", { name: "consultations.form.submit" }));
+    await waitFor(() => expect(onSubmitted).toHaveBeenCalled());
+    const [slug, payload, token] = api.createComment.mock.calls[0];
+    expect([slug, token]).toEqual(["mofa-nrn", "tok"]);
+    expect(payload).toMatchObject({
+      kind: "issue",
+      section: null,
+      title: "Can't open a cooperative account",
+      category: "G-02",
+      affected: "nrn_citizen",
+    });
+  });
+
+  it("comes back to the issues page after signing in, with its own draft", () => {
+    renderForm({ ...issueProps, user: null });
+    fireEvent.click(screen.getByRole("button", { name: "consultations.issues.form.signIn" }));
+    expect(oidc.signInPublic).toHaveBeenCalledWith("/consultations/mofa-nrn/issues/#add-an-issue");
+    expect(loadDraft("mofa-nrn", "issue")?.kind).toBe("issue");
+    expect(loadDraft("mofa-nrn")).toBeNull();
+  });
+});

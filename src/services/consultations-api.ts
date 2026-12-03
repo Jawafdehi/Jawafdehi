@@ -9,6 +9,7 @@ import { http } from "./http";
 import { publicHttp } from "./public-http";
 import type {
   CommentInput,
+  CommentKind,
   CommentStatus,
   ConsultationComment,
   ConsultationDetail,
@@ -36,10 +37,17 @@ export const consultationsApi = {
     return data;
   },
 
-  async comments(slug: string, section?: CommentFilter, token?: string | null): Promise<ConsultationComment[]> {
+  /** `kind` omitted = comments on the draft (the API's default); "issue" = issues the public raised. */
+  async comments(
+    slug: string,
+    section?: CommentFilter,
+    token?: string | null,
+    kind?: CommentKind,
+  ): Promise<ConsultationComment[]> {
+    const params = { ...(section ? { section } : {}), ...(kind ? { kind } : {}) };
     const { data } = await publicHttp.get<{ results: ConsultationComment[] }>(`${BASE}/${enc(slug)}/comments/`, {
       ...auth(token),
-      params: section ? { section } : undefined,
+      params: Object.keys(params).length ? params : undefined,
     });
     return data.results;
   },
@@ -74,8 +82,13 @@ export const consultationsApi = {
     return data.results;
   },
 
-  async approve(slug: string, id: number): Promise<ModerationComment> {
-    const { data } = await http.post<ModerationComment>(`${BASE}/${enc(slug)}/comments/${id}/approve/`);
+  /** `problemCode`, issues only: the listed problem it matches ("NRN-12"), or "" for a new one. */
+  async approve(slug: string, id: number, problemCode?: string): Promise<ModerationComment> {
+    const url = `${BASE}/${enc(slug)}/comments/${id}/approve/`;
+    const { data } =
+      problemCode === undefined
+        ? await http.post<ModerationComment>(url)
+        : await http.post<ModerationComment>(url, { problem_code: problemCode });
     return data;
   },
 

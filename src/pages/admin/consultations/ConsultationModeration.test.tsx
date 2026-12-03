@@ -52,11 +52,11 @@ const comment = (id: number, extra: Partial<ModerationComment> = {}): Moderation
   ...extra,
 });
 
-function renderPage() {
+function renderPage(slug = "mofa-nrn") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={["/admin/consultations/mofa-nrn/moderation"]}>
+      <MemoryRouter initialEntries={[`/admin/consultations/${slug}/moderation`]}>
         <Routes>
           <Route path="/admin/consultations/:slug/moderation" element={<ConsultationModeration />} />
         </Routes>
@@ -94,6 +94,20 @@ describe("ConsultationModeration", () => {
     renderPage();
     expect(await screen.findByText("suggestion 1")).toBeTruthy();
     expect(api.moderationQueue).toHaveBeenCalledWith("mofa-nrn", "pending");
+  });
+
+  it("shows an issue's title and approves it as the same as a listed problem", async () => {
+    api.moderationQueue.mockResolvedValue([
+      comment(7, { kind: "issue", section: null, title: "सहकारीमा खाता खोल्न पाइँदैन", category: "G-02", problem_code: "" }),
+    ]);
+    renderPage("mofa-nrn-amendment-2083");
+    expect(await screen.findByText("सहकारीमा खाता खोल्न पाइँदैन")).toBeTruthy();
+    expect(screen.getByText("consultations.admin.issueTag")).toBeTruthy();
+    const select = await screen.findByRole("combobox", { name: /consultations.admin.sameAs/ });
+    await waitFor(() => expect(select.querySelectorAll("option").length).toBe(59));
+    fireEvent.change(select, { target: { value: "NRN-05" } });
+    fireEvent.click(screen.getByRole("button", { name: "consultations.admin.approve" }));
+    await waitFor(() => expect(api.approve).toHaveBeenCalledWith("mofa-nrn-amendment-2083", 7, "NRN-05"));
   });
 
   it("approves a comment and refreshes the queue", async () => {
