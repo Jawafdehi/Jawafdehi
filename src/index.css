@@ -753,6 +753,20 @@ html[data-site="np"] [data-site-variant="org"] {
   mask-composite: intersect;
 }
 
+/* /ai's rays hero (pages/Ai.tsx). Same reasoning as .light-hero-field: the
+   shader fills its box, so fade it on every edge it meets — top and bottom
+   so it never ends in a hard horizontal cut, right so it never ends in a
+   hard vertical one. The left is left alone; the navy gradient over the
+   copy column handles that side. */
+.ai-hero-rays {
+  -webkit-mask-image: linear-gradient(to right, #000 70%, transparent),
+    linear-gradient(to bottom, transparent 0%, #000 18%, #000 82%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, #000 70%, transparent),
+    linear-gradient(to bottom, transparent 0%, #000 18%, #000 82%, transparent 100%);
+  mask-composite: intersect;
+}
+
 /* <SiteOnly inline> (src/components/SiteOnly.tsx): a variant inside running
    text, e.g. a per-host email address, stays inline when shown. */
 html[data-site="np"] [data-site-variant="np"][data-site-inline] {

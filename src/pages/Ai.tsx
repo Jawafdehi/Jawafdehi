@@ -55,7 +55,12 @@ function McpHero() {
   return (
     <section id="ai-hero" className="relative isolate hero-under-chrome overflow-hidden bg-primary-surface">
       <div aria-hidden="true" className="absolute inset-0 -z-10">
-        <ShaderBackdrop design="grain" />
+        {/* Sparse beams of light flowing in, in place of the MCP page's grain —
+            calm rather than busy, per damo's brief. The shader fills the whole
+            hero box, so it meets a hard edge at the section's own top and
+            bottom (unlike the grain glow, which read fine without one); fade
+            both before the gradient below dims the left for the words. */}
+        <ShaderBackdrop design="rays" className="ai-hero-rays" />
         {/* Navy pooled behind the copy column, so it reads over any frame. */}
         <div className="absolute inset-0 bg-[linear-gradient(90deg,hsl(var(--primary-surface)/0.85)_0%,hsl(var(--primary-surface)/0.4)_45%,transparent_70%)]" />
       </div>

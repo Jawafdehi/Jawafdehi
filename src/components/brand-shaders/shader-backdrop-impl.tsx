@@ -12,7 +12,10 @@
 //   silk    — the MCP page's light cards: the mist colours as warped streaks.
 //   mist    — light cards: a slow white mesh with a crimson blush and a pale
 //             blue wash. Never on navy, so it is unlike the footer's diamond.
-import { Dithering, GrainGradient, MeshGradient, Warp } from "@paper-design/shaders-react";
+//   rays    — /ai: sparse, slow beams of light converging off-screen toward
+//             the copy, reading as information flowing in from the archive.
+//             Low density keeps it calm rather than busy.
+import { Dithering, GodRays, GrainGradient, MeshGradient, Warp } from "@paper-design/shaders-react";
 
 import { SHADER_TINTS, type ShaderDesign } from "@/components/brand-shaders/palette";
 
@@ -21,6 +24,11 @@ const FILL = { width: "100%", height: "100%" } as const;
 // Grain is a full-screen noise shader, so render it at no more than 1.5× the
 // CSS pixel count of the viewport it fills, whatever the device's DPR.
 const GRAIN_MAX_PIXEL_RATIO = 1.5;
+
+// GodRays is pricier again (measured ~1 full core busy, vs. a few % for the
+// Dithering-based designs): cap its pixel budget harder, same device/DPR
+// reasoning as grain above.
+const RAYS_MAX_PIXEL_RATIO = 1;
 
 /** A CSS colour token in the hsl() form the shaders accept. */
 function token(name: string): string {
@@ -80,6 +88,32 @@ export default function ShaderBackdropImpl({
         swirl={0.6}
         swirlIterations={8}
         speed={speed(0.1)}
+      />
+    );
+  }
+
+  if (design === "rays") {
+    // Sparse, slow beams radiating from a point off to the side (offsetX),
+    // so they read as light flowing in toward the copy rather than a burst
+    // centred behind it. Low density + high spotty keeps it to a handful of
+    // long, soft beams instead of a busy starburst.
+    return (
+      <GodRays
+        style={FILL}
+        minPixelRatio={1}
+        maxPixelCount={Math.round(window.innerWidth * window.innerHeight * RAYS_MAX_PIXEL_RATIO ** 2)}
+        colorBack={navy}
+        colorBloom={SHADER_TINTS.lattice}
+        colors={[SHADER_TINTS.lattice, SHADER_TINTS.beam, SHADER_TINTS.steel]}
+        density={0.14}
+        spotty={0.55}
+        midSize={0.12}
+        midIntensity={0.25}
+        intensity={0.5}
+        bloom={0.2}
+        offsetX={0.35}
+        offsetY={-0.1}
+        speed={speed(0.15)}
       />
     );
   }
