@@ -239,6 +239,7 @@
       "anonymous": "Add it anonymously",
       "anonymousHint": "Your name is not shown here or sent to the ministry. Moderators can see who wrote it.",
       "submittedSignedOut": "You were not signed in, so you can't edit or withdraw it later."
-    }
+    },
+    "publicFailed": "The issues people added could not be loaded."
   }
 }

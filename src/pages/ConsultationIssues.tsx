@@ -79,7 +79,12 @@ export default function ConsultationIssues() {
   // A deep link (#NRN-12) scrolls to its issue once the list is there.
   useEffect(() => {
     if (!analysis) return;
-    const id = decodeURIComponent(location.hash.replace(/^#/, ""));
+    let id = location.hash.replace(/^#/, "");
+    try {
+      id = decodeURIComponent(id);
+    } catch {
+      // A malformed escape (#%): keep the fragment as typed, never crash the page.
+    }
     if (id) document.getElementById(id)?.scrollIntoView({ block: "start" });
   }, [analysis, location.hash]);
 
@@ -279,7 +284,16 @@ export default function ConsultationIssues() {
           <p className="max-w-3xl text-[15px] leading-7 text-muted-foreground">{L("publicIntro")}</p>
         </div>
         <ul className="space-y-3" aria-busy={issuesQuery.isLoading}>
-          {!issuesQuery.isLoading && publicIssues.length === 0 && (
+          {/* "None yet" only when the list actually loaded; a failure says so. */}
+          {issuesQuery.isError && (
+            <li role="alert" className="space-y-2 rounded-md border border-destructive/40 p-4 text-sm">
+              <p>{L("publicFailed")}</p>
+              <Button type="button" size="sm" variant="outline" onClick={() => void issuesQuery.refetch()}>
+                {t("consultations.admin.retry")}
+              </Button>
+            </li>
+          )}
+          {issuesQuery.isSuccess && publicIssues.length === 0 && (
             <li className="text-sm text-muted-foreground">{L("publicEmpty")}</li>
           )}
           {publicIssues.map((c) => (

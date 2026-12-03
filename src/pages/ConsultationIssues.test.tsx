@@ -108,4 +108,27 @@ describe("ConsultationIssues", () => {
     expect(screen.getAllByTestId("public-issue")).toHaveLength(1);
     expect(await screen.findByRole("form", { name: "consultations.issues.form.label" })).toBeTruthy();
   });
+
+  it("says the public list failed, with a retry, instead of claiming there are none", async () => {
+    api.comments.mockRejectedValueOnce(new Error("network"));
+    renderPage();
+    expect(await screen.findByText("consultations.issues.publicFailed")).toBeTruthy();
+    expect(screen.queryByText("consultations.issues.publicEmpty")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "consultations.admin.retry" }));
+    expect(await screen.findByText("सहकारीमा खाता खोल्न पाइँदैन")).toBeTruthy();
+  });
+
+  it("survives a malformed fragment", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[`/consultations/${SLUG}/issues/#%`]}>
+          <Routes>
+            <Route path="/consultations/:slug/issues" element={<ConsultationIssues />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole("heading", { level: 1, name: "consultations.issues.title" })).toBeTruthy();
+  });
 });
