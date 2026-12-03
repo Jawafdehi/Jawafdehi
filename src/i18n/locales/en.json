@@ -2684,7 +2684,7 @@
           {
             "id": "connect-ai",
             "question": "How do I use the archive from Claude, ChatGPT or another AI tool?",
-            "answer": "Add the Jawafdehi MCP server, `https://api.jawafdehi.org/mcp`, to your AI tool. **MCP** (Model Context Protocol) is an open standard that lets AI assistants use outside tools and data.\n\n**Claude:**\n\n1. In claude.ai, open Plugins in the left sidebar, then click Add → Add custom connector.\n2. Name it Jawafdehi, paste the MCP server URL `https://api.jawafdehi.org/mcp`, and click Continue.\n3. Under Authentication choose Sign in now; under OAuth client choose Register automatically. Click Add.\n4. On the Jawafdehi sign-in page, click Sign in with Google.\n5. Back in claude.ai, open Jawafdehi → Permissions and change Needs approval to Always allow.\n6. Done. Chat as usual, for example: “What does Jawafdehi say about the Rabi Lamichhane case?”\n\n**ChatGPT:**\n\n1. In chatgpt.com, open Plugins in the left sidebar, then click Add → Add custom MCP server.\n2. Name: Jawafdehi. Connection: paste the server URL `https://api.jawafdehi.org/mcp`.\n3. Tick I understand and want to continue, then click Create as a plugin.\n4. Click Continue to Jawafdehi and sign in. Jawafdehi then appears under Installed.\n5. In a chat, type @Jawafdehi and your question, for example: “What happened in the Rabi Lamichhane case?”\n\nIn Claude Code, run `claude mcp add --transport http jawafdehi https://api.jawafdehi.org/mcp`. It is **free**, and needs a free Jawafdehi account: you sign in once when you first connect. Step-by-step instructions, with videos, are at jawafdehi.org/ai."
+            "answer": "Add the Jawafdehi MCP server, `https://api.jawafdehi.org/mcp`, to your AI tool. **MCP** (Model Context Protocol) is an open standard that lets AI assistants use outside tools and data.\n\n**Claude:**\n\n1. In claude.ai, open Plugins in the left sidebar, then click Add → Add custom connector.\n2. Name it Jawafdehi, paste the MCP server URL `https://api.jawafdehi.org/mcp`, and click Continue.\n3. Under Authentication choose Sign in now; under OAuth client choose Register automatically. Click Add.\n4. On the Jawafdehi sign-in page, click Sign in with Google.\n5. Back in claude.ai, open Jawafdehi → Permissions and change Needs approval to Always allow.\n6. Done. Chat as usual, for example: “What does Jawafdehi say about the Rabi Lamichhane case?”\n\n**ChatGPT:**\n\n1. In chatgpt.com, open Plugins in the left sidebar, then click Add → Add custom MCP server.\n2. Name: Jawafdehi. Connection: paste the server URL `https://api.jawafdehi.org/mcp`.\n3. Tick I understand and want to continue, then click Create as a plugin.\n4. Click Continue to Jawafdehi and sign in. Jawafdehi then appears under Installed.\n5. In a chat, type @Jawafdehi and your question, for example: “What happened in the Rabi Lamichhane case?”\n\n**On your phone:** the Claude app can add Jawafdehi itself (left menu → Connectors → + → Add custom connector, same URL). The ChatGPT and Gemini apps can't: add it once on chatgpt.com or gemini.google.com, and it then works in the app too.\n\nIn Claude Code, run `claude mcp add --transport http jawafdehi https://api.jawafdehi.org/mcp`. It is **free**, and needs a free Jawafdehi account: you sign in once when you first connect. Step-by-step instructions, with videos, are at jawafdehi.org/ai."
           },
           {
             "id": "ai-accuracy",
@@ -2906,11 +2906,7 @@
       },
       "claudeMobile": {
         "name": "Claude — iOS / Android",
-        "where": "Mobile app",
-        "body": [
-          "The Claude apps for iOS and Android can't add a new connector themselves. Add Jawafdehi once on the web (the Claude — Web tile), signed in to the same Claude account.",
-          "After that, Jawafdehi is available in the Claude app on your phone too."
-        ]
+        "where": "Mobile app"
       },
       "chatgptWeb": {
         "name": "ChatGPT — Web",
@@ -2920,13 +2916,22 @@
         "name": "ChatGPT — Android",
         "where": "Mobile app",
         "body": [
-          "Not yet. In ChatGPT, a custom server like ours can only be added on chatgpt.com, and Jawafdehi's listing in ChatGPT's app directory is still waiting for OpenAI's approval.",
-          "Until then, use ChatGPT on the web (the ChatGPT — Web tile), or Jawafdehi Chat in your phone's browser."
+          "The ChatGPT app can't add a custom server itself. Add Jawafdehi once on chatgpt.com, in your phone's browser or on a laptop (the ChatGPT — Web tile), signed in to the same account.",
+          "To check it in the app: open the left menu, tap your profile, then Customize ChatGPT → Plugins. Jawafdehi is listed there.",
+          "In a new chat, type @Jawafdehi and ask, for example: “How many corruption cases were registered at the Special Court in FY 2082?”"
         ]
       },
       "gemini": {
-        "name": "Gemini",
+        "name": "Gemini — Web",
         "where": "gemini.google.com"
+      },
+      "geminiMobile": {
+        "name": "Gemini — Android",
+        "where": "Mobile app",
+        "body": [
+          "The Gemini app can't add a custom connector itself. Set Jawafdehi up once on gemini.google.com (the Gemini — Web tile), in your phone's browser or on a laptop, with the same Google account.",
+          "Then, in the app, type @Jawafdehi in Ask Gemini. If it appears, setup is done. Ask your question, for example: “How many cases reach the Supreme Court each year?”"
+        ]
       },
       "claudeCode": {
         "name": "Claude Code",
@@ -2942,6 +2947,14 @@
       "claudeLength": "1:52",
       "chatgpt": "Jawafdehi in ChatGPT: Nepal's accountability archive, inside your AI",
       "chatgptLength": "2:02",
+      "gemini": "Jawafdehi in Gemini: Nepal's accountability archive, inside your AI",
+      "geminiLength": "2:04",
+      "claudeMobile": "Jawafdehi in Claude (mobile): Nepal's accountability archive, inside your AI",
+      "claudeMobileLength": "3:48",
+      "chatgptMobile": "Jawafdehi in ChatGPT (mobile): Nepal's accountability archive, inside your AI",
+      "chatgptMobileLength": "2:33",
+      "geminiMobile": "Jawafdehi in Gemini (mobile): Nepal's accountability archive, inside your AI",
+      "geminiMobileLength": "2:00",
       "play": "Play video: {{title}}",
       "length": "Video, {{length}}",
       "all": "Watch all videos (YouTube)"
@@ -2981,6 +2994,22 @@
             "Desktop",
             "iOS",
             "Android"
+          ]
+        },
+        "claudeMobile": {
+          "name": "Claude (mobile)",
+          "steps": [
+            "Install Claude by Anthropic, then Continue with Google (or log in with your email). The Free plan is enough.",
+            "Open the left menu → Connectors, tap + and choose Add custom connector.",
+            "Name it Jawafdehi and paste this MCP server URL:",
+            "Leave Authentication on Sign in now and OAuth client on Register automatically, then tap Add.",
+            "On the Jawafdehi sign-in page, tap Sign in with Google and choose your account. Claude shows Connected to Jawafdehi.",
+            "Tap Jawafdehi in Connectors and change Set all tools from Ask to Always."
+          ],
+          "after": "Start a New chat, type @Jawafdehi and ask, for example: “Tell me about recent corruption cases in Nepal.”",
+          "platforms": [
+            "Android",
+            "iOS"
           ]
         },
         "chatgpt": {

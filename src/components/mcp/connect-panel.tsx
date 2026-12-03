@@ -41,6 +41,7 @@ type Copyable =
 const CLIENTS = [
   // Claude and ChatGPT follow the demo videos on /ai, screen by screen.
   { key: "claude", copy: { kind: "url" }, copyAtStep: 1 },
+  { key: "claudeMobile", copy: { kind: "url" }, copyAtStep: 2 },
   { key: "chatgpt", copy: { kind: "url" }, copyAtStep: 1 },
   // Gemini: walked through end to end in the Gemini web app on 2026-12-01.
   { key: "gemini", copy: { kind: "url" }, copyAtStep: 1 },

@@ -96,7 +96,7 @@ describe("Ai page", () => {
     expect(within(section).getByRole("link", { name: new RegExp(`^${locale.ai.platforms.web.name} `) }).getAttribute("href")).toBe(
       "https://chat.jawafdehi.org",
     );
-    for (const key of ["claudeWeb", "claudeMobile", "chatgptWeb", "chatgptAndroid", "gemini", "claudeCode", "codex"] as const) {
+    for (const key of ["claudeWeb", "claudeMobile", "chatgptWeb", "chatgptAndroid", "gemini", "geminiMobile", "claudeCode", "codex"] as const) {
       expect(within(section).getByRole("button", { name: new RegExp(`^${locale.ai.platforms[key].name} ${locale.ai.platforms[key].where}`) })).toBeTruthy();
     }
   });
@@ -116,7 +116,7 @@ describe("Ai page", () => {
     await i18n.changeLanguage(lng);
     const locale = lng === "en" ? en : ne;
     renderPage("/ai/?platform=gemini");
-    const panel = screen.getByRole("region", { name: locale.ai.panelLabel.replace("{{name}}", "Gemini") });
+    const panel = screen.getByRole("region", { name: locale.ai.panelLabel.replace("{{name}}", "Gemini — Web") });
     const gemini = locale.mcp.connect.clients.gemini;
     for (const step of gemini.steps) expect(within(panel).getByText(step)).toBeTruthy();
     expect(within(panel).getByText(gemini.after)).toBeTruthy();
@@ -127,8 +127,7 @@ describe("Ai page", () => {
     for (const label of ["Customize", "Connectors", "+ Custom", "Next", "Agree and continue", "Custom apps", "@Jawafdehi"]) {
       expect(gemini.steps.join(" ") + gemini.after).toContain(label);
     }
-    // No video yet: the panel must not show an empty player.
-    expect(within(panel).queryByRole("button", { name: /^(Play video|भिडियो हेर्नुहोस्)/ })).toBeNull();
+    expect(within(panel).getByRole("button", { name: locale.ai.videos.play.replace("{{title}}", locale.ai.videos.gemini) })).toBeTruthy();
   });
 
   it("scrolls to the chosen platform's setup and focuses its heading, instantly under reduced motion", async () => {
@@ -149,10 +148,10 @@ describe("Ai page", () => {
     })) as unknown as typeof window.matchMedia;
     try {
       renderPage();
-      fireEvent.click(screen.getByRole("button", { name: /^Gemini / }));
-      const heading = await screen.findByRole("heading", { level: 3, name: "Gemini" });
+      fireEvent.click(screen.getByRole("button", { name: /^Gemini — Web / }));
+      const heading = await screen.findByRole("heading", { level: 3, name: "Gemini — Web" });
       await waitFor(() => expect(scrolled.length).toBe(1));
-      expect(scrolled[0]).toEqual({ text: "Gemini", options: { behavior: "auto", block: "start" } });
+      expect(scrolled[0]).toEqual({ text: "Gemini — Web", options: { behavior: "auto", block: "start" } });
       expect(document.activeElement).toBe(heading);
     } finally {
       Element.prototype.scrollIntoView = original;
@@ -184,14 +183,39 @@ describe("Ai page", () => {
     expect(within(panel).getByText(en.mcp.connect.clients.claudeCode.steps[0])).toBeTruthy();
   });
 
-  it("shows the Claude demo as a click-to-play video in Claude's setup, with no iframe until played", async () => {
+  it("shows the Claude mobile demo as a vertical click-to-play video, with no iframe until played", async () => {
     await i18n.changeLanguage("en");
     renderPage("/ai/?platform=claudeMobile");
     const panel = screen.getByRole("region", { name: "Setup for Claude — iOS / Android" });
-    expect(within(panel).getByRole("button", { name: `Play video: ${en.ai.videos.claude}` })).toBeTruthy();
+    const play = within(panel).getByRole("button", { name: `Play video: ${en.ai.videos.claudeMobile}` });
+    expect(play.parentElement!.className).toContain("aspect-[9/16]");
     expect(panel.querySelector("iframe")).toBeNull();
     expect(within(panel).getByRole("link", { name: /Watch all videos/ }).getAttribute("href")).toBe(
       "https://www.youtube.com/playlist?list=PLOlldwJP4R3U",
     );
+  });
+
+  it.each(["en", "ne"] as const)("shows the Claude app's own setup steps, from its demo, in %s", async (lng) => {
+    await i18n.changeLanguage(lng);
+    const locale = lng === "en" ? en : ne;
+    renderPage("/ai/?platform=claudeMobile");
+    const panel = screen.getByRole("region", { name: locale.ai.panelLabel.replace("{{name}}", locale.ai.platforms.claudeMobile.name) });
+    const steps = locale.mcp.connect.clients.claudeMobile;
+    for (const step of steps.steps) expect(within(panel).getByText(step)).toBeTruthy();
+    expect(within(panel).getAllByText("https://api.jawafdehi.org/mcp").length).toBeGreaterThan(0);
+    for (const label of ["Connectors", "Add custom connector", "Sign in now", "Register automatically", "Set all tools", "Always", "@Jawafdehi"]) {
+      expect(steps.steps.join(" ") + steps.after).toContain(label);
+    }
+  });
+
+  it.each([
+    ["chatgptAndroid", "chatgptMobile"],
+    ["geminiMobile", "geminiMobile"],
+  ] as const)("points %s to the web setup and shows its phone demo", async (key, video) => {
+    await i18n.changeLanguage("en");
+    renderPage(`/ai/?platform=${key}`);
+    const panel = screen.getByRole("region", { name: `Setup for ${en.ai.platforms[key].name}` });
+    for (const line of en.ai.platforms[key].body) expect(within(panel).getByText(line)).toBeTruthy();
+    expect(within(panel).getByRole("button", { name: `Play video: ${en.ai.videos[video]}` })).toBeTruthy();
   });
 });

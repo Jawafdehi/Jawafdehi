@@ -25,18 +25,26 @@ export type AiPlatform = {
   /** For `open`: where the tile goes. */
   href?: string;
   /** For `steps` and `viaWeb`: the client whose tested steps apply. */
-  client?: "claude" | "chatgpt" | "gemini" | "claudeCode" | "codex";
+  client?: "claude" | "claudeMobile" | "chatgpt" | "gemini" | "claudeCode" | "codex";
   /** A demo on the Jawafdehi Initiative YouTube channel, shown in the panel. */
   video?: DemoVideo;
 };
 
-export type DemoVideo = { id: string; key: "claude" | "chatgpt" | "gemini" };
+/** `key` names the ai.videos.<key> title and <key>Length strings. Phone
+ * recordings are `vertical` (9:16). */
+export type DemoVideo = {
+  id: string;
+  key: "claude" | "chatgpt" | "gemini" | "claudeMobile" | "chatgptMobile" | "geminiMobile";
+  vertical?: boolean;
+};
 
+// The six demos in the "Jawafdehi + AI" playlist, one per tile.
 const CLAUDE_DEMO: DemoVideo = { id: "TtLjD-Lh-vM", key: "claude" };
+const CLAUDE_MOBILE_DEMO: DemoVideo = { id: "rslWS63vbb0", key: "claudeMobile", vertical: true };
 const CHATGPT_DEMO: DemoVideo = { id: "n-cmLmF0Elc", key: "chatgpt" };
-// Gemini's demo is not recorded yet. When it is published, add
-// `const GEMINI_DEMO: DemoVideo = { id: "<youtube id>", key: "gemini" };`, set
-// `video: GEMINI_DEMO` on the gemini tile, and add ai.videos.gemini/geminiLength.
+const CHATGPT_MOBILE_DEMO: DemoVideo = { id: "8IOcU3jWKh0", key: "chatgptMobile", vertical: true };
+const GEMINI_DEMO: DemoVideo = { id: "lRlN1xYCp78", key: "gemini" };
+const GEMINI_MOBILE_DEMO: DemoVideo = { id: "hozC8bukfgE", key: "geminiMobile", vertical: true };
 
 /** The "Jawafdehi + AI" playlist: every demo video. */
 export const AI_PLAYLIST_URL = "https://www.youtube.com/playlist?list=PLOlldwJP4R3U";
@@ -44,10 +52,13 @@ export const AI_PLAYLIST_URL = "https://www.youtube.com/playlist?list=PLOlldwJP4
 export const AI_PLATFORMS: readonly AiPlatform[] = [
   { key: "web", logo: "jawafdehi", status: "open", href: CHAT_URL },
   { key: "claudeWeb", logo: "claude", status: "steps", client: "claude", video: CLAUDE_DEMO },
-  { key: "claudeMobile", logo: "claude", status: "viaWeb", client: "claude", video: CLAUDE_DEMO },
+  // The Claude app adds connectors itself (shown in its demo).
+  { key: "claudeMobile", logo: "claude", status: "steps", client: "claudeMobile", video: CLAUDE_MOBILE_DEMO },
   { key: "chatgptWeb", logo: "openai", status: "steps", client: "chatgpt", video: CHATGPT_DEMO },
-  { key: "chatgptAndroid", logo: "openai", status: "notYet", video: CHATGPT_DEMO },
-  { key: "gemini", logo: "gemini", status: "steps", client: "gemini" },
+  // The ChatGPT and Gemini apps use a server added on the web (their demos).
+  { key: "chatgptAndroid", logo: "openai", status: "viaWeb", video: CHATGPT_MOBILE_DEMO },
+  { key: "gemini", logo: "gemini", status: "steps", client: "gemini", video: GEMINI_DEMO },
+  { key: "geminiMobile", logo: "gemini", status: "viaWeb", video: GEMINI_MOBILE_DEMO },
   // Developer tools: the same tested steps the old /mcp page's tabs carried.
   { key: "claudeCode", logo: "claude", status: "steps", client: "claudeCode" },
   { key: "codex", logo: "openai", status: "steps", client: "codex" },
