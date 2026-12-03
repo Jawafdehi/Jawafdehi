@@ -5,8 +5,6 @@ import { useTranslation } from "react-i18next";
 import { isAxiosError } from "axios";
 
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCaseworkAuth } from "@/context/CaseworkAuthContext";
 import { consultationsApi } from "@/services/consultations-api";
@@ -111,14 +109,23 @@ export default function ConsultationModeration() {
 
       {detail && (
         <div className="flex items-start gap-3 rounded-lg border border-border p-4">
-          <Switch
+          {/* A native checkbox, not ui/switch + ui/label: those live in the entry
+              chunk, and importing them from this lazy page adds exports to it,
+              which the initial-payload budget has no room for. */}
+          <input
             id="allow-signed-out"
+            type="checkbox"
+            role="switch"
+            aria-checked={Boolean(detail.allow_signed_out_comments)}
             checked={Boolean(detail.allow_signed_out_comments)}
             disabled={savingSwitch}
-            onCheckedChange={(v) => void setSignedOut(v)}
+            onChange={(e) => void setSignedOut(e.target.checked)}
+            className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-primary disabled:cursor-wait"
           />
           <div>
-            <Label htmlFor="allow-signed-out">{t("consultations.admin.signedOutSwitch")}</Label>
+            <label htmlFor="allow-signed-out" className="text-sm font-medium">
+              {t("consultations.admin.signedOutSwitch")}
+            </label>
             <p className="text-xs text-muted-foreground">{t("consultations.admin.signedOutSwitchHint")}</p>
           </div>
         </div>
