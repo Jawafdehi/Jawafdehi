@@ -28,7 +28,7 @@ export default function ConsultationModeration() {
   const [message, setMessage] = useState<string | null>(null);
 
   const queueKey = ["consultation-moderation", slug, status] as const;
-  const { data: comments = [], isLoading } = useQuery({
+  const { data: comments = [], isLoading, isError, refetch } = useQuery({
     queryKey: queueKey,
     queryFn: () => consultationsApi.moderationQueue(slug, status),
     enabled: Boolean(slug) && isModerator,
@@ -98,7 +98,16 @@ export default function ConsultationModeration() {
 
       <div aria-live="polite">{message && <p className="text-sm text-destructive">{message}</p>}</div>
 
-      {!isLoading && comments.length === 0 && (
+      {isError && (
+        <div role="alert" className="space-y-2 rounded-md border border-destructive/40 p-4 text-sm">
+          <p>{t("consultations.admin.queueFailed")}</p>
+          <Button type="button" size="sm" variant="outline" onClick={() => void refetch()}>
+            {t("consultations.admin.retry")}
+          </Button>
+        </div>
+      )}
+      {/* An empty queue is only claimed when the queue actually loaded. */}
+      {!isLoading && !isError && comments.length === 0 && (
         <p className="text-sm text-muted-foreground">{t("consultations.admin.empty")}</p>
       )}
 

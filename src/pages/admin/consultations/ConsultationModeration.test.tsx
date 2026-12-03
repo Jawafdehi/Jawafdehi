@@ -103,4 +103,12 @@ describe("ConsultationModeration", () => {
     expect(screen.getByText("403")).toBeTruthy();
     expect(api.moderationQueue).not.toHaveBeenCalled();
   });
+
+  // pr-agent on #576: a failed load must not look like an empty queue.
+  it("says the queue failed to load instead of showing it as empty", async () => {
+    api.moderationQueue.mockRejectedValue(new Error("403"));
+    renderPage();
+    expect(await screen.findByText("consultations.admin.queueFailed")).toBeTruthy();
+    expect(screen.queryByText("consultations.admin.empty")).toBeNull();
+  });
 });

@@ -6,6 +6,13 @@ const http = vi.hoisted(() => ({
   delete: vi.fn(),
 }));
 vi.mock("./http", () => ({ http }));
+// Public calls must not go through `http` (its staff interceptor would swap the token).
+const publicHttp = vi.hoisted(() => ({
+  get: vi.fn(),
+  post: vi.fn(),
+  delete: vi.fn(),
+}));
+vi.mock("./public-http", () => ({ publicHttp }));
 
 import { consultationsApi } from "./consultations-api";
 import type { CommentInput } from "@/types/consultation";
@@ -25,6 +32,9 @@ beforeEach(() => {
   http.get.mockResolvedValue({ data: { results: [] } });
   http.post.mockResolvedValue({ data: { id: 1 } });
   http.delete.mockResolvedValue({ data: null });
+  publicHttp.get.mockResolvedValue({ data: { results: [] } });
+  publicHttp.post.mockResolvedValue({ data: { id: 1 } });
+  publicHttp.delete.mockResolvedValue({ data: null });
 });
 
 describe("consultationsApi", () => {
@@ -36,7 +46,7 @@ describe("consultationsApi", () => {
 
   it("fetches comments for a section, sending the public token when given", async () => {
     await consultationsApi.comments("mofa-nrn", "3.2.5", "tok");
-    expect(http.get).toHaveBeenCalledWith("/api/consultations/mofa-nrn/comments/", {
+    expect(publicHttp.get).toHaveBeenCalledWith("/api/consultations/mofa-nrn/comments/", {
       headers: { Authorization: "Bearer tok" },
       params: { section: "3.2.5" },
     });
@@ -44,23 +54,32 @@ describe("consultationsApi", () => {
 
   it("sends no auth header and no filter when anonymous and unfiltered", async () => {
     await consultationsApi.comments("mofa-nrn");
-    expect(http.get).toHaveBeenCalledWith("/api/consultations/mofa-nrn/comments/", {
+    expect(publicHttp.get).toHaveBeenCalledWith("/api/consultations/mofa-nrn/comments/", {
       params: undefined,
     });
   });
 
   it("posts a comment with the public bearer", async () => {
     await consultationsApi.createComment("mofa-nrn", input, "tok");
-    expect(http.post).toHaveBeenCalledWith("/api/consultations/mofa-nrn/comments/", input, {
+    expect(publicHttp.post).toHaveBeenCalledWith("/api/consultations/mofa-nrn/comments/", input, {
       headers: { Authorization: "Bearer tok" },
     });
   });
 
   it("deletes the author's own comment by id", async () => {
     await consultationsApi.deleteComment("mofa-nrn", 7, "tok");
-    expect(http.delete).toHaveBeenCalledWith("/api/consultations/mofa-nrn/comments/7/", {
+    expect(publicHttp.delete).toHaveBeenCalledWith("/api/consultations/mofa-nrn/comments/7/", {
       headers: { Authorization: "Bearer tok" },
     });
+  });
+
+  it("never sends a public call through the staff client (its interceptor swaps tokens)", async () => {
+    await consultationsApi.comments("mofa-nrn", undefined, "tok");
+    await consultationsApi.createComment("mofa-nrn", input, "tok");
+    await consultationsApi.deleteComment("mofa-nrn", 7, "tok");
+    expect(http.get).not.toHaveBeenCalled();
+    expect(http.post).not.toHaveBeenCalled();
+    expect(http.delete).not.toHaveBeenCalled();
   });
 
   it("escapes the slug in the path", async () => {
