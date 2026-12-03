@@ -14,7 +14,16 @@ vi.mock("@/i18n/lazy/consultations", () => ({}));
 const auth = vi.hoisted(() => ({ isModerator: true }));
 vi.mock("@/context/CaseworkAuthContext", () => ({ useCaseworkAuth: () => auth }));
 
+// Radix Switch measures itself; jsdom has no ResizeObserver.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as unknown as typeof ResizeObserver;
+
 const api = vi.hoisted(() => ({
+  get: vi.fn(),
+  setAllowSignedOutComments: vi.fn(),
   moderationQueue: vi.fn(),
   approve: vi.fn(),
   reject: vi.fn(),
@@ -60,11 +69,27 @@ beforeEach(() => {
   vi.clearAllMocks();
   auth.isModerator = true;
   api.moderationQueue.mockResolvedValue([comment(1)]);
+  api.get.mockResolvedValue({ slug: "mofa-nrn", allow_signed_out_comments: false });
+  api.setAllowSignedOutComments.mockResolvedValue(true);
   api.approve.mockResolvedValue(comment(1, { status: "approved" }));
   api.reject.mockResolvedValue(comment(1, { status: "rejected", reject_reason: "spam" }));
 });
 
 describe("ConsultationModeration", () => {
+  it("switches signed-out comments on, then shows the saved state", async () => {
+    renderPage();
+    const toggle = await screen.findByRole("switch", { name: "consultations.admin.signedOutSwitch" });
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    api.get.mockResolvedValue({ slug: "mofa-nrn", allow_signed_out_comments: true });
+    fireEvent.click(toggle);
+    await waitFor(() => expect(api.setAllowSignedOutComments).toHaveBeenCalledWith("mofa-nrn", true));
+    await waitFor(() =>
+      expect(screen.getByRole("switch", { name: "consultations.admin.signedOutSwitch" }).getAttribute("aria-checked")).toBe(
+        "true",
+      ),
+    );
+  });
+
   it("loads the pending queue for the slug", async () => {
     renderPage();
     expect(await screen.findByText("suggestion 1")).toBeTruthy();

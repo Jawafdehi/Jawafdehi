@@ -16,6 +16,8 @@ interface CommentPanelProps {
   slug: string;
   target: PanelTarget;
   accepting: boolean;
+  /** Temporary: the form is open to people who are not signed in. */
+  allowSignedOut?: boolean;
   user: PublicUser | null;
   getToken: () => Promise<string | null>;
   onSignOut: () => void;
@@ -29,6 +31,7 @@ export function CommentPanel({
   slug,
   target,
   accepting,
+  allowSignedOut = false,
   user,
   getToken,
   onSignOut,
@@ -128,6 +131,7 @@ export function CommentPanel({
                 slug={slug}
                 section={section?.anchor ?? null}
                 user={user}
+                allowSignedOut={allowSignedOut}
                 getToken={getToken}
                 onSubmitted={() => void refresh()}
               />

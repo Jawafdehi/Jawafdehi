@@ -78,9 +78,62 @@ describe("CommentForm", () => {
         "mofa-nrn",
         expect.objectContaining({ section: "3.9", suggestion: "Good change", consent_forward: true }),
         "tok",
+        "",
       ),
     );
     expect(onSubmitted).toHaveBeenCalled();
+  });
+
+  describe("signed out, while the consultation allows it", () => {
+    const fill = () => {
+      fireEvent.change(screen.getByLabelText("consultations.form.suggestion"), { target: { value: "राम्रो" } });
+      fireEvent.change(screen.getByLabelText("consultations.form.name"), { target: { value: "हरि शर्मा" } });
+      fireEvent.click(screen.getByLabelText("consultations.form.consent"));
+    };
+
+    it("shows the form, not a sign-in wall, with sign-in still offered", () => {
+      renderForm({ user: null, allowSignedOut: true });
+      expect(screen.getByLabelText("consultations.form.suggestion")).toBeTruthy();
+      expect(screen.getByText("consultations.form.signedOutNote", { exact: false })).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "consultations.signInToComment" }));
+      expect(oidc.signInPublic).toHaveBeenCalled();
+    });
+
+    it("submits with no token and says it can't be edited later", async () => {
+      const getToken = vi.fn(async () => "tok");
+      const { onSubmitted } = renderForm({ user: null, allowSignedOut: true, getToken });
+      fill();
+      fireEvent.click(screen.getByRole("button", { name: "consultations.form.submit" }));
+      await waitFor(() =>
+        expect(api.createComment).toHaveBeenCalledWith(
+          "mofa-nrn",
+          expect.objectContaining({ display_name: "हरि शर्मा", suggestion: "राम्रो" }),
+          null,
+          "",
+        ),
+      );
+      expect(getToken).not.toHaveBeenCalled();
+      expect(onSubmitted).toHaveBeenCalled();
+      expect(await screen.findByText("consultations.form.submittedSignedOut", { exact: false })).toBeTruthy();
+    });
+
+    it("passes the hidden honeypot field through", async () => {
+      renderForm({ user: null, allowSignedOut: true });
+      fill();
+      fireEvent.change(document.getElementById("cf-website")!, { target: { value: "spam" } });
+      fireEvent.click(screen.getByRole("button", { name: "consultations.form.submit" }));
+      await waitFor(() => expect(api.createComment).toHaveBeenCalledWith("mofa-nrn", expect.anything(), null, "spam"));
+    });
+
+    it("sends them to sign in if the switch was turned off meanwhile", async () => {
+      api.createComment.mockRejectedValue(
+        Object.assign(new Error("401"), { isAxiosError: true, response: { status: 401 } }),
+      );
+      renderForm({ user: null, allowSignedOut: true });
+      fill();
+      fireEvent.click(screen.getByRole("button", { name: "consultations.form.submit" }));
+      await waitFor(() => expect(oidc.signInPublic).toHaveBeenCalled());
+    });
   });
 
   it("asks a signed-out visitor to sign in, keeping nothing to submit", () => {

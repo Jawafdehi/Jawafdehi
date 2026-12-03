@@ -5,6 +5,8 @@ import { useTranslation } from "react-i18next";
 import { isAxiosError } from "axios";
 
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCaseworkAuth } from "@/context/CaseworkAuthContext";
 import { consultationsApi } from "@/services/consultations-api";
@@ -35,6 +37,27 @@ export default function ConsultationModeration() {
   });
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["consultation-moderation", slug] });
+
+  // Temporary switch: comments from people who are not signed in.
+  const detailKey = ["consultation-admin-detail", slug] as const;
+  const { data: detail } = useQuery({
+    queryKey: detailKey,
+    queryFn: () => consultationsApi.get(slug),
+    enabled: Boolean(slug) && isModerator,
+  });
+  const [savingSwitch, setSavingSwitch] = useState(false);
+  const setSignedOut = async (allow: boolean) => {
+    setSavingSwitch(true);
+    setMessage(null);
+    try {
+      await consultationsApi.setAllowSignedOutComments(slug, allow);
+      await queryClient.invalidateQueries({ queryKey: detailKey });
+    } catch {
+      setMessage(t("consultations.admin.failed"));
+    } finally {
+      setSavingSwitch(false);
+    }
+  };
 
   const act = async (c: ModerationComment, action: "approve" | RejectReason) => {
     setBusyId(c.id);
@@ -85,6 +108,21 @@ export default function ConsultationModeration() {
       </div>
 
       <p className="text-sm text-muted-foreground">{t("consultations.admin.policy")}</p>
+
+      {detail && (
+        <div className="flex items-start gap-3 rounded-lg border border-border p-4">
+          <Switch
+            id="allow-signed-out"
+            checked={Boolean(detail.allow_signed_out_comments)}
+            disabled={savingSwitch}
+            onCheckedChange={(v) => void setSignedOut(v)}
+          />
+          <div>
+            <Label htmlFor="allow-signed-out">{t("consultations.admin.signedOutSwitch")}</Label>
+            <p className="text-xs text-muted-foreground">{t("consultations.admin.signedOutSwitchHint")}</p>
+          </div>
+        </div>
+      )}
 
       <Tabs value={status} onValueChange={(v) => setStatus(v as CommentStatus)}>
         <TabsList>

@@ -44,8 +44,21 @@ export const consultationsApi = {
     return data.results;
   },
 
-  async createComment(slug: string, input: CommentInput, token: string): Promise<ConsultationComment> {
-    const { data } = await publicHttp.post<ConsultationComment>(`${BASE}/${enc(slug)}/comments/`, input, auth(token));
+  /**
+   * `token` null = signed out, accepted only while the consultation allows it.
+   * `website` is the form's hidden honeypot field: empty from people.
+   */
+  async createComment(
+    slug: string,
+    input: CommentInput,
+    token: string | null,
+    website = "",
+  ): Promise<ConsultationComment> {
+    const { data } = await publicHttp.post<ConsultationComment>(
+      `${BASE}/${enc(slug)}/comments/`,
+      { ...input, website },
+      auth(token),
+    );
     return data;
   },
 
@@ -69,6 +82,14 @@ export const consultationsApi = {
   async reject(slug: string, id: number, reason: RejectReason): Promise<ModerationComment> {
     const { data } = await http.post<ModerationComment>(`${BASE}/${enc(slug)}/comments/${id}/reject/`, { reason });
     return data;
+  },
+
+  async setAllowSignedOutComments(slug: string, allow: boolean): Promise<boolean> {
+    const { data } = await http.patch<{ allow_signed_out_comments: boolean }>(
+      `${BASE}/${enc(slug)}/comment-settings/`,
+      { allow_signed_out_comments: allow },
+    );
+    return data.allow_signed_out_comments;
   },
 
   /** Fetched (not linked) so the staff bearer goes with it. */

@@ -44,6 +44,8 @@
   "loadFailed": "This draft could not be loaded.",
   "notFound": "No such consultation.",
   "form": {
+    "signedOutNote": "For now you can comment without signing in. Your comment is reviewed before it appears.",
+    "submittedSignedOut": "You were not signed in, so you can't edit or withdraw it later.",
     "suggestion": "Suggestion (राय/सुझाव)",
     "suggestionHint": "What should change, or what you support, in this clause.",
     "justification": "Justification (पुष्ट्याई) — optional",
@@ -73,6 +75,8 @@
     "pendingCount_one": "{{count}} pending",
     "pendingCount_other": "{{count}} pending",
     "status": { "draft": "Draft", "open": "Open", "closed": "Closed" },
+    "signedOutSwitch": "Allow comments without signing in",
+    "signedOutSwitchHint": "Temporary, until Google sign-in works on the site. These comments come to this queue like any other, but have no account behind them, so watch for spam. Turn it off once sign-in is live.",
     "title": "Moderation",
     "tabs": {
       "pending": "Pending",
