@@ -68,6 +68,11 @@
     }
   },
   "admin": {
+    "indexTitle": "सार्वजनिक परामर्श",
+    "deadline": "म्याद",
+    "pendingCount_one": "{{count}} बाँकी",
+    "pendingCount_other": "{{count}} बाँकी",
+    "status": { "draft": "मस्यौदा", "open": "खुला", "closed": "बन्द" },
     "title": "राय समीक्षा",
     "tabs": {
       "pending": "बाँकी",
