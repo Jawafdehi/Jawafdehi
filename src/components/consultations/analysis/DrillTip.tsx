@@ -24,6 +24,8 @@ export function DrillProvider({
 }: Readonly<{ render: (id: string) => ReactNode; closeHint: string; children: ReactNode }>) {
   const [state, setState] = useState<DrillState | null>(null);
   const panel = useRef<HTMLDivElement>(null);
+  // The mark a pinned panel belongs to, so the panel can follow it on scroll.
+  const anchor = useRef<Element | null>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
 
   const hide = useCallback(() => setState(null), []);
@@ -54,11 +56,22 @@ export function DrillProvider({
       },
       onBlur: () => setState((s) => (s && !s.pinned && s.id === id ? null : s)),
       onClick: (e) => {
-        const r = (e.currentTarget as Element).getBoundingClientRect();
+        anchor.current = e.currentTarget as Element;
+        const r = anchor.current.getBoundingClientRect();
         // A keyboard "click" has no pointer position: anchor to the element.
         const x = e.clientX || r.right;
         const y = e.clientY || r.bottom;
         setState((s) => next(s, { id, x, y, pinned: true }));
+      },
+      onKeyDown: (e) => {
+        // Native buttons already turn Enter/Space into a click; SVG marks with
+        // role="button" do not, so do it here and reuse each mark's own onClick
+        // (the clause map's filtering included).
+        if (e.key !== "Enter" && e.key !== " ") return;
+        const el = e.currentTarget as Element;
+        if (el.tagName === "BUTTON") return;
+        e.preventDefault();
+        el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
       },
     }),
     [],
@@ -95,11 +108,20 @@ export function DrillProvider({
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && hide();
     document.addEventListener("pointerdown", onDown);
     document.addEventListener("keydown", onKey);
-    window.addEventListener("scroll", hide, { passive: true });
+    // Scrolling closes a hover panel. A pinned one follows its mark (focusing a
+    // mark on a short screen scrolls the page) and closes once the mark is gone.
+    const onScroll = () => {
+      const el = anchor.current;
+      if (!state.pinned || !el?.isConnected) return hide();
+      const r = el.getBoundingClientRect();
+      if (r.bottom < 0 || r.top > window.innerHeight) return hide();
+      setState((s) => (s ? next(s, { ...s, x: r.right, y: r.bottom }) : s));
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       document.removeEventListener("pointerdown", onDown);
       document.removeEventListener("keydown", onKey);
-      window.removeEventListener("scroll", hide);
+      window.removeEventListener("scroll", onScroll);
     };
   }, [state, hide]);
 
@@ -114,7 +136,7 @@ export function DrillProvider({
           ref={panel}
           role="tooltip"
           className={cn(
-            "fixed z-50 grid max-w-[min(380px,calc(100vw-24px))] gap-1.5 rounded-xl border border-border bg-background p-3 text-sm leading-6 shadow-lg",
+            "fixed z-50 grid max-h-[calc(100dvh-24px)] max-w-[min(380px,calc(100vw-24px))] gap-1.5 overflow-y-auto overscroll-contain rounded-xl border border-border bg-background p-3 text-sm leading-6 shadow-lg",
             // A hover panel must never catch the pointer: if it lands under the
             // cursor, leave/enter would toggle it forever.
             state.pinned ? "pointer-events-auto" : "pointer-events-none",
