@@ -175,7 +175,7 @@ export function CommentForm({
     >
       {!user && (
         <p className="text-xs text-muted-foreground">
-          {t("consultations.form.signedOutNote")}
+          {f("signedOutNote")}
           {publicSignInEnabled() && (
             <>
               {" "}
@@ -285,8 +285,8 @@ export function CommentForm({
         <div className="flex items-start gap-2">
           <Checkbox id="cf-anonymous" checked={input.anonymous} onCheckedChange={(v) => set("anonymous", v === true)} />
           <div>
-            <Label htmlFor="cf-anonymous">{t("consultations.form.anonymous")}</Label>
-            <p className="text-xs text-muted-foreground">{t("consultations.form.anonymousHint")}</p>
+            <Label htmlFor="cf-anonymous">{f("anonymous")}</Label>
+            <p className="text-xs text-muted-foreground">{f("anonymousHint")}</p>
           </div>
         </div>
         {!input.anonymous && (
@@ -344,7 +344,7 @@ export function CommentForm({
         {status === "sent" && (
           <p className="text-sm text-foreground">
             {f("submitted")}
-            {sentSignedOut && <> {t("consultations.form.submittedSignedOut")}</>}
+            {sentSignedOut && <> {f("submittedSignedOut")}</>}
           </p>
         )}
         {serverError && <p className="text-sm text-destructive">{serverError}</p>}

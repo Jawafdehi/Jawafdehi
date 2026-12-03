@@ -201,7 +201,7 @@
     "whatTheDraftDoes": "What the draft does",
     "ourSuggestion": "Our suggestion",
     "clauses": "Clauses that touch it",
-    "clauseRef": "Clause {{section}} ({{label}})",
+    "clauseRef": "Draft {{draft}}: {{act}}, {{label}}",
     "raisedBy_one": "Also raised by {{n}} person",
     "raisedBy_other": "Also raised by {{n}} people",
     "publicTitle": "Raised by the public",
@@ -234,7 +234,11 @@
       "affected": "Who it affects",
       "affectedNone": "Not sure",
       "consent": "This issue may be published here and forwarded to the issuing body by Jawafdehi Initiative.",
-      "submitted": "Thank you. Your issue will appear once it is reviewed."
+      "submitted": "Thank you. Your issue will appear once it is reviewed.",
+      "signedOutNote": "For now you can add an issue without signing in. It is reviewed before it appears.",
+      "anonymous": "Add it anonymously",
+      "anonymousHint": "Your name is not shown here or sent to the ministry. Moderators can see who wrote it.",
+      "submittedSignedOut": "You were not signed in, so you can't edit or withdraw it later."
     }
   }
 }

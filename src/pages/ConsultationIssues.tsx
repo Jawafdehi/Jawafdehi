@@ -168,7 +168,7 @@ export default function ConsultationIssues() {
                     return (
                       <li key={c.code}>
                         <Link to={to} className="text-primary underline-offset-2 hover:underline">
-                          {L("clauseRef", { section: c.section, label: c.label })}
+                          {L("clauseRef", { draft: c.section.split("—")[0].trim(), act: c.act, label: c.label })}
                         </Link>
                       </li>
                     );
