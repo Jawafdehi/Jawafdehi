@@ -36,6 +36,27 @@ export default function ConsultationModeration() {
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["consultation-moderation", slug] });
 
+  // Temporary switch: comments from people who are not signed in.
+  const detailKey = ["consultation-admin-detail", slug] as const;
+  const { data: detail } = useQuery({
+    queryKey: detailKey,
+    queryFn: () => consultationsApi.get(slug),
+    enabled: Boolean(slug) && isModerator,
+  });
+  const [savingSwitch, setSavingSwitch] = useState(false);
+  const setSignedOut = async (allow: boolean) => {
+    setSavingSwitch(true);
+    setMessage(null);
+    try {
+      await consultationsApi.setAllowSignedOutComments(slug, allow);
+      await queryClient.invalidateQueries({ queryKey: detailKey });
+    } catch {
+      setMessage(t("consultations.admin.failed"));
+    } finally {
+      setSavingSwitch(false);
+    }
+  };
+
   const act = async (c: ModerationComment, action: "approve" | RejectReason) => {
     setBusyId(c.id);
     setMessage(null);
@@ -85,6 +106,30 @@ export default function ConsultationModeration() {
       </div>
 
       <p className="text-sm text-muted-foreground">{t("consultations.admin.policy")}</p>
+
+      {detail && (
+        <div className="flex items-start gap-3 rounded-lg border border-border p-4">
+          {/* A native checkbox, not ui/switch + ui/label: those live in the entry
+              chunk, and importing them from this lazy page adds exports to it,
+              which the initial-payload budget has no room for. */}
+          <input
+            id="allow-signed-out"
+            type="checkbox"
+            role="switch"
+            aria-checked={Boolean(detail.allow_signed_out_comments)}
+            checked={Boolean(detail.allow_signed_out_comments)}
+            disabled={savingSwitch}
+            onChange={(e) => void setSignedOut(e.target.checked)}
+            className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-primary disabled:cursor-wait"
+          />
+          <div>
+            <label htmlFor="allow-signed-out" className="text-sm font-medium">
+              {t("consultations.admin.signedOutSwitch")}
+            </label>
+            <p className="text-xs text-muted-foreground">{t("consultations.admin.signedOutSwitchHint")}</p>
+          </div>
+        </div>
+      )}
 
       <Tabs value={status} onValueChange={(v) => setStatus(v as CommentStatus)}>
         <TabsList>

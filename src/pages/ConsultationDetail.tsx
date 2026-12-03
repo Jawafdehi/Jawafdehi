@@ -212,6 +212,7 @@ export default function ConsultationDetail() {
         slug={slug}
         target={target}
         accepting={accepting}
+        allowSignedOut={Boolean(data.allow_signed_out_comments)}
         user={user}
         getToken={token}
         onSignOut={() => void signOut()}

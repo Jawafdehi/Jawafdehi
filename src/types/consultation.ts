@@ -42,6 +42,8 @@ export interface ConsultationDetail extends ConsultationSummary {
   original_pdf_url: string;
   sections: ConsultationSection[];
   document_comment_count: number;
+  /** Temporary: comments accepted without signing in (moderator switch). Absent on older APIs. */
+  allow_signed_out_comments?: boolean;
 }
 
 export interface ConsultationComment {

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const http = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
+  patch: vi.fn(),
   delete: vi.fn(),
 }));
 vi.mock("./http", () => ({ http }));
@@ -61,8 +62,27 @@ describe("consultationsApi", () => {
 
   it("posts a comment with the public bearer", async () => {
     await consultationsApi.createComment("mofa-nrn", input, "tok");
-    expect(publicHttp.post).toHaveBeenCalledWith("/api/consultations/mofa-nrn/comments/", input, {
-      headers: { Authorization: "Bearer tok" },
+    expect(publicHttp.post).toHaveBeenCalledWith(
+      "/api/consultations/mofa-nrn/comments/",
+      { ...input, website: "" },
+      { headers: { Authorization: "Bearer tok" } },
+    );
+  });
+
+  it("posts a signed-out comment with no Authorization header", async () => {
+    await consultationsApi.createComment("mofa-nrn", input, null);
+    expect(publicHttp.post).toHaveBeenCalledWith(
+      "/api/consultations/mofa-nrn/comments/",
+      { ...input, website: "" },
+      {},
+    );
+  });
+
+  it("switches signed-out comments with the staff session", async () => {
+    http.patch.mockResolvedValue({ data: { allow_signed_out_comments: true } });
+    await expect(consultationsApi.setAllowSignedOutComments("mofa-nrn", true)).resolves.toBe(true);
+    expect(http.patch).toHaveBeenCalledWith("/api/consultations/mofa-nrn/comment-settings/", {
+      allow_signed_out_comments: true,
     });
   });
 

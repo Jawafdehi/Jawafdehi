@@ -24,6 +24,8 @@ interface CommentFormProps {
   slug: string;
   section: string | null;
   user: PublicUser | null;
+  /** Temporary: accept the comment without signing in (moderator switch on the API). */
+  allowSignedOut?: boolean;
   getToken: () => Promise<string | null>;
   onSubmitted: (comment: ConsultationComment) => void;
 }
@@ -38,12 +40,22 @@ const empty = (section: string | null, name: string): CommentInput => ({
   consent_forward: false,
 });
 
-export function CommentForm({ slug, section, user, getToken, onSubmitted }: Readonly<CommentFormProps>) {
+export function CommentForm({
+  slug,
+  section,
+  user,
+  allowSignedOut = false,
+  getToken,
+  onSubmitted,
+}: Readonly<CommentFormProps>) {
   const { t, i18n } = useTranslation();
   const [input, setInput] = useState<CommentInput>(() => empty(section, user?.name ?? ""));
   const [errors, setErrors] = useState<CommentFormErrors>({});
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [serverError, setServerError] = useState<string | null>(null);
+  // Honeypot: hidden from people, filled by form-filling bots; the API refuses it.
+  const [website, setWebsite] = useState("");
+  const [sentSignedOut, setSentSignedOut] = useState(false);
 
   // Restore a draft saved before the sign-in redirect, for this same section
   // (null = the whole document). Idempotent: the draft is only READ here and is
@@ -93,13 +105,17 @@ export function CommentForm({ slug, section, user, getToken, onSubmitted }: Read
     setStatus("sending");
     setServerError(null);
     try {
-      const token = await getToken();
-      if (!token) {
-        signIn();
-        return;
+      let token: string | null = null;
+      if (user) {
+        token = await getToken();
+        if (!token) {
+          signIn();
+          return;
+        }
       }
-      const comment = await consultationsApi.createComment(slug, toPayload(input), token);
+      const comment = await consultationsApi.createComment(slug, toPayload(input), token, website);
       clearDraft(slug);
+      setSentSignedOut(!user);
       setStatus("sent");
       setInput(empty(section, user?.name ?? ""));
       onSubmitted(comment);
@@ -109,12 +125,14 @@ export function CommentForm({ slug, section, user, getToken, onSubmitted }: Read
       if (code === 409) setServerError(t("consultations.form.closed"));
       else if (code === 429) setServerError(t("consultations.form.rateLimited"));
       else if (code === 401) {
-        signIn();
+        // Signed out and the switch has since been turned off: sign in instead.
+        if (user || publicSignInEnabled()) signIn();
+        else setServerError(t("consultations.signInUnavailable"));
       } else setServerError(t("consultations.form.failed"));
     }
   };
 
-  if (!user) {
+  if (!user && !allowSignedOut) {
     return (
       <div className="rounded-lg border border-border p-4 text-sm">
         {publicSignInEnabled() ? (
@@ -137,6 +155,31 @@ export function CommentForm({ slug, section, user, getToken, onSubmitted }: Read
 
   return (
     <form onSubmit={submit} noValidate className="space-y-4" aria-label={t("consultations.commentOnSection")}>
+      {!user && (
+        <p className="text-xs text-muted-foreground">
+          {t("consultations.form.signedOutNote")}
+          {publicSignInEnabled() && (
+            <>
+              {" "}
+              <button type="button" onClick={signIn} className="text-primary underline-offset-2 hover:underline">
+                {t("consultations.signInToComment")}
+              </button>
+            </>
+          )}
+        </p>
+      )}
+      <div aria-hidden="true" className="absolute -left-[10000px] h-px w-px overflow-hidden">
+        <label htmlFor="cf-website">Website</label>
+        <input
+          id="cf-website"
+          name="website"
+          type="text"
+          tabIndex={-1}
+          autoComplete="off"
+          value={website}
+          onChange={(e) => setWebsite(e.target.value)}
+        />
+      </div>
       <div>
         <Label htmlFor="cf-suggestion">{t("consultations.form.suggestion")}</Label>
         <p className="text-xs text-muted-foreground">{t("consultations.form.suggestionHint")}</p>
@@ -226,7 +269,12 @@ export function CommentForm({ slug, section, user, getToken, onSubmitted }: Read
         {status === "sending" ? t("consultations.form.submitting") : t("consultations.form.submit")}
       </Button>
       <div aria-live="polite">
-        {status === "sent" && <p className="text-sm text-foreground">{t("consultations.form.submitted")}</p>}
+        {status === "sent" && (
+          <p className="text-sm text-foreground">
+            {t("consultations.form.submitted")}
+            {sentSignedOut && <> {t("consultations.form.submittedSignedOut")}</>}
+          </p>
+        )}
         {serverError && <p className="text-sm text-destructive">{serverError}</p>}
       </div>
     </form>
