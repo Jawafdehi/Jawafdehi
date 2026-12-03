@@ -1,0 +1,106 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+
+vi.mock("react-i18next", () => {
+  const t = (key: string) => key;
+  return { useTranslation: () => ({ t, i18n: { language: "en" } }) };
+});
+
+// The page registers its strings on import; the mocked i18n above has no store.
+vi.mock("@/i18n/lazy/consultations", () => ({}));
+
+const auth = vi.hoisted(() => ({ isModerator: true }));
+vi.mock("@/context/CaseworkAuthContext", () => ({ useCaseworkAuth: () => auth }));
+
+const api = vi.hoisted(() => ({
+  moderationQueue: vi.fn(),
+  approve: vi.fn(),
+  reject: vi.fn(),
+  exportCsv: vi.fn(),
+}));
+vi.mock("@/services/consultations-api", () => ({ consultationsApi: api }));
+
+import ConsultationModeration from "./ConsultationModeration";
+import type { ModerationComment } from "@/types/consultation";
+
+const comment = (id: number, extra: Partial<ModerationComment> = {}): ModerationComment => ({
+  id,
+  section: "3.9",
+  display_name: "हरि शर्मा",
+  anonymous: false,
+  country: "AU",
+  suggestion: `suggestion ${id}`,
+  justification: "",
+  status: "pending",
+  created_at: "2026-12-03T10:00:00Z",
+  mine: false,
+  consent_forward: true,
+  reject_reason: "",
+  moderated_at: null,
+  updated_at: "2026-12-03T10:00:00Z",
+  ...extra,
+});
+
+function renderPage() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={["/admin/consultations/mofa-nrn/moderation"]}>
+        <Routes>
+          <Route path="/admin/consultations/:slug/moderation" element={<ConsultationModeration />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  auth.isModerator = true;
+  api.moderationQueue.mockResolvedValue([comment(1)]);
+  api.approve.mockResolvedValue(comment(1, { status: "approved" }));
+  api.reject.mockResolvedValue(comment(1, { status: "rejected", reject_reason: "spam" }));
+});
+
+describe("ConsultationModeration", () => {
+  it("loads the pending queue for the slug", async () => {
+    renderPage();
+    expect(await screen.findByText("suggestion 1")).toBeTruthy();
+    expect(api.moderationQueue).toHaveBeenCalledWith("mofa-nrn", "pending");
+  });
+
+  it("approves a comment and refreshes the queue", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "consultations.admin.approve" }));
+    await waitFor(() => expect(api.approve).toHaveBeenCalledWith("mofa-nrn", 1));
+    await waitFor(() => expect(api.moderationQueue).toHaveBeenCalledTimes(2));
+  });
+
+  it("rejects with the chosen reason", async () => {
+    renderPage();
+    const select = await screen.findByLabelText("consultations.admin.reject");
+    fireEvent.change(select, { target: { value: "spam" } });
+    await waitFor(() => expect(api.reject).toHaveBeenCalledWith("mofa-nrn", 1, "spam"));
+  });
+
+  it("explains a 409 as someone else having moderated it", async () => {
+    api.approve.mockRejectedValueOnce(
+      Object.assign(new Error("conflict"), {
+        isAxiosError: true,
+        response: { status: 409 },
+      }),
+    );
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "consultations.admin.approve" }));
+    expect(await screen.findByText("consultations.admin.conflict")).toBeTruthy();
+  });
+
+  it("shows nothing actionable to a non-moderator and does not fetch", async () => {
+    auth.isModerator = false;
+    renderPage();
+    expect(screen.getByText("403")).toBeTruthy();
+    expect(api.moderationQueue).not.toHaveBeenCalled();
+  });
+});

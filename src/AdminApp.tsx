@@ -39,6 +39,7 @@ import CaseworkRunRedirect from "./pages/CaseworkRunRedirect";
 import CaseworkRules from "./pages/CaseworkRules";
 import CaseworkHow from "./pages/CaseworkHow";
 import CaseworkProposals from "./pages/CaseworkProposals";
+import ConsultationModeration from "./pages/admin/consultations/ConsultationModeration";
 
 // Wraps the panel in the OIDC AuthProvider. Built as a component (not a spread
 // of a config object) so the UserManager is only constructed when this renders
@@ -177,6 +178,10 @@ const AdminApp = () => (
           <Route path="rules" element={<CaseworkRules />} />
           <Route path="how" element={<CaseworkHow />} />
           <Route path="moderation" element={<Moderation />} />
+          <Route
+            path="consultations/:slug/moderation"
+            element={<ConsultationModeration />}
+          />
           {/* Public feedback + corruption reports. The detail route is what the
               case-report notification email links to, so it must keep resolving
               a bare id. Declared before the list route for consistency with the

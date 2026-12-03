@@ -1,0 +1,227 @@
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
+import { isAxiosError } from "axios";
+
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  COUNTRY_CODES,
+  clearDraft,
+  loadDraft,
+  saveDraft,
+  toPayload,
+  validateComment,
+  type CommentFormErrors,
+} from "@/lib/consultations/comment-form";
+import { consultationsApi } from "@/services/consultations-api";
+import { publicSignInEnabled, signInPublic, type PublicUser } from "@/services/public-oidc";
+import type { CommentInput, ConsultationComment } from "@/types/consultation";
+
+interface CommentFormProps {
+  slug: string;
+  section: string | null;
+  user: PublicUser | null;
+  getToken: () => Promise<string | null>;
+  onSubmitted: (comment: ConsultationComment) => void;
+}
+
+const empty = (section: string | null, name: string): CommentInput => ({
+  section,
+  display_name: name,
+  anonymous: false,
+  country: "",
+  suggestion: "",
+  justification: "",
+  consent_forward: false,
+});
+
+export function CommentForm({ slug, section, user, getToken, onSubmitted }: Readonly<CommentFormProps>) {
+  const { t, i18n } = useTranslation();
+  const [input, setInput] = useState<CommentInput>(() => empty(section, user?.name ?? ""));
+  const [errors, setErrors] = useState<CommentFormErrors>({});
+  const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [serverError, setServerError] = useState<string | null>(null);
+
+  // Restore a draft saved before the sign-in redirect, for this same section.
+  useEffect(() => {
+    const draft = loadDraft(slug);
+    if (draft && draft.section === section) {
+      setInput({ ...draft, display_name: draft.display_name || user?.name || "" });
+      clearDraft(slug);
+    } else {
+      setInput(empty(section, user?.name ?? ""));
+    }
+    setErrors({});
+    setStatus("idle");
+    setServerError(null);
+  }, [slug, section, user?.name]);
+
+  const countryNames = useMemo(() => {
+    let names: Intl.DisplayNames | null = null;
+    try {
+      names = new Intl.DisplayNames([i18n.language === "ne" ? "ne" : "en"], { type: "region" });
+    } catch {
+      names = null;
+    }
+    return COUNTRY_CODES.map((code) => ({ code, name: names?.of(code) ?? code }));
+  }, [i18n.language]);
+
+  const set = <K extends keyof CommentInput>(key: K, value: CommentInput[K]) =>
+    setInput((prev) => ({ ...prev, [key]: value }));
+
+  const signIn = () => {
+    saveDraft(slug, input);
+    const hash = section ? `#s-${section}` : "";
+    void signInPublic(`/consultations/${slug}/${hash}`);
+  };
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    const found = validateComment(input);
+    setErrors(found);
+    if (Object.keys(found).length > 0) return;
+
+    setStatus("sending");
+    setServerError(null);
+    try {
+      const token = await getToken();
+      if (!token) {
+        signIn();
+        return;
+      }
+      const comment = await consultationsApi.createComment(slug, toPayload(input), token);
+      setStatus("sent");
+      setInput(empty(section, user?.name ?? ""));
+      onSubmitted(comment);
+    } catch (error) {
+      setStatus("error");
+      const code = isAxiosError(error) ? error.response?.status : undefined;
+      if (code === 409) setServerError(t("consultations.form.closed"));
+      else if (code === 429) setServerError(t("consultations.form.rateLimited"));
+      else if (code === 401) {
+        signIn();
+      } else setServerError(t("consultations.form.failed"));
+    }
+  };
+
+  if (!user) {
+    return (
+      <div className="rounded-lg border border-border p-4 text-sm">
+        {publicSignInEnabled() ? (
+          <Button type="button" onClick={signIn} className="w-full">
+            {t("consultations.signInToComment")}
+          </Button>
+        ) : (
+          <p className="text-muted-foreground">{t("consultations.signInUnavailable")}</p>
+        )}
+      </div>
+    );
+  }
+
+  const err = (key: keyof CommentInput) =>
+    errors[key] ? (
+      <p id={`cf-${key}-err`} className="mt-1 text-sm text-destructive">
+        {t(`consultations.form.errors.${errors[key]}`)}
+      </p>
+    ) : null;
+
+  return (
+    <form onSubmit={submit} noValidate className="space-y-4" aria-label={t("consultations.commentOnSection")}>
+      <div>
+        <Label htmlFor="cf-suggestion">{t("consultations.form.suggestion")}</Label>
+        <p className="text-xs text-muted-foreground">{t("consultations.form.suggestionHint")}</p>
+        <Textarea
+          id="cf-suggestion"
+          rows={5}
+          value={input.suggestion}
+          onChange={(e) => set("suggestion", e.target.value)}
+          aria-invalid={Boolean(errors.suggestion)}
+          aria-describedby={errors.suggestion ? "cf-suggestion-err" : undefined}
+          className="mt-1"
+        />
+        {err("suggestion")}
+      </div>
+
+      <div>
+        <Label htmlFor="cf-justification">{t("consultations.form.justification")}</Label>
+        <p className="text-xs text-muted-foreground">{t("consultations.form.justificationHint")}</p>
+        <Textarea
+          id="cf-justification"
+          rows={3}
+          value={input.justification}
+          onChange={(e) => set("justification", e.target.value)}
+          aria-invalid={Boolean(errors.justification)}
+          className="mt-1"
+        />
+        {err("justification")}
+      </div>
+
+      <div className="space-y-2">
+        <div className="flex items-start gap-2">
+          <Checkbox id="cf-anonymous" checked={input.anonymous} onCheckedChange={(v) => set("anonymous", v === true)} />
+          <div>
+            <Label htmlFor="cf-anonymous">{t("consultations.form.anonymous")}</Label>
+            <p className="text-xs text-muted-foreground">{t("consultations.form.anonymousHint")}</p>
+          </div>
+        </div>
+        {!input.anonymous && (
+          <div>
+            <Label htmlFor="cf-name">{t("consultations.form.name")}</Label>
+            <Input
+              id="cf-name"
+              value={input.display_name}
+              maxLength={120}
+              onChange={(e) => set("display_name", e.target.value)}
+              aria-invalid={Boolean(errors.display_name)}
+              className="mt-1"
+            />
+            {err("display_name")}
+          </div>
+        )}
+      </div>
+
+      <div>
+        <Label htmlFor="cf-country">{t("consultations.form.country")}</Label>
+        <select
+          id="cf-country"
+          value={input.country}
+          onChange={(e) => set("country", e.target.value)}
+          className="font-input mt-1 h-10 w-full rounded-md border border-input bg-background px-3"
+        >
+          <option value="">{t("consultations.form.countryNone")}</option>
+          {countryNames.map(({ code, name }) => (
+            <option key={code} value={code}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div>
+        <div className="flex items-start gap-2">
+          <Checkbox
+            id="cf-consent"
+            checked={input.consent_forward}
+            onCheckedChange={(v) => set("consent_forward", v === true)}
+            aria-invalid={Boolean(errors.consent_forward)}
+          />
+          <Label htmlFor="cf-consent" className="font-normal leading-snug">
+            {t("consultations.form.consent")}
+          </Label>
+        </div>
+        {err("consent_forward")}
+      </div>
+
+      <Button type="submit" disabled={status === "sending"} className="w-full">
+        {status === "sending" ? t("consultations.form.submitting") : t("consultations.form.submit")}
+      </Button>
+      <div aria-live="polite">
+        {status === "sent" && <p className="text-sm text-foreground">{t("consultations.form.submitted")}</p>}
+        {serverError && <p className="text-sm text-destructive">{serverError}</p>}
+      </div>
+    </form>
+  );
+}

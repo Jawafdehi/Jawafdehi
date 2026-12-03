@@ -8,6 +8,8 @@ interface ImportMetaEnv {
   readonly VITE_OIDC_CLIENT_ID?: string;
   readonly VITE_OIDC_AUDIENCE?: string;
   readonly VITE_OIDC_ORG_ID?: string;
+  /** Public-project SPA client for commenting on consultations (any Google account). */
+  readonly VITE_PUBLIC_OIDC_CLIENT_ID?: string;
   // DEV-ONLY: enables the username/password login form ("true"/"false").
   readonly VITE_DEV_AUTH?: string;
   readonly VITE_SENTRY_DSN?: string;
