@@ -127,4 +127,13 @@ describe("ClauseMap", () => {
     const panel = screen.getByRole("tooltip");
     expect(within(panel).getAllByRole("listitem")).toHaveLength(5);
   });
+
+  it("pins and filters from the keyboard: Enter on an SVG clause acts like a click", async () => {
+    renderAt(`/consultations/${SLUG}/jawafdehi-analysis/`);
+    await screen.findByText("38%");
+    const clause = document.querySelector('[data-drill="clause:B-17"]')!;
+    fireEvent.keyDown(clause, { key: "Enter" });
+    expect(within(screen.getByRole("tooltip")).getAllByRole("listitem")).toHaveLength(5);
+    expect(screen.getByRole("tooltip").textContent).toContain("consultations.analysis.closeHint");
+  });
 });

@@ -30,6 +30,7 @@ import {
   tally,
   type ScoreWeights,
 } from "@/lib/consultations/analysis";
+import { shareImageForPath } from "@/lib/consultations/share-cards";
 import { consultationsApi } from "@/services/consultations-api";
 import type { TopicStatus } from "@/types/consultation-analysis";
 import { SITE_URL } from "@/utils/seo";
@@ -165,6 +166,7 @@ export default function ConsultationAnalysis() {
           description={L("seoDescription")}
           canonicalUrl={`${SITE_URL}${analysisPath(slug)}`}
           language={i18n.language}
+          {...shareImageForPath(analysisPath(slug))}
         />
 
         <header className="border-b border-border bg-muted/30">
