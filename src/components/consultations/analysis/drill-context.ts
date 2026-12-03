@@ -1,4 +1,4 @@
-import { createContext, useContext, type FocusEvent, type MouseEvent, type PointerEvent } from "react";
+import { createContext, useContext, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 
 // The drill-down panel's context, apart from DrillTip.tsx so that file exports
 // only its component.
@@ -26,6 +26,7 @@ export interface DrillProps {
   onFocus: (e: FocusEvent<Element>) => void;
   onBlur: () => void;
   onClick: (e: MouseEvent<Element>) => void;
+  onKeyDown: (e: KeyboardEvent<Element>) => void;
 }
 
 export const DrillContext = createContext<DrillApi | null>(null);
