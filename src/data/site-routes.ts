@@ -391,6 +391,12 @@ export const SITE_ROUTES = [
   },
   { path: "/newsletter/confirmed", chrome: "app" },
   { path: "/newsletter/unsubscribe/:token", chrome: "app" },
+  // Public comment on draft laws. Client-rendered (data changes as comments are
+  // approved), so not in PRE_RENDERED_STATIC_ROUTES. The callback finishes the
+  // public sign-in and is no page of its own.
+  { path: "/consultations", chrome: "app" },
+  { path: "/consultations/callback", chrome: "app", noindex: true },
+  { path: "/consultations/:slug", chrome: "app" },
   // Redirects to a canonical home: the entities directory folded into search,
   // /information duplicated /faq, and moderation moved under /admin.
   // /entities and /information redirect to PUBLIC pages; the Worker answers both

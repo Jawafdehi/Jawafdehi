@@ -1,0 +1,150 @@
+import { useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { isAxiosError } from "axios";
+
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useCaseworkAuth } from "@/context/CaseworkAuthContext";
+import { consultationsApi } from "@/services/consultations-api";
+import { REJECT_REASONS, type CommentStatus, type ModerationComment, type RejectReason } from "@/types/consultation";
+import "@/i18n/lazy/consultations";
+
+const STATUSES: readonly CommentStatus[] = ["pending", "approved", "rejected"];
+
+/**
+ * /admin/consultations/:slug/moderation — approve or reject comments, export the
+ * approved ones for the ministry. The API is the authority (moderator = superuser
+ * or the content-staff role); the UI only hides the controls from others.
+ */
+export default function ConsultationModeration() {
+  const { slug = "" } = useParams();
+  const { t } = useTranslation();
+  const { isModerator } = useCaseworkAuth();
+  const queryClient = useQueryClient();
+  const [status, setStatus] = useState<CommentStatus>("pending");
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const queueKey = ["consultation-moderation", slug, status] as const;
+  const { data: comments = [], isLoading } = useQuery({
+    queryKey: queueKey,
+    queryFn: () => consultationsApi.moderationQueue(slug, status),
+    enabled: Boolean(slug) && isModerator,
+  });
+
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ["consultation-moderation", slug] });
+
+  const act = async (c: ModerationComment, action: "approve" | RejectReason) => {
+    setBusyId(c.id);
+    setMessage(null);
+    try {
+      if (action === "approve") await consultationsApi.approve(slug, c.id);
+      else await consultationsApi.reject(slug, c.id, action);
+    } catch (error) {
+      const code = isAxiosError(error) ? error.response?.status : undefined;
+      setMessage(code === 409 ? t("consultations.admin.conflict") : t("consultations.admin.failed"));
+    } finally {
+      setBusyId(null);
+      void refresh();
+    }
+  };
+
+  const exportCsv = async () => {
+    setMessage(null);
+    try {
+      const blob = await consultationsApi.exportCsv(slug);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${slug}-comments.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setMessage(t("consultations.admin.failed"));
+    }
+  };
+
+  if (!isModerator) {
+    return <p className="p-6 text-sm text-muted-foreground">403</p>;
+  }
+
+  return (
+    <div className="space-y-5 p-4 md:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold">{t("consultations.admin.title")}</h1>
+          <Link to={`/consultations/${slug}/`} className="text-sm text-primary hover:underline">
+            {slug}
+          </Link>
+        </div>
+        <Button type="button" variant="outline" onClick={() => void exportCsv()}>
+          {t("consultations.admin.exportCsv")}
+        </Button>
+      </div>
+
+      <p className="text-sm text-muted-foreground">{t("consultations.admin.policy")}</p>
+
+      <Tabs value={status} onValueChange={(v) => setStatus(v as CommentStatus)}>
+        <TabsList>
+          {STATUSES.map((s) => (
+            <TabsTrigger key={s} value={s}>
+              {t(`consultations.admin.tabs.${s}`)}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+
+      <div aria-live="polite">{message && <p className="text-sm text-destructive">{message}</p>}</div>
+
+      {!isLoading && comments.length === 0 && (
+        <p className="text-sm text-muted-foreground">{t("consultations.admin.empty")}</p>
+      )}
+
+      <ul className="space-y-3">
+        {comments.map((c) => (
+          <li key={c.id} className="rounded-lg border border-border p-4 text-sm" data-testid="moderation-item">
+            <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+              <span className="font-mono">{c.section ?? "—"}</span>
+              <span>{c.display_name || "—"}</span>
+              {c.anonymous && <span>{t("consultations.admin.anonymousTag")}</span>}
+              {c.country && <span>{c.country}</span>}
+              {!c.consent_forward && <span className="text-destructive">{t("consultations.admin.noConsent")}</span>}
+              <span>{new Date(c.created_at).toLocaleString()}</span>
+              {c.reject_reason && <span>{t(`consultations.admin.reasons.${c.reject_reason}`)}</span>}
+            </div>
+            <p className="mt-2 whitespace-pre-line">{c.suggestion}</p>
+            {c.justification && <p className="mt-2 whitespace-pre-line text-muted-foreground">{c.justification}</p>}
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {c.status !== "approved" && (
+                <Button type="button" size="sm" disabled={busyId === c.id} onClick={() => void act(c, "approve")}>
+                  {t("consultations.admin.approve")}
+                </Button>
+              )}
+              {c.status !== "rejected" && (
+                <label className="flex items-center gap-2 text-xs">
+                  <span>{t("consultations.admin.rejectAs")}</span>
+                  <select
+                    aria-label={t("consultations.admin.reject")}
+                    className="h-8 rounded-md border border-input bg-background px-2"
+                    disabled={busyId === c.id}
+                    value=""
+                    onChange={(e) => e.target.value && void act(c, e.target.value as RejectReason)}
+                  >
+                    <option value="">—</option>
+                    {REJECT_REASONS.map((r) => (
+                      <option key={r} value={r}>
+                        {t(`consultations.admin.reasons.${r}`)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
