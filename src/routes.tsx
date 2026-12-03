@@ -183,6 +183,7 @@ export const ROUTE_ELEMENTS: Record<RoutePath, ReactElement> = {
   "/consultations/callback": <ConsultationsPage view="callback" />,
   "/consultations/:slug": <ConsultationsPage view="detail" />,
   "/consultations/:slug/jawafdehi-analysis": <ConsultationsPage view="analysis" />,
+  "/consultations/:slug/issues": <ConsultationsPage view="issues" />,
   "/donate/cancel": <PaymentCancelled />,
   "/donate/success": <PaymentSuccess />,
 

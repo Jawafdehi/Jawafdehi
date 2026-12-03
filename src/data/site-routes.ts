@@ -400,6 +400,7 @@ export const SITE_ROUTES = [
   // Jawafdehi's analysis of a draft, for the consultations that have one
   // (lib/consultations/analysis.ts). Client-rendered like the draft page.
   { path: "/consultations/:slug/jawafdehi-analysis", chrome: "app" },
+  { path: "/consultations/:slug/issues", chrome: "app" },
   // Redirects to a canonical home: the entities directory folded into search,
   // /information duplicated /faq, and moderation moved under /admin.
   // /entities and /information redirect to PUBLIC pages; the Worker answers both

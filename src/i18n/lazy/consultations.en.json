@@ -66,7 +66,9 @@
       "suggestionRequired": "Write your suggestion.",
       "tooLong": "Too long (3,000 characters at most).",
       "nameRequired": "Give a name, or comment anonymously.",
-      "consentRequired": "We can only collect comments we may publish and forward."
+      "consentRequired": "We can only collect comments we may publish and forward.",
+      "titleRequired": "Say what the problem is in one line.",
+      "titleTooLong": "Too long (200 characters at most)."
     }
   },
   "admin": {
@@ -74,7 +76,11 @@
     "deadline": "deadline",
     "pendingCount_one": "{{count}} pending",
     "pendingCount_other": "{{count}} pending",
-    "status": { "draft": "Draft", "open": "Open", "closed": "Closed" },
+    "status": {
+      "draft": "Draft",
+      "open": "Open",
+      "closed": "Closed"
+    },
     "signedOutSwitch": "Allow comments without signing in",
     "signedOutSwitchHint": "Temporary, until Google sign-in works on the site. These comments come to this queue like any other, but have no account behind them, so watch for spam. Turn it off once sign-in is live.",
     "title": "Moderation",
@@ -101,13 +107,17 @@
     "failed": "That did not work. Please try again.",
     "policy": "Reject spam, abuse, off-topic posts, personal information and duplicates only. Disagreement is not a reason to reject.",
     "queueFailed": "The queue could not be loaded. You may not have moderator access, or the API is unreachable.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "issueTag": "Issue",
+    "sameAs": "Same as",
+    "newIssue": "A new issue"
   },
   "pageN": "Page {{n}}",
   "nav": {
     "label": "Consultation pages",
     "draft": "Read the draft and give feedback",
-    "analysis": "Jawafdehi analysis"
+    "analysis": "Jawafdehi analysis",
+    "issues": "Issues NRNs face"
   },
   "analysis": {
     "eyebrow": "Jawafdehi analysis",
@@ -177,5 +187,54 @@
     "notFound": "There is no Jawafdehi analysis for this consultation yet.",
     "loadFailed": "The analysis could not be loaded.",
     "seoDescription": "Jawafdehi's analysis of the draft: how many of the problems people face it solves, which clause does what, and what it leaves untouched."
+  },
+  "issues": {
+    "title": "The issues NRNs face",
+    "seoDescription": "Every problem Non-Resident Nepalis face, grouped by topic: what the draft bill does to each, our suggestion, and the issues the public has added.",
+    "intro": "{{problems}} problems in {{categories}} groups, from our research with NRNs. For each one: what the draft does to it, which clause, and what we suggest. The draft fully solves {{solved}} and partly solves {{partial}}.",
+    "seeAnalysis": "See the analysis as charts.",
+    "addCta": "Add an issue that's missing",
+    "filterLabel": "Filter the issues",
+    "filterAll": "All",
+    "searchPlaceholder": "Search the issues (land, bank, licence…)",
+    "noMatch": "No issue matches this filter.",
+    "whatTheDraftDoes": "What the draft does",
+    "ourSuggestion": "Our suggestion",
+    "clauses": "Clauses that touch it",
+    "clauseRef": "Clause {{section}} ({{label}})",
+    "raisedBy_one": "Also raised by {{n}} person",
+    "raisedBy_other": "Also raised by {{n}} people",
+    "publicTitle": "Raised by the public",
+    "publicIntro": "Issues people have added that our list did not have. They are published after review, and Jawafdehi has not yet assessed what the draft does to them. They are not counted in the analysis score.",
+    "publicEmpty": "No issues added yet. Be the first.",
+    "matched": "Counted under {{code}}, which is the same issue",
+    "addTitle": "Add an issue",
+    "addIntro": "Is a problem you face missing from the list? Tell us what happens and what should change. Approved issues are listed here and sent to the ministry with the comments.",
+    "loadFailed": "The issues could not be loaded.",
+    "notFound": "There is no issue list for this consultation.",
+    "affected": {
+      "citizen_abroad": "Nepali citizens living abroad",
+      "nrn_citizen": "NRN citizenship holders",
+      "nrn_card": "NRN card holders",
+      "other": "Someone else"
+    },
+    "form": {
+      "label": "Add an issue",
+      "signIn": "Sign in to add an issue",
+      "title": "The problem in one line",
+      "titleHint": "For example: I can't open a bank account in Nepal with my NRN card.",
+      "suggestion": "What happens",
+      "suggestionHint": "Your experience: where, which office, what they asked for.",
+      "justification": "What should change — optional",
+      "justificationHint": "The rule, law or practice you'd like changed.",
+      "justificationShort": "What should change",
+      "category": "Topic",
+      "categoryNone": "Not sure",
+      "categoryOther": "Something else",
+      "affected": "Who it affects",
+      "affectedNone": "Not sure",
+      "consent": "This issue may be published here and forwarded to the issuing body by Jawafdehi Initiative.",
+      "submitted": "Thank you. Your issue will appear once it is reviewed."
+    }
   }
 }

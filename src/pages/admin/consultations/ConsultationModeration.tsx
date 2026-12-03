@@ -7,6 +7,7 @@ import { isAxiosError } from "axios";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCaseworkAuth } from "@/context/CaseworkAuthContext";
+import { loadAnalysis } from "@/lib/consultations/analysis";
 import { consultationsApi } from "@/services/consultations-api";
 import { REJECT_REASONS, type CommentStatus, type ModerationComment, type RejectReason } from "@/types/consultation";
 import "@/i18n/lazy/consultations";
@@ -26,6 +27,16 @@ export default function ConsultationModeration() {
   const [status, setStatus] = useState<CommentStatus>("pending");
   const [busyId, setBusyId] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  // Issues: the listed problem each one is the same as ("" = a new issue).
+  const [matches, setMatches] = useState<Record<number, string>>({});
+
+  // The listed problems an issue can be matched to; none for a slug without an analysis.
+  const { data: analysis } = useQuery({
+    queryKey: ["consultation-analysis", slug],
+    queryFn: () => loadAnalysis(slug),
+    enabled: Boolean(slug) && isModerator,
+    staleTime: Infinity,
+  });
 
   const queueKey = ["consultation-moderation", slug, status] as const;
   const { data: comments = [], isLoading, isError, refetch } = useQuery({
@@ -61,7 +72,9 @@ export default function ConsultationModeration() {
     setBusyId(c.id);
     setMessage(null);
     try {
-      if (action === "approve") await consultationsApi.approve(slug, c.id);
+      if (action === "approve" && c.kind === "issue")
+        await consultationsApi.approve(slug, c.id, matches[c.id] ?? c.problem_code ?? "");
+      else if (action === "approve") await consultationsApi.approve(slug, c.id);
       else await consultationsApi.reject(slug, c.id, action);
     } catch (error) {
       const code = isAxiosError(error) ? error.response?.status : undefined;
@@ -160,7 +173,14 @@ export default function ConsultationModeration() {
         {comments.map((c) => (
           <li key={c.id} className="rounded-lg border border-border p-4 text-sm" data-testid="moderation-item">
             <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-              <span className="font-mono">{c.section ?? "—"}</span>
+              {c.kind === "issue" ? (
+                <span className="rounded-full bg-primary/10 px-2 font-medium text-primary">{t("consultations.admin.issueTag")}</span>
+              ) : (
+                <span className="font-mono">{c.section ?? "—"}</span>
+              )}
+              {c.category && <span>{c.category}</span>}
+              {c.affected && <span>{t(`consultations.issues.affected.${c.affected}`)}</span>}
+              {c.problem_code && <span className="font-mono">= {c.problem_code}</span>}
               <span>{c.display_name || "—"}</span>
               {c.anonymous && <span>{t("consultations.admin.anonymousTag")}</span>}
               {c.country && <span>{c.country}</span>}
@@ -168,9 +188,28 @@ export default function ConsultationModeration() {
               <span>{new Date(c.created_at).toLocaleString()}</span>
               {c.reject_reason && <span>{t(`consultations.admin.reasons.${c.reject_reason}`)}</span>}
             </div>
+            {c.title && <p className="mt-2 font-semibold">{c.title}</p>}
             <p className="mt-2 whitespace-pre-line">{c.suggestion}</p>
             {c.justification && <p className="mt-2 whitespace-pre-line text-muted-foreground">{c.justification}</p>}
             <div className="mt-3 flex flex-wrap items-center gap-2">
+              {c.kind === "issue" && c.status !== "approved" && (
+                <label className="flex items-center gap-2 text-xs">
+                  <span>{t("consultations.admin.sameAs")}</span>
+                  <select
+                    className="h-8 max-w-[16rem] rounded-md border border-input bg-background px-2"
+                    disabled={busyId === c.id}
+                    value={matches[c.id] ?? c.problem_code ?? ""}
+                    onChange={(e) => setMatches((m) => ({ ...m, [c.id]: e.target.value }))}
+                  >
+                    <option value="">{t("consultations.admin.newIssue")}</option>
+                    {(analysis?.problems ?? []).map((p) => (
+                      <option key={p.code} value={p.code}>
+                        {p.code} · {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               {c.status !== "approved" && (
                 <Button type="button" size="sm" disabled={busyId === c.id} onClick={() => void act(c, "approve")}>
                   {t("consultations.admin.approve")}

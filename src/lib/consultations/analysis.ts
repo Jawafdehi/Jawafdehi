@@ -26,6 +26,7 @@ export function loadAnalysis(slug: string): Promise<ConsultationAnalysis | null>
 
 export const consultationPath = (slug: string) => `/consultations/${slug}/`;
 export const analysisPath = (slug: string) => `/consultations/${slug}/${ANALYSIS_SEGMENT}/`;
+export const issuesPath = (slug: string) => `/consultations/${slug}/issues/`;
 
 /** Display order everywhere: best outcome first. */
 export const OUTCOMES: readonly Outcome[] = ["solved", "partial", "worse", "untouched"];
