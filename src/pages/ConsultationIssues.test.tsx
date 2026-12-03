@@ -131,4 +131,24 @@ describe("ConsultationIssues", () => {
     );
     expect(await screen.findByRole("heading", { level: 1, name: "consultations.issues.title" })).toBeTruthy();
   });
+
+  it("keeps 'add an issue' and the issue codes on this page despite <base href=\"/\">", async () => {
+    const scrolled: string[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.id);
+    };
+    renderPage();
+    await screen.findByRole("heading", { level: 1 });
+    const cta = screen.getByRole("link", { name: /consultations.issues.addCta/ });
+    // Never a bare "#add-an-issue", which the <base> tag would send to the homepage.
+    expect(cta.getAttribute("href")).toBe(`/consultations/${SLUG}/issues/#add-an-issue`);
+    fireEvent.click(cta);
+    expect(scrolled).toContain("add-an-issue");
+    // Clicking again, with the hash already set, still scrolls.
+    fireEvent.click(cta);
+    expect(scrolled.filter((id) => id === "add-an-issue")).toHaveLength(2);
+    expect(screen.getByRole("link", { name: "NRN-17" }).getAttribute("href")).toBe(
+      `/consultations/${SLUG}/issues/#NRN-17`,
+    );
+  });
 });
