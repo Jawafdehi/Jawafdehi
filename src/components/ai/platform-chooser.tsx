@@ -149,6 +149,7 @@ function PlatformPanel({
           <LiteYouTube
             key={platform.video.id}
             id={platform.video.id}
+            vertical={platform.video.vertical}
             title={t(`ai.videos.${platform.video.key}`)}
             playLabel={t("ai.videos.play", { title: t(`ai.videos.${platform.video.key}`) })}
           />

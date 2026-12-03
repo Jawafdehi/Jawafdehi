@@ -35,6 +35,17 @@ describe("LiteYouTube", () => {
     expect(box.className).toContain("aspect-video");
   });
 
+  it("uses a phone-sized 9:16 box for a vertical video, before and after play", () => {
+    const { container } = render(<LiteYouTube id="x" title="t" playLabel="p" vertical />);
+    const box = container.firstElementChild!;
+    expect(box.className).toContain("aspect-[9/16]");
+    expect(box.className).toContain("max-w-");
+    expect(box.className).not.toContain("aspect-video");
+    fireEvent.click(screen.getByRole("button"));
+    expect(container.firstElementChild).toBe(box);
+    expect(box.className).toContain("aspect-[9/16]");
+  });
+
   it("encodes the id into the embed URL", () => {
     expect(youtubeEmbedUrl("a/b")).toContain("/embed/a%2Fb?");
   });
