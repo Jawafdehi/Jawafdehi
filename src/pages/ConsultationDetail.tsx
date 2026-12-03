@@ -16,6 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { usePublicUser } from "@/hooks/use-public-user";
 import { loadDraft } from "@/lib/consultations/comment-form";
 import { anchorFromHash, buildSectionTree, daysLeft, sectionDomId } from "@/lib/consultations/section-tree";
+import { shareImageForPath } from "@/lib/consultations/share-cards";
 import { consultationsApi } from "@/services/consultations-api";
 import { formatBSString } from "@/utils/bs-calendar";
 import { SITE_URL } from "@/utils/seo";
@@ -115,6 +116,7 @@ export default function ConsultationDetail() {
         description={(summary || title).slice(0, 300)}
         canonicalUrl={`${SITE_URL}/consultations/${data.slug}/`}
         language={i18n.language}
+        {...shareImageForPath(`consultations/${data.slug}`)}
       />
 
       <header className="border-b border-border bg-muted/30">

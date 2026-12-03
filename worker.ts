@@ -44,6 +44,7 @@ import {
 } from './src/utils/seo';
 import { edgeApiTokenNoWait } from './worker/api-token';
 import { bundle as edgeBundle } from './worker/edge-bundle';
+import { shareCardForPath } from './src/lib/consultations/share-cards';
 import {
   CACHE_CONTROL_BROWSER,
   CACHE_CONTROL_FALLBACK,
@@ -1048,6 +1049,34 @@ async function handleAuthorMetaFallback(
   return metaHtmlResponse(injectHeadMeta(indexHtml, metaTags));
 }
 
+// Client-rendered pages with a share card of their own: the public consultation
+// pages (src/data/consultation-cards.json). They are never
+// pre-rendered, so without this a crawler got the stripped shell (title
+// "Jawafdehi", the site banner) and every shared consultation link looked the
+// same. The card, title and description are static, so no API call is needed.
+async function handleShareCardMetaFallback(
+  request: Request,
+  env: Env,
+  path: string,
+): Promise<Response | null> {
+  const card = shareCardForPath(path);
+  if (!card) return null;
+  const indexHtml = await fetchIndexHtml(request, env);
+  if (!indexHtml) return null;
+  const metaTags = buildMetaTags({
+    title: card.share.title,
+    description: truncateMeta(card.share.description),
+    // Trailing slash, as the pages' own <Seo> writes it.
+    canonicalUrl: `${SITE_URL}/${card.path}/`,
+    imageUrl: card.imageUrl,
+    imageAlt: card.imageAlt,
+    imageWidth: card.imageWidth,
+    imageHeight: card.imageHeight,
+    type: 'website',
+  });
+  return metaHtmlResponse(injectHeadMeta(indexHtml, metaTags));
+}
+
 // --------------------------------------------------------------------------
 // Edge SSR: record pages rendered on request, cached by Workers Cache
 //
@@ -1877,6 +1906,11 @@ export default {
     if (matched?.path === '/material/*' && matched.params['*']) {
       const metaResponse = await handleMaterialMetaFallback(request, env, matched.params['*'], fallback);
       if (metaResponse) return markFallback(metaResponse);
+    }
+
+    if (matched?.path === '/consultations/:slug' || matched?.path === '/consultations/:slug/jawafdehi-analysis') {
+      const metaResponse = await handleShareCardMetaFallback(request, env, path);
+      if (metaResponse) return metaResponse;
     }
 
     const indexRequest = new Request(new URL('/', request.url).toString(), { method: 'GET' });
