@@ -94,5 +94,79 @@
     "queueFailed": "The queue could not be loaded. You may not have moderator access, or the API is unreachable.",
     "retry": "Try again"
   },
-  "pageN": "Page {{n}}"
+  "pageN": "Page {{n}}",
+  "nav": {
+    "label": "Consultation pages",
+    "draft": "Read the draft and give feedback",
+    "analysis": "Jawafdehi analysis"
+  },
+  "analysis": {
+    "eyebrow": "Jawafdehi analysis",
+    "title": "How many of the problems NRNs face does this draft solve?",
+    "intro": "Jawafdehi's earlier research sorted the problems non-resident Nepalis face into {{problems}} issues in {{categories}} groups. Here the draft is checked as a solution to them, from five angles.",
+    "contentInNepali": "The analysis itself is written in Nepali.",
+    "hint": "Hover over or tap any square, band or line to see the exact problem.",
+    "closeHint": "Tap outside to close",
+    "scoreLabel": "solution score",
+    "scoreSummary": "Of {{total}} problems, the draft fully solves {{solved}} and partly solves {{partial}}. It leaves {{untouched}} untouched and makes {{worse}} worse.",
+    "weightPartial": "A partial fix counts as",
+    "weightWorse": "Making it worse counts as",
+    "outcomes": {
+      "solved": "Solved",
+      "partial": "Partly solved",
+      "worse": "Made worse",
+      "untouched": "Untouched",
+      "has": "Already a right"
+    },
+    "lenses": "Five ways to look at it",
+    "lens1": {
+      "eyebrow": "1 · Score by group",
+      "title": "Which groups of problems get solved",
+      "intro": "Each square is one problem, so a row's length shows how big the group is. Score: solved = 1, partial = the weight chosen above, untouched = 0.",
+      "read": "Most solved: {{top}} ({{topScore}}). Least solved: {{bottom}} ({{bottomScore}})."
+    },
+    "lens2": {
+      "eyebrow": "2 · Flow",
+      "title": "Where the {{n}} problems end up",
+      "intro": "Problem groups on the left, the outcome under the draft on the right. A band's thickness is its number of problems."
+    },
+    "lens3": {
+      "eyebrow": "3 · Clause map",
+      "title": "Which clause of the draft touches which problem",
+      "intro": "The draft's clauses on the left, the problems on the right. A line's colour is the problem's outcome. Tap a clause or a problem to see its connections; tap an empty spot to see them all.",
+      "read": "{{unlinked}} of {{total}} problems have no clause of the draft pointing at them.",
+      "clauses": "Draft clauses",
+      "problems": "Problems"
+    },
+    "lens4": {
+      "eyebrow": "4 · People",
+      "title": "Whose problems get solved",
+      "intro": "For each group, a problem is any of the {{n}} rights it does not already hold. One draft, three very different results.",
+      "summary": "{{have}} of {{total}} rights already held · {{n}} problems"
+    },
+    "lens5": {
+      "eyebrow": "5 · Still to do",
+      "title": "Problems the draft leaves untouched",
+      "intro": "These need another law, a rule or a fix to how services work. A problem in red is made worse by the draft."
+    },
+    "problemCount_one": "{{n}} problem",
+    "problemCount_other": "{{n}} problems",
+    "flowBand": "{{from}} → {{to}}",
+    "noClause": "No clause of the draft touches this directly.",
+    "touchedBy": "Draft clauses: {{list}}",
+    "clauseSection": "Draft section {{section}}",
+    "assessment": "Jawafdehi's assessment",
+    "legalBasis": "Legal basis",
+    "afterSuggestions": "With our suggestions",
+    "suggestionNumbers": "Suggestion {{list}}",
+    "method": "How this was made",
+    "disclaimer": "This is analysis, not legal advice.",
+    "updated": "Updated {{date}}",
+    "feedbackTitle": "Do you agree with this analysis?",
+    "feedbackBody": "Read the draft and comment on any clause. Jawafdehi Initiative compiles the approved comments and sends them to the issuing body.",
+    "feedbackCta": "Read the draft and give feedback",
+    "notFound": "There is no Jawafdehi analysis for this consultation yet.",
+    "loadFailed": "The analysis could not be loaded.",
+    "seoDescription": "Jawafdehi's analysis of the draft: how many of the problems people face it solves, which clause does what, and what it leaves untouched."
+  }
 }

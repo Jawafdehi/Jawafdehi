@@ -99,7 +99,7 @@ const EmbedCaseCard = lazy(() => import("./pages/EmbedCaseCard"));
 const NewsletterUnsubscribe = lazy(() => import("./pages/NewsletterUnsubscribe"));
 const NewsletterConfirmed = lazy(() => import("./pages/NewsletterConfirmed"));
 // Public consultation on draft laws: client-rendered, so lazy (see the split
-// policy). One boundary for all three routes; see ConsultationsPage for why.
+// policy). One boundary for every /consultations route; see ConsultationsPage.
 const ConsultationsPage = lazy(() => import("./pages/ConsultationsPage"));
 
 // The /admin/* subtree — admin CRUD forms and casework pages — lives behind this
@@ -182,6 +182,7 @@ export const ROUTE_ELEMENTS: Record<RoutePath, ReactElement> = {
   "/consultations": <ConsultationsPage view="list" />,
   "/consultations/callback": <ConsultationsPage view="callback" />,
   "/consultations/:slug": <ConsultationsPage view="detail" />,
+  "/consultations/:slug/jawafdehi-analysis": <ConsultationsPage view="analysis" />,
   "/donate/cancel": <PaymentCancelled />,
   "/donate/success": <PaymentSuccess />,
 

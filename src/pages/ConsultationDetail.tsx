@@ -7,6 +7,7 @@ import { isAxiosError } from "axios";
 import { DocumentPreviewDialog } from "@/components/DocumentPreviewDialog";
 import { Seo } from "@/components/Seo";
 import { CommentPanel, type PanelTarget } from "@/components/consultations/CommentPanel";
+import { ConsultationNav } from "@/components/consultations/ConsultationNav";
 import { SectionView } from "@/components/consultations/SectionView";
 import { FileText, MessageSquare } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -118,6 +119,7 @@ export default function ConsultationDetail() {
 
       <header className="border-b border-border bg-muted/30">
         <div className="layout-container max-w-4xl space-y-4 py-8 md:py-12">
+          <ConsultationNav slug={data.slug} current="draft" />
           <p className="text-sm text-muted-foreground">
             {t("consultations.issuedBy")}: {issuer}
           </p>
