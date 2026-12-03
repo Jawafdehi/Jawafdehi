@@ -90,7 +90,9 @@
     "noConsent": "no consent to forward",
     "conflict": "Someone else already moderated this comment. The list has been refreshed.",
     "failed": "That did not work. Please try again.",
-    "policy": "Reject spam, abuse, off-topic posts, personal information and duplicates only. Disagreement is not a reason to reject."
+    "policy": "Reject spam, abuse, off-topic posts, personal information and duplicates only. Disagreement is not a reason to reject.",
+    "queueFailed": "The queue could not be loaded. You may not have moderator access, or the API is unreachable.",
+    "retry": "Try again"
   },
   "pageN": "Page {{n}}"
 }

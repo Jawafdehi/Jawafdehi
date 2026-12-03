@@ -1,10 +1,12 @@
 // Client for /api/consultations/ (JawafdehiAPI `consultations` app).
 //
-// Writes by the public carry the PUBLIC sign-in's token (services/public-oidc),
-// passed in explicitly: the shared interceptor in ./http only knows the staff
-// session. When a staff session exists the interceptor's bearer wins, which is the
-// same person, so either token is fine for the API.
+// Calls made as a member of the public go through `publicHttp`, carrying only the
+// PUBLIC sign-in's token (services/public-oidc), passed in explicitly. They must not
+// go through `http`: its interceptor would swap in the staff session's token, and
+// the two sessions can be different accounts (see ./public-http). Moderation and
+// export are staff calls and use `http`.
 import { http } from "./http";
+import { publicHttp } from "./public-http";
 import type {
   CommentInput,
   CommentStatus,
@@ -35,7 +37,7 @@ export const consultationsApi = {
   },
 
   async comments(slug: string, section?: CommentFilter, token?: string | null): Promise<ConsultationComment[]> {
-    const { data } = await http.get<{ results: ConsultationComment[] }>(`${BASE}/${enc(slug)}/comments/`, {
+    const { data } = await publicHttp.get<{ results: ConsultationComment[] }>(`${BASE}/${enc(slug)}/comments/`, {
       ...auth(token),
       params: section ? { section } : undefined,
     });
@@ -43,12 +45,12 @@ export const consultationsApi = {
   },
 
   async createComment(slug: string, input: CommentInput, token: string): Promise<ConsultationComment> {
-    const { data } = await http.post<ConsultationComment>(`${BASE}/${enc(slug)}/comments/`, input, auth(token));
+    const { data } = await publicHttp.post<ConsultationComment>(`${BASE}/${enc(slug)}/comments/`, input, auth(token));
     return data;
   },
 
   async deleteComment(slug: string, id: number, token: string): Promise<void> {
-    await http.delete(`${BASE}/${enc(slug)}/comments/${id}/`, auth(token));
+    await publicHttp.delete(`${BASE}/${enc(slug)}/comments/${id}/`, auth(token));
   },
 
   // ── Moderators (staff session via the shared interceptor) ──
