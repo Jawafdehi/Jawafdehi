@@ -152,16 +152,27 @@ export default function ConsultationDetail() {
           )}
 
           <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setOriginalPage(1)}
-              disabled={!data.original_pdf_url}
-              title={data.original_pdf_url ? undefined : t("consultations.originalUnavailable")}
-            >
-              <FileText className="mr-2 h-4 w-4" aria-hidden="true" />
-              {t("consultations.viewOriginal")}
-            </Button>
+            {data.original_pdf_url || !data.official_notice_url ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setOriginalPage(1)}
+                disabled={!data.original_pdf_url}
+                title={data.original_pdf_url ? undefined : t("consultations.originalUnavailable")}
+              >
+                <FileText className="mr-2 h-4 w-4" aria-hidden="true" />
+                {t("consultations.viewOriginal")}
+              </Button>
+            ) : (
+              // No copy we can show yet (the archive withholds an upload until it is
+              // redacted): send readers to the issuer's own notice instead.
+              <Button asChild variant="outline">
+                <a href={data.official_notice_url} target="_blank" rel="noopener noreferrer">
+                  <FileText className="mr-2 h-4 w-4" aria-hidden="true" />
+                  {t("consultations.viewOriginal")}
+                </a>
+              </Button>
+            )}
             <Button type="button" onClick={() => openComments(null)}>
               <MessageSquare className="mr-2 h-4 w-4" aria-hidden="true" />
               {t("consultations.commentOnWhole")}
