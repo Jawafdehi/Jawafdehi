@@ -1,0 +1,45 @@
+{
+  "//": "Share cards for client-rendered consultation pages. Kept out of page-cards.json, which ships in the entry bundle: these load only with the consultation chunk and in worker.ts, which injects them for crawlers (they never run the app). scripts/render-social-card.mjs draws them with the page cards; re-run it after editing one here, or after the analysis data changes. 'title' is [lead, highlight, tail]; 'script': 'deva' sets Nepali type; 'share' is the page's head title and description.",
+  "cards": [
+    {
+      "slug": "consultation-mofa-nrn-amendment-2083",
+      "file": "assets/og/consultations/mofa-nrn-amendment-2083.jpg",
+      "path": "consultations/mofa-nrn-amendment-2083",
+      "script": "deva",
+      "title": [
+        "NRN विधेयक २०८३ मा ",
+        "तपाईंको राय",
+        " दिनुहोस्"
+      ],
+      "sub": "मस्यौदा दफा-दफा पढ्नुहोस्, राय दिनुहोस्।\nअन्तिम मिति: ९ डिसेम्बर २०२६",
+      "share": {
+        "title": "NRN विधेयक २०८३ मा राय दिनुहोस् — जवाफदेही",
+        "description": "परराष्ट्र मन्त्रालयको गैरआवासीय नेपाली सम्बन्धी विधेयकको मस्यौदा दफा-दफा पढ्नुहोस् र राय दिनुहोस्। जवाफदेही इनिशिएटिभले स्वीकृत रायहरू मन्त्रालयमा पठाउनेछ। अन्तिम मिति: ९ डिसेम्बर २०२६।"
+      },
+      "motif": {
+        "kind": "draft"
+      }
+    },
+    {
+      "slug": "consultation-mofa-nrn-amendment-2083-analysis",
+      "file": "assets/og/consultations/mofa-nrn-amendment-2083-analysis.jpg",
+      "path": "consultations/mofa-nrn-amendment-2083/jawafdehi-analysis",
+      "script": "deva",
+      "title": [
+        "NRN का ५८ समस्यामध्ये विधेयकले ",
+        "१० मात्र",
+        " पूरै सुल्झाउँछ"
+      ],
+      "sub": "२४ आंशिक, २३ अछुतो, १ झन् बिग्रने। जवाफदेहीको विश्लेषण।",
+      "share": {
+        "title": "NRN विधेयकले कति समस्या सुल्झाउँछ? — जवाफदेहीको विश्लेषण",
+        "description": "NRN ले भोगेका ५८ समस्यामध्ये विधेयकले १० पूर्ण र २४ आंशिक रूपमा सुल्झाउँछ; २३ छुँदैन र १ झन् बिगार्छ। कुन दफाले के गर्छ, र कसका लागि, हेर्नुहोस्।"
+      },
+      "motif": {
+        "kind": "waffle",
+        "analysis": "mofa-nrn-amendment-2083"
+      },
+      "urlLabel": "jawafdehi.org/consultations · जवाफदेहीको विश्लेषण"
+    }
+  ]
+}
