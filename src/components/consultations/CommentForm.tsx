@@ -45,19 +45,25 @@ export function CommentForm({ slug, section, user, getToken, onSubmitted }: Read
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [serverError, setServerError] = useState<string | null>(null);
 
-  // Restore a draft saved before the sign-in redirect, for this same section.
+  // Restore a draft saved before the sign-in redirect, for this same section
+  // (null = the whole document). Idempotent: the draft is only READ here and is
+  // cleared after a successful submit, so a re-run (StrictMode, a late profile)
+  // restores it again instead of losing it.
   useEffect(() => {
     const draft = loadDraft(slug);
-    if (draft && draft.section === section) {
-      setInput({ ...draft, display_name: draft.display_name || user?.name || "" });
-      clearDraft(slug);
-    } else {
-      setInput(empty(section, user?.name ?? ""));
-    }
+    setInput(draft && draft.section === section ? draft : empty(section, ""));
     setErrors({});
     setStatus("idle");
     setServerError(null);
-  }, [slug, section, user?.name]);
+  }, [slug, section]);
+
+  // The sign-in profile can arrive after the form opened: fill the name then,
+  // without touching anything the person has typed.
+  useEffect(() => {
+    const name = user?.name;
+    if (!name) return;
+    setInput((prev) => (prev.anonymous || prev.display_name ? prev : { ...prev, display_name: name }));
+  }, [user?.name]);
 
   const countryNames = useMemo(() => {
     let names: Intl.DisplayNames | null = null;
@@ -93,6 +99,7 @@ export function CommentForm({ slug, section, user, getToken, onSubmitted }: Read
         return;
       }
       const comment = await consultationsApi.createComment(slug, toPayload(input), token);
+      clearDraft(slug);
       setStatus("sent");
       setInput(empty(section, user?.name ?? ""));
       onSubmitted(comment);

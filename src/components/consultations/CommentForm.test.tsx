@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { StrictMode } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 vi.mock("react-i18next", () => {
@@ -15,6 +16,7 @@ vi.mock("@/services/public-oidc", () => ({
   signInPublic: oidc.signInPublic,
 }));
 
+import { loadDraft, saveDraft } from "@/lib/consultations/comment-form";
 import { CommentForm } from "./CommentForm";
 
 // Radix Checkbox measures itself; jsdom has no ResizeObserver.
@@ -91,5 +93,58 @@ describe("CommentForm", () => {
     oidc.enabled = false;
     renderForm({ user: null });
     expect(screen.getByText("consultations.signInUnavailable")).toBeTruthy();
+  });
+
+  // pr-agent on #576: a draft saved before the sign-in redirect must survive.
+  describe("draft kept across sign-in", () => {
+    const draft = {
+      section: "3.9",
+      display_name: "",
+      anonymous: false,
+      country: "JP",
+      suggestion: "Allow a certified copy at the border",
+      justification: "",
+      consent_forward: true,
+    };
+    const suggestionBox = () => screen.getByLabelText("consultations.form.suggestion") as HTMLTextAreaElement;
+    const nameBox = () => screen.getByLabelText("consultations.form.name") as HTMLInputElement;
+
+    it("survives the profile arriving after the form opened", () => {
+      saveDraft("mofa-nrn", draft);
+      const props = { slug: "mofa-nrn", section: "3.9", getToken: async () => "tok", onSubmitted: vi.fn() };
+      const { rerender } = render(<CommentForm {...props} user={{ ...user, name: "" }} />);
+      expect(suggestionBox().value).toBe(draft.suggestion);
+      rerender(<CommentForm {...props} user={user} />);
+      expect(suggestionBox().value).toBe(draft.suggestion);
+      expect(nameBox().value).toBe("Sita Gurung");
+    });
+
+    it("does not overwrite a name the person typed when the profile arrives", () => {
+      saveDraft("mofa-nrn", { ...draft, display_name: "सीता" });
+      const props = { slug: "mofa-nrn", section: "3.9", getToken: async () => "tok", onSubmitted: vi.fn() };
+      const { rerender } = render(<CommentForm {...props} user={{ ...user, name: "" }} />);
+      rerender(<CommentForm {...props} user={user} />);
+      expect(nameBox().value).toBe("सीता");
+    });
+
+    it("survives StrictMode's double effect run and is kept until the comment is sent", async () => {
+      saveDraft("mofa-nrn", draft);
+      render(
+        <StrictMode>
+          <CommentForm slug="mofa-nrn" section="3.9" user={user} getToken={async () => "tok"} onSubmitted={vi.fn()} />
+        </StrictMode>,
+      );
+      expect(suggestionBox().value).toBe(draft.suggestion);
+      expect(loadDraft("mofa-nrn")).not.toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "consultations.form.submit" }));
+      await waitFor(() => expect(api.createComment).toHaveBeenCalled());
+      await waitFor(() => expect(loadDraft("mofa-nrn")).toBeNull());
+    });
+
+    it("restores a whole-document draft (section null)", () => {
+      saveDraft("mofa-nrn", { ...draft, section: null });
+      renderForm({ section: null });
+      expect(suggestionBox().value).toBe(draft.suggestion);
+    });
   });
 });

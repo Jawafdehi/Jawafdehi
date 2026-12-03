@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePublicUser } from "@/hooks/use-public-user";
+import { loadDraft } from "@/lib/consultations/comment-form";
 import { anchorFromHash, buildSectionTree, daysLeft, sectionDomId } from "@/lib/consultations/section-tree";
 import { consultationsApi } from "@/services/consultations-api";
 import { formatBSString } from "@/utils/bs-calendar";
@@ -45,17 +46,25 @@ export default function ConsultationDetail() {
   const [originalPage, setOriginalPage] = useState<number | null>(null);
   const activeAnchor = target?.section?.anchor ?? anchorFromHash(location.hash);
 
-  // A deep link (#s-<anchor>) scrolls to its section and, after sign-in, reopens its panel.
+  // A deep link (#s-<anchor>) scrolls to its section.
   useEffect(() => {
     if (!data) return;
     const anchor = anchorFromHash(location.hash);
     if (!anchor) return;
-    const section = sectionsByAnchor.get(anchor);
-    if (!section) return;
-    const node = document.getElementById(sectionDomId(anchor));
-    node?.scrollIntoView({ block: "start" });
-    if (window.sessionStorage.getItem(`consultation-draft:${slug}`)) setTarget({ section });
-  }, [data, location.hash, sectionsByAnchor, slug]);
+    document.getElementById(sectionDomId(anchor))?.scrollIntoView({ block: "start" });
+  }, [data, location.hash]);
+
+  // Back from sign-in with a comment in progress: reopen the panel it was written
+  // in, from the saved draft itself, so a whole-document comment (no hash) comes
+  // back too.
+  useEffect(() => {
+    if (!data) return;
+    const draft = loadDraft(slug);
+    if (!draft) return;
+    const section = draft.section ? sectionsByAnchor.get(draft.section) : null;
+    if (section === undefined) return; // the section is gone; leave the draft be
+    setTarget({ section });
+  }, [data, sectionsByAnchor, slug]);
 
   const openComments = useCallback(
     (anchor: string | null) => {
