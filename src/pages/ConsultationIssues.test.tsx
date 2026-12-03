@@ -131,4 +131,47 @@ describe("ConsultationIssues", () => {
     );
     expect(await screen.findByRole("heading", { level: 1, name: "consultations.issues.title" })).toBeTruthy();
   });
+
+  it("keeps 'add an issue' and the issue codes on this page despite <base href=\"/\">", async () => {
+    const scrolled: string[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.id);
+    };
+    renderPage();
+    await screen.findByRole("heading", { level: 1 });
+    const cta = screen.getByRole("link", { name: /consultations.issues.addCta/ });
+    // Never a bare "#add-an-issue", which the <base> tag would send to the homepage.
+    expect(cta.getAttribute("href")).toBe(`/consultations/${SLUG}/issues/#add-an-issue`);
+    fireEvent.click(cta);
+    expect(scrolled).toContain("add-an-issue");
+    // Clicking again, with the hash already set, still scrolls.
+    fireEvent.click(cta);
+    expect(scrolled.filter((id) => id === "add-an-issue")).toHaveLength(2);
+    expect(screen.getByRole("link", { name: "NRN-17" }).getAttribute("href")).toBe(
+      `/consultations/${SLUG}/issues/#NRN-17`,
+    );
+  });
+
+  it("scrolls to the issue a link arrives at, once", async () => {
+    const scrolled: string[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.id);
+    };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[`/consultations/${SLUG}/issues/#NRN-17`]}>
+          <Routes>
+            <Route path="/consultations/:slug/issues" element={<ConsultationIssues />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await screen.findByRole("heading", { level: 1 });
+    await screen.findByText("सहकारीमा खाता खोल्न पाइँदैन");
+    expect(scrolled).toEqual(["NRN-17"]);
+    // A click on the page afterwards scrolls once, not again via the arrival effect.
+    fireEvent.click(screen.getByRole("link", { name: /consultations.issues.addCta/ }));
+    expect(scrolled).toEqual(["NRN-17", "add-an-issue"]);
+  });
 });

@@ -1,5 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import {
+  forwardRef,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type AnchorHTMLAttributes,
+  type MouseEvent,
+} from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
@@ -25,6 +33,35 @@ import { toNepaliDigits } from "@/utils/name-summary";
 import "@/i18n/lazy/consultations";
 
 const SUBMIT_ID = "add-an-issue";
+
+type InPageLinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & { id: string };
+
+/**
+ * A link to an element on this page. index.html sets <base href="/">, so a bare
+ * href="#id" resolves to "/#id" and leaves the page; this one carries the page's
+ * own path (copy-link and new-tab still work) and on click scrolls in place,
+ * even when the hash is already the same.
+ */
+const InPageLink = forwardRef<HTMLAnchorElement, InPageLinkProps>(function InPageLink(
+  { id, onClick, children, ...rest },
+  ref,
+) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const handleClick = (e: MouseEvent<HTMLAnchorElement>) => {
+    onClick?.(e);
+    // Let new-tab / copy-link gestures through: the href already points here.
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    navigate({ hash: id }, { replace: true });
+  };
+  return (
+    <a ref={ref} {...rest} href={`${location.pathname}#${id}`} onClick={handleClick}>
+      {children}
+    </a>
+  );
+});
 
 /**
  * /consultations/:slug/issues — the problems people face, as a list: what the draft
@@ -76,9 +113,14 @@ export default function ConsultationIssues() {
     return by;
   }, [analysis]);
 
-  // A deep link (#NRN-12) scrolls to its issue once the list is there.
+  // Arriving with a deep link (#NRN-12) scrolls to its issue once the list is
+  // there. Only on arrival at a page (a new pathname: React Router reuses this
+  // component across consultations); clicks within it scroll themselves
+  // (InPageLink), and only change the hash, so they never land here twice.
+  const scrolledFor = useRef<string | null>(null);
   useEffect(() => {
-    if (!analysis) return;
+    if (!analysis || scrolledFor.current === location.pathname) return;
+    scrolledFor.current = location.pathname;
     let id = location.hash.replace(/^#/, "");
     try {
       id = decodeURIComponent(id);
@@ -86,7 +128,7 @@ export default function ConsultationIssues() {
       // A malformed escape (#%): keep the fragment as typed, never crash the page.
     }
     if (id) document.getElementById(id)?.scrollIntoView({ block: "start" });
-  }, [analysis, location.hash]);
+  }, [analysis, location.pathname, location.hash]);
 
   if (analysisQuery.isLoading) {
     return (
@@ -141,9 +183,9 @@ export default function ConsultationIssues() {
       <li key={p.code} id={p.code} className="scroll-mt-20 rounded-lg border border-border bg-background p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <h3 className="font-semibold leading-snug">
-            <a href={`#${p.code}`} className="mr-2 font-mono text-xs text-muted-foreground hover:underline">
+            <InPageLink id={p.code} className="mr-2 font-mono text-xs text-muted-foreground hover:underline">
               {p.code}
-            </a>
+            </InPageLink>
             {p.name}
           </h3>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-0.5 text-xs font-medium">
@@ -223,10 +265,10 @@ export default function ConsultationIssues() {
             </p>
           </div>
           <Button asChild size="lg">
-            <a href={`#${SUBMIT_ID}`}>
+            <InPageLink id={SUBMIT_ID}>
               <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
               {L("addCta")}
-            </a>
+            </InPageLink>
           </Button>
         </div>
       </header>
@@ -320,9 +362,9 @@ export default function ConsultationIssues() {
               )}
               {c.problem_code && (
                 <p className="mt-2 text-xs">
-                  <a href={`#${c.problem_code}`} className="text-primary hover:underline">
+                  <InPageLink id={c.problem_code} className="text-primary hover:underline">
                     {L("matched", { code: c.problem_code })}
-                  </a>
+                  </InPageLink>
                 </p>
               )}
             </li>
