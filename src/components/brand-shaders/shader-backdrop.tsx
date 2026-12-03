@@ -4,8 +4,9 @@
 // no-JS and no-WebGL visitors) the section's own navy background shows; the
 // shader fades in over it.
 //
-// Under reduced motion the shader renders one still frame. Grain is heavy, so
-// on a weak device or with Save-Data on, its CSS texture stands in. Without
+// Under reduced motion the shader renders one still frame. Grain and rays are
+// heavy (full-screen shaders doing per-pixel light/noise math), so on a weak
+// device or with Save-Data on, a CSS texture stands in for either. Without
 // WebGL nothing mounts and the navy background is the design.
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 
@@ -45,7 +46,7 @@ export function ShaderBackdrop({
     // Paper Shaders throws when WebGL is missing, so check first: without it
     // the section's own navy shows, and grain falls back to its CSS texture.
     const reveal = () => {
-      if (design === "grain" && (isConstrainedDevice() || !webglSupported())) setMode("css");
+      if ((design === "grain" || design === "rays") && (isConstrainedDevice() || !webglSupported())) setMode("css");
       else if (webglSupported()) setMode("webgl");
     };
 
