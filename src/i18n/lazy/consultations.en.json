@@ -68,6 +68,11 @@
     }
   },
   "admin": {
+    "indexTitle": "Consultations",
+    "deadline": "deadline",
+    "pendingCount_one": "{{count}} pending",
+    "pendingCount_other": "{{count}} pending",
+    "status": { "draft": "Draft", "open": "Open", "closed": "Closed" },
     "title": "Moderation",
     "tabs": {
       "pending": "Pending",

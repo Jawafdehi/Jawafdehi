@@ -26,6 +26,7 @@ import {
   LogOut,
   Menu,
   MessageSquare,
+  MessagesSquare,
   Network,
   Gavel,
   ScrollText,
@@ -107,6 +108,15 @@ const NAV: NavGroup[] = [
         // v3: privileged casework action → the single content-staff role
         // (or superuser). Use the shared helper so it stays in sync with
         // lib/roles and admits a group-less superuser via the is_admin flag.
+        canAccess: isModerator,
+      },
+      {
+        // Comments on draft laws (/consultations). Backend gate:
+        // consultations/permissions.py IsConsultationModerator (superuser or
+        // Caseworker), the same content-staff helper.
+        to: "/admin/consultations",
+        labelKey: "admin.nav.consultations",
+        icon: MessagesSquare,
         canAccess: isModerator,
       },
       {
