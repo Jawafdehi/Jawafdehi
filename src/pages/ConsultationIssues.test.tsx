@@ -151,4 +151,27 @@ describe("ConsultationIssues", () => {
       `/consultations/${SLUG}/issues/#NRN-17`,
     );
   });
+
+  it("scrolls to the issue a link arrives at, once", async () => {
+    const scrolled: string[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.id);
+    };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[`/consultations/${SLUG}/issues/#NRN-17`]}>
+          <Routes>
+            <Route path="/consultations/:slug/issues" element={<ConsultationIssues />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await screen.findByRole("heading", { level: 1 });
+    await screen.findByText("सहकारीमा खाता खोल्न पाइँदैन");
+    expect(scrolled).toEqual(["NRN-17"]);
+    // A click on the page afterwards scrolls once, not again via the arrival effect.
+    fireEvent.click(screen.getByRole("link", { name: /consultations.issues.addCta/ }));
+    expect(scrolled).toEqual(["NRN-17", "add-an-issue"]);
+  });
 });

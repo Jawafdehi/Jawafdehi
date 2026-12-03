@@ -114,18 +114,21 @@ export default function ConsultationIssues() {
   }, [analysis]);
 
   // Arriving with a deep link (#NRN-12) scrolls to its issue once the list is
-  // there. Only on arrival: clicks on this page scroll themselves (InPageLink).
-  const arrivalHash = useRef(location.hash);
+  // there. Only on arrival at a page (a new pathname: React Router reuses this
+  // component across consultations); clicks within it scroll themselves
+  // (InPageLink), and only change the hash, so they never land here twice.
+  const scrolledFor = useRef<string | null>(null);
   useEffect(() => {
-    if (!analysis) return;
-    let id = arrivalHash.current.replace(/^#/, "");
+    if (!analysis || scrolledFor.current === location.pathname) return;
+    scrolledFor.current = location.pathname;
+    let id = location.hash.replace(/^#/, "");
     try {
       id = decodeURIComponent(id);
     } catch {
       // A malformed escape (#%): keep the fragment as typed, never crash the page.
     }
     if (id) document.getElementById(id)?.scrollIntoView({ block: "start" });
-  }, [analysis]);
+  }, [analysis, location.pathname, location.hash]);
 
   if (analysisQuery.isLoading) {
     return (
