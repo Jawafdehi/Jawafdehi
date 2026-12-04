@@ -10,8 +10,9 @@ import { useEffect, useState, type FunctionComponent, type ReactNode } from "rea
  * cut it from **745.7 KB gzip to 635.5 KB — 110 KB, 14.8%**. They were
  * there because `/research/corruption-accountability` is pre-rendered, so
  * `ResearchCorruption.tsx` must be imported eagerly (see the split policy in
- * src/routes.tsx), and it imported the charts directly. `/data-quality` is already
- * `lazy()`, so recharts had exactly one eager entry point.
+ * src/routes.tsx), and it imported the charts directly. `/data-quality` was
+ * `lazy()` then; it is pre-rendered (so eager) now, and its charts load through
+ * this too — making it eager with direct recharts imports measured 778.5 KB gzip.
  *
  * A `manualChunks` entry does NOT fix this and it is the obvious wrong turn: it
  * moves recharts to its own file, which makes the *entry chunk* smaller while the

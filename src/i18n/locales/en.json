@@ -196,7 +196,8 @@
       "pressKit": "Logos, brand colours, typography and boilerplate for journalists writing about Jawafdehi.",
       "mcp": "Connect Claude, ChatGPT and other AI tools to the Jawafdehi archive over the Model Context Protocol.",
       "whatsNew": "See the latest changes to the archive, the MCP and the API.",
-      "likhit": "Convert Nepali PDFs and Word files to clean Markdown with Jawafdehi's open-source document converter."
+      "likhit": "Convert Nepali PDFs and Word files to clean Markdown with Jawafdehi's open-source document converter.",
+      "newCases": "Cases newly published on Jawafdehi, week by week."
     },
     "hintMove": "to move",
     "hintOpen": "to open",
@@ -238,7 +239,8 @@
     "pressKit": "Press Kit",
     "mcp": "Jawafdehi MCP",
     "whatsNew": "Product updates",
-    "likhit": "likhit"
+    "likhit": "likhit",
+    "newCases": "New cases"
   },
   "home": {
     "bento": {
@@ -901,6 +903,8 @@
     },
     "failedToLoadLine": "Something went wrong on our side. Please try again in a moment.",
     "notFoundLine": "It may have been moved or the link may be mistyped. Search the archive for it.",
+    "withdrawn": "This case has been withdrawn",
+    "withdrawnLine": "It was removed from the public archive. Search the archive for related cases.",
     "contactLine": "Seen a document we don't have, or something we got wrong? Tell us — every case is corrected in the open."
   },
   "documentSource": {
@@ -1586,7 +1590,8 @@
         "order": "Order",
         "unknown": "Court order"
       }
-    }
+    },
+    "futureDate": "The court's record shows a future date ({{raw}}); likely a typo in the court register."
   },
   "dataQuality": {
     "title": "Data Quality & Coverage",
@@ -1765,7 +1770,9 @@
       "showRecentYears": "Show recent years only",
       "legendLabel": "Case volume",
       "legendLow": "fewer",
-      "legendHigh": "more"
+      "legendHigh": "more",
+      "futureYears_one": "{{n}} court record has a filing year in the future ({{years}}). It looks like a typo in the court's own register, so the chart leaves it out. We keep the date as the court wrote it.",
+      "futureYears_other": "{{n}} court records have a filing year in the future ({{years}}). These look like typos in the court's own register, so the chart leaves them out. We keep the dates as the court wrote them."
     },
     "honesty": {
       "heading": "How solid is this data?",
@@ -1871,7 +1878,44 @@
       }
     },
     "errorTitle": "The figures didn't load",
-    "eyebrow": "Open data"
+    "eyebrow": "Open data",
+    "sourceDocs": {
+      "heading": "Source documents: published only after personal information is redacted",
+      "intro": "The Government of Nepal and other sources publish many documents that contain people's personal details, such as citizenship numbers and bank account numbers.",
+      "introOurs": "Jawafdehi goes one step further: we redact that personal information before we publish a document.",
+      "asOf": "Figures as of {{date}}",
+      "scope": {
+        "label": "Which documents to count",
+        "published_cases": "Sources of published cases",
+        "archive": "The whole archive",
+        "publishedNote": "Documents attached as evidence to {{cases}} published cases"
+      },
+      "access": {
+        "total": {
+          "archive": "Documents in the archive",
+          "published_cases": "Documents attached to published cases"
+        },
+        "withFile": "With a source file (PDF etc.)",
+        "ofTotal": "{{pct}} of all",
+        "noFile": "The other {{n}} are records without a file, details only.",
+        "public": "Public: anyone can open",
+        "ofWithFile": "{{pct}} of those with a file",
+        "publicRedacted": "{{n}} published by us with personal information redacted",
+        "publicPublisher": "{{n}} on the issuing body's own website, which we link to",
+        "publicNotYet": "{{n}} our copy, not yet redacted",
+        "private": "Private for now: restricted access",
+        "privateNote": "These become public once personal information is redacted. Until then, the document's title and details are shown.",
+        "barLabel": "Of {{withFile}} with a source file, {{public}} are public and {{private}} private for now",
+        "legendPublic": "Public",
+        "legendPrivate": "Private for now"
+      },
+      "explain": {
+        "heading": "What does redacting personal information mean?",
+        "redacted": "We remove personal numbers such as citizenship, bank account and phone numbers from a document and publish that copy. Facts such as names, posts, dates and amounts stay as they are, so the case can still be checked.",
+        "private": "If we can't reliably remove the personal information from a file, we don't publish it, and only staff can open the original. If a file we publish still carried someone's personal numbers, we would be the ones spreading them.",
+        "publisher": "Some documents sit on the issuing body's own website, such as the CIAA or a court. Those are their publications, so we link to them."
+      }
+    }
   },
   "admin": {
     "common": {
@@ -1915,6 +1959,7 @@
       "reviews": "Reviews",
       "rules": "Rules",
       "moderation": "Moderation",
+      "consultations": "Consultations",
       "blog": "Blog",
       "feedback": "Feedback"
     },
@@ -2482,6 +2527,8 @@
       "firstName": "First name",
       "lastName": "Last name",
       "email": "Your email address",
+      "whatsapp": "WhatsApp (optional)",
+      "whatsappPlaceholder": "WhatsApp (optional), e.g. +977 98XXXXXXXX",
       "privacyPrefix": "I agree to the",
       "privacyLink": "Privacy Policy",
       "privacySuffix": ".",
@@ -2491,6 +2538,7 @@
       "successMessage": "Watch your inbox for new cases and Jawafdehi updates.",
       "errorFirstName": "Please enter your first name.",
       "errorEmail": "Please enter a valid email address.",
+      "errorWhatsapp": "Please use digits, spaces, brackets or hyphens, with an optional leading +.",
       "errorConsent": "Please accept the Privacy Policy to subscribe.",
       "errorUnsubscribed": "This address was previously unsubscribed. Please contact privacy@jawafdehi.org if you want to opt back in.",
       "errorThrottled": "Too many attempts. Please wait a moment and try again.",
@@ -2640,7 +2688,7 @@
           {
             "id": "connect-ai",
             "question": "How do I use the archive from Claude, ChatGPT or another AI tool?",
-            "answer": "Add the Jawafdehi MCP server, `https://api.jawafdehi.org/mcp`, to your AI tool. **MCP** (Model Context Protocol) is an open standard that lets AI assistants use outside tools and data. In Claude, open Settings → Connectors and add a custom connector; in ChatGPT, open Plugins and add a custom MCP server. In Claude Code, run `claude mcp add --transport http jawafdehi https://api.jawafdehi.org/mcp`. It is **free**, and needs a free Jawafdehi account: you sign in once when you first connect. Step-by-step instructions are at jawafdehi.org/mcp."
+            "answer": "Add the Jawafdehi MCP server, `https://api.jawafdehi.org/mcp`, to your AI tool. **MCP** (Model Context Protocol) is an open standard that lets AI assistants use outside tools and data.\n\n**Claude:**\n\n1. In claude.ai, open Plugins in the left sidebar, then click Add → Add custom connector.\n2. Name it Jawafdehi, paste the MCP server URL `https://api.jawafdehi.org/mcp`, and click Continue.\n3. Under Authentication choose Sign in now; under OAuth client choose Register automatically. Click Add.\n4. On the Jawafdehi sign-in page, click Sign in with Google.\n5. Back in claude.ai, open Jawafdehi → Permissions and change Needs approval to Always allow.\n6. Done. Chat as usual, for example: “What does Jawafdehi say about the Rabi Lamichhane case?”\n\n**ChatGPT:**\n\n1. In chatgpt.com, open Plugins in the left sidebar, then click Add → Add custom MCP server.\n2. Name: Jawafdehi. Connection: paste the server URL `https://api.jawafdehi.org/mcp`.\n3. Tick I understand and want to continue, then click Create as a plugin.\n4. Click Continue to Jawafdehi and sign in. Jawafdehi then appears under Installed.\n5. In a chat, type @Jawafdehi and your question, for example: “What happened in the Rabi Lamichhane case?”\n\n**On your phone:** the Claude app can add Jawafdehi itself (left menu → Connectors → + → Add custom connector, same URL). The ChatGPT and Gemini apps can't: add it once on chatgpt.com or gemini.google.com, and it then works in the app too.\n\nIn Claude Code, run `claude mcp add --transport http jawafdehi https://api.jawafdehi.org/mcp`. It is **free**, and needs a free Jawafdehi account: you sign in once when you first connect. Step-by-step instructions, with videos, are at jawafdehi.org/ai."
           },
           {
             "id": "ai-accuracy",
@@ -2838,6 +2886,84 @@
       "note": "For an interview, a comment, or an asset that isn't here, write to us and we'll come back to you."
     }
   },
+  "ai": {
+    "choose": {
+      "title": "Choose a platform",
+      "lead": "Pick where you use AI. Each one opens its own setup."
+    },
+    "status": {
+      "open": "Open now",
+      "steps": "Setup steps",
+      "viaWeb": "Set up on the web first",
+      "notYet": "Coming soon"
+    },
+    "panelLabel": "Setup for {{name}}",
+    "trademarks": "Claude is a trademark of Anthropic; ChatGPT and OpenAI are trademarks of OpenAI; Gemini is a trademark of Google. Their logos are shown only to name each platform. Jawafdehi is not affiliated with or endorsed by them.",
+    "platforms": {
+      "web": {
+        "name": "Jawafdehi Chat — Web",
+        "where": "chat.jawafdehi.org, our own chat"
+      },
+      "claudeWeb": {
+        "name": "Claude — Web",
+        "where": "claude.ai and the desktop app"
+      },
+      "claudeMobile": {
+        "name": "Claude — iOS / Android",
+        "where": "Mobile app"
+      },
+      "chatgptWeb": {
+        "name": "ChatGPT — Web",
+        "where": "chatgpt.com"
+      },
+      "chatgptAndroid": {
+        "name": "ChatGPT — Android",
+        "where": "Mobile app",
+        "body": [
+          "The ChatGPT app can't add a custom server itself. Add Jawafdehi once on chatgpt.com, in your phone's browser or on a laptop (the ChatGPT — Web tile), signed in to the same account.",
+          "To check it in the app: open the left menu, tap your profile, then Customize ChatGPT → Plugins. Jawafdehi is listed there.",
+          "In a new chat, type @Jawafdehi and ask, for example: “How many corruption cases were registered at the Special Court in FY 2082?”"
+        ]
+      },
+      "gemini": {
+        "name": "Gemini — Web",
+        "where": "gemini.google.com"
+      },
+      "geminiMobile": {
+        "name": "Gemini — Android",
+        "where": "Mobile app",
+        "body": [
+          "The Gemini app can't add a custom connector itself. Set Jawafdehi up once on gemini.google.com (the Gemini — Web tile), in your phone's browser or on a laptop, with the same Google account.",
+          "Then, in the app, type @Jawafdehi in Ask Gemini. If it appears, setup is done. Ask your question, for example: “How many cases reach the Supreme Court each year?”"
+        ]
+      },
+      "claudeCode": {
+        "name": "Claude Code",
+        "where": "Terminal"
+      },
+      "codex": {
+        "name": "Codex",
+        "where": "CLI, IDE and ChatGPT desktop app"
+      }
+    },
+    "videos": {
+      "claude": "Jawafdehi in Claude: Nepal's accountability archive, inside your AI",
+      "claudeLength": "1:52",
+      "chatgpt": "Jawafdehi in ChatGPT: Nepal's accountability archive, inside your AI",
+      "chatgptLength": "2:02",
+      "gemini": "Jawafdehi in Gemini: Nepal's accountability archive, inside your AI",
+      "geminiLength": "2:04",
+      "claudeMobile": "Jawafdehi in Claude (mobile): Nepal's accountability archive, inside your AI",
+      "claudeMobileLength": "3:48",
+      "chatgptMobile": "Jawafdehi in ChatGPT (mobile): Nepal's accountability archive, inside your AI",
+      "chatgptMobileLength": "2:33",
+      "geminiMobile": "Jawafdehi in Gemini (mobile): Nepal's accountability archive, inside your AI",
+      "geminiMobileLength": "2:00",
+      "play": "Play video: {{title}}",
+      "length": "Video, {{length}}",
+      "all": "Watch all videos (YouTube)"
+    }
+  },
   "mcp": {
     "meta": {
       "title": "Connect to Jawafdehi MCP",
@@ -2860,26 +2986,60 @@
         "claude": {
           "name": "Claude",
           "steps": [
-            "Open Customize → Connectors, then Add → Add custom connector.",
-            "Name it Jawafdehi, with this URL:",
-            "Authentication: Sign in now. Click Add, then Connect, and sign in with Google."
+            "In claude.ai, open Plugins in the left sidebar, then click Add → Add custom connector.",
+            "Name it Jawafdehi, paste this MCP server URL, and click Continue:",
+            "Under Authentication choose Sign in now; under OAuth client choose Register automatically. Click Add.",
+            "On the Jawafdehi sign-in page, click Sign in with Google.",
+            "Back in claude.ai, open Jawafdehi → Permissions and change Needs approval to Always allow."
           ],
-          "important": "Under OAuth client, choose Register automatically, not the “Recommended” option.",
-          "after": "Ask a question that mentions Jawafdehi; click Always allow when asked.",
+          "after": "Done. Chat as usual, for example: “What does Jawafdehi say about the Rabi Lamichhane case?”",
           "platforms": [
             "Web",
             "Desktop",
-            "Mobile"
+            "iOS",
+            "Android"
+          ]
+        },
+        "claudeMobile": {
+          "name": "Claude (mobile)",
+          "steps": [
+            "Install Claude by Anthropic, then Continue with Google (or log in with your email). The Free plan is enough.",
+            "Open the left menu → Connectors, tap + and choose Add custom connector.",
+            "Name it Jawafdehi and paste this MCP server URL:",
+            "Leave Authentication on Sign in now and OAuth client on Register automatically, then tap Add.",
+            "On the Jawafdehi sign-in page, tap Sign in with Google and choose your account. Claude shows Connected to Jawafdehi.",
+            "Tap Jawafdehi in Connectors and change Set all tools from Ask to Always."
+          ],
+          "after": "Start a New chat, type @Jawafdehi and ask, for example: “Tell me about recent corruption cases in Nepal.”",
+          "platforms": [
+            "Android",
+            "iOS"
           ]
         },
         "chatgpt": {
           "name": "ChatGPT",
           "steps": [
-            "Open chatgpt.com/plugins, then Add → Add custom MCP server.",
-            "Name it Jawafdehi, with this server URL:",
-            "Click Create as a plugin, then Connect Jawafdehi and sign in with Google."
+            "In chatgpt.com, open Plugins in the left sidebar, then click Add → Add custom MCP server.",
+            "Name: Jawafdehi. Connection: paste this server URL:",
+            "Tick I understand and want to continue, then click Create as a plugin.",
+            "Click Continue to Jawafdehi and sign in. Jawafdehi then appears under Installed."
           ],
-          "after": "In a chat, type @Jawafdehi before your question; click Always allow when asked.",
+          "after": "In a chat, type @Jawafdehi and your question, for example: “What happened in the Rabi Lamichhane case?”",
+          "platforms": [
+            "Web"
+          ]
+        },
+        "gemini": {
+          "name": "Gemini",
+          "steps": [
+            "In gemini.google.com, open Customize in the left sidebar, then Connectors, and click + Custom.",
+            "Paste this MCP server URL and click Next:",
+            "Tick I understand and accept the security and privacy risks of connecting this custom app, then click Connect.",
+            "On Google's Link your Google Account and [Custom] Jawafdehi account screen, click Agree and continue. Sign in to Jawafdehi if asked (Sign in with Google).",
+            "Under Save your custom app, keep the name Jawafdehi and click Connect. Jawafdehi now appears under Custom apps."
+          ],
+          "after": "In a chat, type @Jawafdehi, pick it, then ask your question, for example: “What happened in the Rabi Lamichhane case?”",
+          "important": "Google currently offers custom apps only on personal Google accounts (not work or school), for people 18 or older, in the US, in English.",
           "platforms": [
             "Web"
           ]
@@ -2897,8 +3057,9 @@
         "codex": {
           "name": "Codex",
           "steps": [
-            "Add this to ~/.codex/config.toml:",
-            "Type /mcp in Codex to check it is connected. The ChatGPT desktop app shares this setting (Settings → MCP servers)."
+            "Run this in your terminal:",
+            "Codex starts the sign-in: open the link it prints (your browser may open by itself) and click Sign in with Google.",
+            "Run codex mcp list to check: jawafdehi shows as enabled, with OAuth."
           ],
           "platforms": [
             "CLI",
@@ -3309,5 +3470,54 @@
       "view": "View series",
       "thumbnailAlt": "{{title}}: series image"
     }
+  },
+  "newCases": {
+    "meta": {
+      "title": "New cases",
+      "description": "Corruption cases newly published on Jawafdehi, week by week, with RSS and Atom feeds."
+    },
+    "eyebrow": "Every week",
+    "title": "New cases",
+    "description": "Cases recently published on Jawafdehi, grouped by week (Friday to Thursday), newest first.",
+    "subscribe": {
+      "label": "Get new cases as they are published:",
+      "email": "Email newsletter",
+      "rss": "RSS feed",
+      "atom": "Atom feed"
+    },
+    "feeds": {
+      "rssTitle": "Jawafdehi: new cases (RSS)",
+      "atomTitle": "Jawafdehi: new cases (Atom)"
+    },
+    "week": {
+      "thisWeek": "This week",
+      "lastWeek": "Last week",
+      "count_one": "{{formatted}} case",
+      "count_other": "{{formatted}} cases",
+      "none": "No new cases were published this week.",
+      "showAll_one": "Show all {{formatted}} case",
+      "showAll_other": "Show all {{formatted}} cases",
+      "showMore": "Show more ({{formatted}} left)"
+    },
+    "showOlder": "Show older weeks",
+    "loadingOlder": "Loading…",
+    "loading": "Loading new cases",
+    "errorTitle": "New cases didn't load",
+    "error": "We couldn't load the cases right now. Please try again later."
+  },
+  "chargeSheet": {
+    "filedWith": "Filed with",
+    "offence": "Offence",
+    "accused": "Accused",
+    "andOthers": "and others",
+    "accusedCount": "{{count}} people",
+    "claimedAmount": "Claimed amount (बिगो)",
+    "autoNote": "Filed with, offence, accused and claimed amount were extracted automatically from the transcript and may contain errors. The original document is authoritative."
+  },
+  "hiringBanner": {
+    "label": "Job opening",
+    "sentence": "We're hiring a Legal Researcher.",
+    "cta": "Learn more",
+    "dismiss": "Dismiss the job opening announcement"
   }
 }

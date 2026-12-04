@@ -147,7 +147,7 @@ export { archiveSearchMaxOffsetResults, archiveSearchPageSize } from "./archive-
 
 /** The tabs whose records carry a district and province. */
 export function hasSubjectGeography(type: ArchiveSearchType) {
-  return type === "courtcase" || type === "case" || type === "entity";
+  return type === "courtcase" || type === "case" || type === "entity" || type === "material";
 }
 
 export function readRecordType(searchParams: URLSearchParams): ArchiveSearchType {
@@ -264,14 +264,18 @@ export function readParams(
     // query text: with none, EVERY document scores identically (a constant 2.0),
     // so `relevance` degenerates to the `iri` tiebreaker and browse order comes
     // out alphabetical by slug — which is why `bara-hulak-…` used to lead.
-    // Browsing with no query shows the most recent first; the editorial weight
-    // ("featured") is the home page's order, still one pick away in Sort. A
+    // Browsing the Cases tab with no query is where the homepage's case count
+    // lands, so it opens on the homepage's own order: editorial weight
+    // ("featured"), series cards included, then newest. Other tabs browse the
+    // most recent first. Newest/Oldest/Title stay one pick away in Sort. A
     // typed query has real scores, so it sorts by relevance.
     sort: requestedSort && validSorts.has(requestedSort)
       ? requestedSort
       : q
         ? "relevance"
-        : "newest",
+        : selectedRecordType === "case"
+          ? "featured"
+          : "newest",
     page: Number.isFinite(page) && page > 0 ? page : 1,
     page_size: archiveSearchPageSize,
     // The /cases browse (Cases tab, no query text): a case series shows as ONE

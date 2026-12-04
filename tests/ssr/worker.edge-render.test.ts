@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Hippocratic-3.0
 import { describe, it, expect, vi } from 'vitest';
 
-import { renderEdgePage, type EdgeBundle } from '../../worker/edge-render';
+import { renderEdgeHome, renderEdgePage, type EdgeBundle } from '../../worker/edge-render';
 
 // renderEdgePage turns one render into a verdict the Worker can act on. The
 // cases that matter are the ones where caching the wrong thing for an hour is
@@ -33,6 +33,21 @@ function bundleWith(render: EdgeBundle['render']): EdgeBundle & {
 const CONFIG = { apiTimeoutMs: 4000, deadlineMs: 8000, token: 'tok' };
 
 describe('renderEdgePage', () => {
+  it('installs the edge throttle secret when configured, and clears it when not', async () => {
+    const setEdgeSecret = vi.fn();
+    const bundle = { ...bundleWith(vi.fn(async () => result())), setEdgeSecret };
+    await renderEdgePage(bundle, 'entity', 'person/x', '/entity/person/x', { ...CONFIG, edgeSecret: 'edge-s3cret' });
+    expect(setEdgeSecret).toHaveBeenLastCalledWith('edge-s3cret');
+    await renderEdgePage(bundle, 'entity', 'person/x', '/entity/person/x', CONFIG);
+    expect(setEdgeSecret).toHaveBeenLastCalledWith(null);
+  });
+
+  it('still renders with a bundle that has no setEdgeSecret export', async () => {
+    const bundle = bundleWith(vi.fn(async () => result()));
+    const outcome = await renderEdgePage(bundle, 'entity', 'person/x', '/entity/person/x', { ...CONFIG, edgeSecret: 'x' });
+    expect(outcome.kind).toBe('ok');
+  });
+
   it('renders into the template, in edge mode, with the timeout and token installed', async () => {
     const render = vi.fn(async () => result());
     const bundle = bundleWith(render);
@@ -76,6 +91,22 @@ describe('renderEdgePage', () => {
       result({ prefetch: { fulfilled: [], failed: [{ reason: 'API Error: No Case matches', status: 404 }] } }),
     );
     expect(await renderEdgePage(bundle, 'case', 'gone', '/case/gone', CONFIG)).toEqual({ kind: 'not_found' });
+  });
+
+  it('reports a 410 for a case as gone (a withdrawn case)', async () => {
+    const bundle = bundleWith(async () =>
+      result({ prefetch: { fulfilled: [], failed: [{ reason: 'API Error: withdrawn', status: 410 }] } }),
+    );
+    expect(await renderEdgePage(bundle, 'case', 'withdrawn', '/case/withdrawn/', CONFIG)).toEqual({ kind: 'gone' });
+  });
+
+  it('keeps a 410 for any other record as not found', async () => {
+    const bundle = bundleWith(async () =>
+      result({ prefetch: { fulfilled: [], failed: [{ reason: 'gone', status: 410 }] } }),
+    );
+    expect(await renderEdgePage(bundle, 'material', 'ag/10', '/material/ag/10', CONFIG)).toEqual({
+      kind: 'not_found',
+    });
   });
 
   it('reports an API timeout as a timeout, not an error', async () => {
@@ -169,5 +200,38 @@ describe('renderEdgePage', () => {
       }),
     );
     expect((await renderEdgePage(bundle, 'material', 'ag/10', '/material/ag/10', CONFIG)).kind).toBe('ok');
+  });
+});
+
+describe('renderEdgeHome', () => {
+  it('renders / in edge mode into the template, with no record tails', async () => {
+    const render = vi.fn(async () => result());
+    const outcome = await renderEdgeHome(bundleWith(render), CONFIG);
+    expect(outcome).toEqual({
+      kind: 'ok',
+      html: expect.stringContaining('<div id="root"><main>page</main></div>'),
+      tails: [],
+    });
+    expect(render).toHaveBeenCalledWith('/', undefined, { edge: true });
+  });
+
+  it('treats a 404 from a home query as an error, not a missing homepage', async () => {
+    const outcome = await renderEdgeHome(
+      bundleWith(async () => result({ prefetch: { fulfilled: [['statistics']], failed: [{ reason: 'nf', status: 404 }] } })),
+      CONFIG,
+    );
+    expect(outcome.kind).toBe('error');
+  });
+
+  it('refuses a homepage that prefetched nothing or rendered no title', async () => {
+    expect((await renderEdgeHome(bundleWith(async () => result({ prefetch: { fulfilled: [], failed: [] } })), CONFIG)).kind).toBe('error');
+    expect(
+      (
+        await renderEdgeHome(
+          bundleWith(async () => result({ helmetContext: { helmet: { title: { toString: () => '<title></title>' } } } })),
+          CONFIG,
+        )
+      ).kind,
+    ).toBe('error');
   });
 });

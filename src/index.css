@@ -660,6 +660,12 @@ All colors MUST be HSL.
   to { width: 100%; }
 }
 
+/* Homepage hiring strip (components/home/hiring-banner.tsx): index.html marks a
+   dismissed strip on <html> before first paint. */
+html[data-hiring-dismissed] .hiring-banner {
+  display: none;
+}
+
 /* Host-specific footer copy (src/lib/site-host.ts). Pre-rendered HTML carries
    both variants; index.html sets data-site="np" on jawafdehi.org.np before
    first paint. After the client renders, only one variant is in the DOM. */
@@ -731,6 +737,34 @@ html[data-site="np"] [data-site-variant="org"] {
   .record-scan {
     display: none;
   }
+}
+
+/* LightHero's diamond field (components/ui/light-hero.tsx). The shader fills
+   the hero box, so on a short hero (/new-cases, a form page) its warp shape
+   met the hero's bottom edge as a hard horizontal cut and looked sliced in
+   half. Fade it out toward the words (left) AND toward the hero's top and
+   bottom edges, so it always ends softly whatever the hero's height. */
+.light-hero-field {
+  -webkit-mask-image: linear-gradient(to left, #000 35%, transparent),
+    linear-gradient(to bottom, transparent 0%, #000 22%, #000 62%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to left, #000 35%, transparent),
+    linear-gradient(to bottom, transparent 0%, #000 22%, #000 62%, transparent 100%);
+  mask-composite: intersect;
+}
+
+/* /ai's rays hero (pages/Ai.tsx). Same reasoning as .light-hero-field: the
+   shader fills its box, so fade it on every edge it meets — top and bottom
+   so it never ends in a hard horizontal cut, right so it never ends in a
+   hard vertical one. The left is left alone; the navy gradient over the
+   copy column handles that side. */
+.ai-hero-rays {
+  -webkit-mask-image: linear-gradient(to right, #000 70%, transparent),
+    linear-gradient(to bottom, transparent 0%, #000 18%, #000 82%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, #000 70%, transparent),
+    linear-gradient(to bottom, transparent 0%, #000 18%, #000 82%, transparent 100%);
+  mask-composite: intersect;
 }
 
 /* <SiteOnly inline> (src/components/SiteOnly.tsx): a variant inside running

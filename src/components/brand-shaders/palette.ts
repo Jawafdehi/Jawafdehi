@@ -11,8 +11,10 @@
  * likhit, a wave dither that reads like ruled lines of text. mist: a soft
  * white mesh with a blush of crimson and a wash of pale blue, for light cards
  * (likhit's OCR setups). silk: the same three colours drawn as soft warped
- * streaks rather than mist's blobs, for the MCP page's light cards. */
-export type ShaderDesign = "diamond" | "diamondLight" | "grain" | "lines" | "mist" | "silk";
+ * streaks rather than mist's blobs, for the MCP page's light cards. rays:
+ * /ai — sparse, slow beams of light converging toward one point, like
+ * information flowing in from the archive; calm and sparse rather than busy. */
+export type ShaderDesign = "diamond" | "diamondLight" | "grain" | "lines" | "mist" | "rays" | "silk";
 
 /** Tints with no CSS token. */
 export const SHADER_TINTS = {
@@ -31,4 +33,6 @@ export const SHADER_TINTS = {
   blush: "#F8E1E5",
   /** mist's pale blue. */
   haze: "#DDE7F6",
+  /** rays' beam colour: the cream text colour, dimmed — light, not white. */
+  beam: "#B9C2D6",
 } as const;

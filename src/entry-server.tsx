@@ -10,7 +10,7 @@ import { registerEagerLegalBodies } from './pages/legal/bodies';
 import { EAGER_LEGAL_BODIES } from './pages/legal/eager-bodies';
 import { ThemeProvider } from './components/ThemeProvider';
 import './i18n/config';
-import { getCaseById, getStatistics } from './services/jds-api';
+import { getCaseById, getSourceDocumentStats, getStatistics } from './services/jds-api';
 import { searchArchive } from './services/search-api';
 import { crawlableListing } from './lib/crawlable-listing';
 import { readParams, readRecordType } from './utils/archive-search-params';
@@ -21,7 +21,9 @@ import { courtCaseIri, courtCaseRelatedCasesQuery, entityRelatedCasesQuery } fro
 import { getAllPages } from './services/datalake-api';
 import { http } from './services/http';
 import { documentSourcesQuery } from './lib/document-sources';
+import { seriesQuery } from './queries/series';
 import { reportPrefetch } from './lib/ssr-prefetch';
+import { apiErrorStatus, isApiJsonGone } from './lib/case-withdrawn';
 import type { PrefetchReport } from './lib/ssr-prefetch';
 
 // Re-exported so `scripts/pre-render.ts` can install the build's bearer token on
@@ -29,7 +31,7 @@ import type { PrefetchReport } from './lib/ssr-prefetch';
 // which carries its own copy of the axios client — reaching for the TypeScript
 // source instead would configure a different module instance and silently leave
 // every outgoing request anonymous. See services/prerender-auth.ts.
-export { setPrerenderToken } from './services/prerender-auth';
+export { setEdgeSecret, setPrerenderToken } from './services/prerender-auth';
 
 // The legal texts are lazy on the client but must render synchronously here,
 // or /privacy and /terms would pre-render empty (src/pages/legal/bodies.ts).
@@ -158,10 +160,13 @@ async function prefetch(
   // home hero, so prefetching here paints the KPI strip / sections server-side
   // instead of flashing empty until the client fetch resolves.
   if (/^\/data-quality\/?(?:[?#]|$)/.test(url)) {
-    // Plus the source catalogue its "where the evidence comes from" summary reads.
+    // Plus the source catalogue its "where the evidence comes from" summary reads,
+    // and the source-document figures (public / private for now), whose key must
+    // match components/data-quality/SourceDocuments.tsx.
     await Promise.allSettled([
       queryClient.prefetchQuery({ queryKey: ['statistics'], queryFn: getStatistics }),
       queryClient.prefetchQuery(documentSourcesQuery()),
+      queryClient.prefetchQuery({ queryKey: ['source-document-stats'], queryFn: getSourceDocumentStats }),
     ]);
     return;
   }
@@ -238,7 +243,58 @@ async function prefetch(
     const slug = decodeURIComponent(caseMatch[1]);
     await queryClient.prefetchQuery({
       queryKey: ['case', slug],
-      queryFn: () => getCaseById(slug),
+      queryFn: async () => {
+        try {
+          return await getCaseById(slug);
+        } catch (error) {
+          // A withdrawn case is the API's JSON 410, and the edge answers it with
+          // a 410 (worker/edge-render.ts). A 410 that is not the API's JSON (a
+          // proxy, an HTML error page) is no answer about this case: rethrown
+          // without a status it is an edge error, so the page is not turned
+          // into a noindexed "gone" over something that is not the archive.
+          if (apiErrorStatus(error) === 410 && !isApiJsonGone(error)) {
+            throw new Error('case answered a non-JSON 410; client render');
+          }
+          throw error;
+        }
+      },
+      ...transientRetry,
+    });
+    return;
+  }
+
+  // Case series page (/series/<slug>/), rendered at the edge like a case. The
+  // key is the page's own (seriesQuery: ['series', slug]) so SeriesDetail reads
+  // what this wrote; the data is the same API response getSeries returns.
+  //
+  // The fetch differs in one way: getSeries turns a 404 into `null` (the page's
+  // not-found state), which would leave a SUCCESSFUL query here and a page with
+  // no title — an edge error. Thrown instead, the 404 reaches reportPrefetch
+  // with its status, and the edge answers a real 404 (worker/edge-render.ts).
+  const seriesMatch = url.match(/^\/series\/([^/?#]+)/);
+  if (seriesMatch) {
+    const slug = decodeURIComponent(seriesMatch[1]);
+    await queryClient.prefetchQuery({
+      queryKey: seriesQuery(slug).queryKey,
+      queryFn: async () => {
+        try {
+          const res = await http.get(`/api/series/${encodeURIComponent(slug)}/`, { timeout: 10000 });
+          return res.data;
+        } catch (error) {
+          // The API's "no such series" is DRF's JSON 404. An API that predates
+          // the endpoint answers Django's HTML 404 for every slug instead: that
+          // is not an answer about this series, so it must not become a cached,
+          // noindexed 404. Rethrown without a status, it is an edge error and
+          // the Worker serves the client-rendered shell (never cached).
+          const response = (error as { response?: { status?: number; headers?: Record<string, unknown> } })
+            .response;
+          const contentType = String(response?.headers?.['content-type'] ?? '');
+          if (response?.status === 404 && !contentType.includes('json')) {
+            throw new Error('series endpoint missing on the API (non-JSON 404); client render');
+          }
+          throw error;
+        }
+      },
       ...transientRetry,
     });
     return;
@@ -347,9 +403,13 @@ async function prefetch(
       queryKey: ['datalake-courtcase', court, caseNumber],
       queryFn: async () => {
         // Core must load; hearings/entities degrade to [] (mirrors
-        // getCourtCaseFull so SSR and client agree on cache shape).
-        const core = await http.get(`${base}/`).then((r) => r.data);
-        const [hearings, entities] = await Promise.all([
+        // getCourtCaseFull so SSR and client agree on cache shape). All three
+        // are asked at once: the sub-resources do not depend on the core
+        // response, and waiting for it first added a whole API round trip to
+        // every cold render, enough to push a busy-API render past the edge
+        // deadline (a 503 to the crawler).
+        const [core, hearings, entities] = await Promise.all([
+          http.get(`${base}/`).then((r) => r.data),
           getAllPages((u, c) => http.get(u, c), `${base}/hearings`).catch(() => []),
           getAllPages((u, c) => http.get(u, c), `${base}/entities`).catch(() => []),
         ]);

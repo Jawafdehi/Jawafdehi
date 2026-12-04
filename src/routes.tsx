@@ -35,7 +35,8 @@ import OurTeam from "./pages/OurTeam";
 import Volunteer from "./pages/Volunteer";
 import OurProducts from "./pages/OurProducts";
 // Pre-rendered, so it must stay eager — see the split policy above.
-import Mcp from "./pages/Mcp";
+import Ai from "./pages/Ai";
+import { McpRedirect } from "@/components/McpRedirect";
 // Pre-rendered, so it must stay eager — see the split policy above.
 import Likhit from "./pages/Likhit";
 import WeeklyMeetings from "./pages/WeeklyMeetings";
@@ -45,6 +46,8 @@ import CaseDetail from "./pages/CaseDetail";
 import Feedback from "./pages/Feedback";
 import ReportCase from "./pages/ReportCase";
 import Updates from "./pages/Updates";
+// Pre-rendered, so it must stay eager — see the split policy above.
+import NewCases from "./pages/NewCases";
 // Pre-rendered, so it must stay eager — see the split policy above.
 import Blog from "./pages/Blog";
 import UpdateDetail from "./pages/UpdateDetail";
@@ -73,10 +76,14 @@ import DocumentPreviewPage from "./pages/DocumentPreviewPage";
 // longer REQUIRED here; it stays eager on the same first-paint grounds as
 // /case/:id.
 import EntityRecordProfile from "./pages/EntityRecordProfile";
+// Pre-rendered, so it must stay eager — see the split policy above. Its charts
+// are what made it lazy before: they now load through `lazyChart`
+// (src/components/charts/lazy.tsx), so this import adds the page's text and
+// tables to the initial payload, not recharts.
+import DataQuality from "./pages/DataQuality";
 
 // Lazily imported pages. These routes are not pre-rendered, so client-side code
 // splitting costs nothing at SEO/first-paint time and shrinks the entry chunk.
-const DataQuality = lazy(() => import("./pages/DataQuality"));
 const VolunteerApply = lazy(() => import("./pages/VolunteerApply"));
 // /author/:slug is NOT pre-rendered (scripts/pre-render.ts emits the static
 // routes, the case browse pages and the update slugs — no author pages), so per
@@ -85,12 +92,16 @@ const VolunteerApply = lazy(() => import("./pages/VolunteerApply"));
 const AuthorProfile = lazy(() => import("./pages/AuthorProfile"));
 const MaterialProfile = lazy(() => import("./pages/MaterialProfile"));
 const CourtCaseProfile = lazy(() => import("./pages/CourtCaseProfile"));
-// /series/:slug is client-rendered (not pre-rendered, not edge-rendered), so lazy.
+// /series/:slug is edge-rendered, not pre-rendered, so lazy is free: the
+// Worker's renderToReadableStream waits for the chunk, as for /material/*.
 const SeriesDetail = lazy(() => import("./pages/SeriesDetail"));
 const UpdatePreview = lazy(() => import("./pages/UpdatePreview"));
 const EmbedCaseCard = lazy(() => import("./pages/EmbedCaseCard"));
 const NewsletterUnsubscribe = lazy(() => import("./pages/NewsletterUnsubscribe"));
 const NewsletterConfirmed = lazy(() => import("./pages/NewsletterConfirmed"));
+// Public consultation on draft laws: client-rendered, so lazy (see the split
+// policy). One boundary for every /consultations route; see ConsultationsPage.
+const ConsultationsPage = lazy(() => import("./pages/ConsultationsPage"));
 
 // The /admin/* subtree — admin CRUD forms and casework pages — lives behind this
 // single lazy boundary. /admin is auth-gated and never pre-rendered, so none of it
@@ -143,6 +154,7 @@ export const ROUTE_ELEMENTS: Record<RoutePath, ReactElement> = {
   "/openhouse": <OpenHouse />,
   "/blog": <Blog />,
   "/updates": <Updates />,
+  "/new-cases": <NewCases />,
   "/updates/preview": <UpdatePreview />,
   "/updates/product/:id": <WhatsNewPost />,
   "/updates/:slug": <UpdateDetail />,
@@ -158,7 +170,9 @@ export const ROUTE_ELEMENTS: Record<RoutePath, ReactElement> = {
   "/volunteer/apply": <VolunteerApply />,
   "/donate": <Donate />,
   "/products": <OurProducts />,
-  "/mcp": <Mcp />,
+  "/ai": <Ai />,
+  // Moved to /ai; the edge answers /mcp with a 302 (worker.ts).
+  "/mcp": <McpRedirect />,
   // Folded into Updates & News: the changelog is its "Product updates" filter.
   "/whats-new": <WhatsNewRedirect />,
   "/likhit": <Likhit />,
@@ -167,11 +181,16 @@ export const ROUTE_ELEMENTS: Record<RoutePath, ReactElement> = {
   "/terms": <TermsOfService />,
   "/newsletter/confirmed": <NewsletterConfirmed />,
   "/newsletter/unsubscribe/:token": <NewsletterUnsubscribe />,
+  "/consultations": <ConsultationsPage view="list" />,
+  "/consultations/callback": <ConsultationsPage view="callback" />,
+  "/consultations/:slug": <ConsultationsPage view="detail" />,
+  "/consultations/:slug/jawafdehi-analysis": <ConsultationsPage view="analysis" />,
+  "/consultations/:slug/issues": <ConsultationsPage view="issues" />,
   "/donate/cancel": <PaymentCancelled />,
   "/donate/success": <PaymentSuccess />,
 
   // Redirects to a canonical home.
-  "/entities": <Navigate to="/search/?type=entity" replace />,
+  "/entities": <ArchiveRedirect type="entity" />,
   "/information": <Navigate to="/faq/" replace />,
   "/moderation": <Navigate to="/admin/moderation" replace />,
   // The case and court-case browse pages folded into /search.

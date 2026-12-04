@@ -1,10 +1,10 @@
 import { useTranslation } from "react-i18next";
-import { Gavel, Landmark } from "@/components/icons";
+import { AlertTriangle, Gavel, Landmark } from "@/components/icons";
 
 import { AnimatedCount } from "@/components/ui/animated-count";
-import { compactCountParts, formatCompactCount } from "@/utils/number";
+import { compactCountParts, formatCompactCount, formatCount } from "@/utils/number";
 import type { DataLakeMetrics } from "@/types/jds";
-import { bsYearRows } from "@/lib/data-quality";
+import { bsYearRows, futureBsYears } from "@/lib/data-quality";
 import { CourtYearMatrix } from "./CourtYearMatrix";
 import { CourtYearTrend } from "./CourtYearTrend";
 
@@ -42,6 +42,32 @@ function ScaleValue({ value }: Readonly<{ value: number }>) {
       duration={1.2}
       language={i18n.language}
     />
+  );
+}
+
+/**
+ * Court records whose register gives a filing year after this one (BS 2680,
+ * 2981: typos in the court's own register). The charts leave them out; this
+ * line says so, so the impossible year is flagged rather than plotted as fact.
+ * The stored date stays as the court wrote it.
+ */
+function FutureYearNote({ ngm }: { ngm?: DataLakeMetrics }) {
+  const { t, i18n } = useTranslation();
+  const future = futureBsYears(ngm?.by_year);
+  if (!future.length) return null;
+  const count = future.reduce((sum, row) => sum + row.count, 0);
+  const years = future.map((row) => formatCount(row.bs_year, { useGrouping: false }, i18n.language)).join(", ");
+  return (
+    <p className="mt-3 flex items-start gap-2 text-sm leading-6 text-muted-foreground">
+      <AlertTriangle aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 text-tone-amber" />
+      <span>
+        {t("dataQuality.courtCases.futureYears", {
+          count,
+          n: formatCount(count, undefined, i18n.language),
+          years,
+        })}
+      </span>
+    </p>
   );
 }
 
@@ -93,6 +119,7 @@ export function EvidenceBackbone({ ngm }: { ngm?: DataLakeMetrics }) {
             )}
           </p>
           <CourtYearTrend ngm={ngm} />
+          <FutureYearNote ngm={ngm} />
         </div>
       ) : null}
 

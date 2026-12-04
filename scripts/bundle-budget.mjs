@@ -381,7 +381,29 @@ const DIR = arg("dir", "dist/client");
 // Merging main's 674_700 ratchet (above) into the redesign keeps the redesign's
 // own line: main's legal-page savings land on both, and the redesign's extra
 // first-paint weight (shaders, Inter, the record hero) is what 692_000 covers.
-const MAX_INITIAL_JS_GZIP = 692_000;
+//
+// 2026-12-03: 692_000 → 692_300 for /consultations (public comment on draft
+// laws). Measured locally, same machine and command for both sides: main
+// (b767f3b) builds to 691,984 bytes gzip, 16 under the line, and the branch to
+// 692,229, so the feature costs 245 bytes: +236 in index-*.js, +9 in query-*.js,
+// every other initial chunk byte-identical. What is left in the shell is the
+// floor for any new route: three SITE_ROUTES rows, three ROUTE_ELEMENTS entries
+// and ONE lazy() stub (the three pages share a single boundary,
+// pages/ConsultationsPage.tsx). The pages, the public OIDC client and the
+// `consultations.*` strings (src/i18n/lazy/) are all deferred. Re-read the CI
+// number before merging, per the note above about local vs CI gzip.
+//
+// 2026-12-04: 692_300 → 693_300. main went red on this check with #581
+// (signed-out consultation comments): CI run 47216001251 on 5a6f7ca2 is "over
+// the 676.1 KB limit by 0.0 KB", and locally main builds to 692,304 bytes, 4
+// over. The consultation issues page (#582) adds 27 more, 692,331 locally: one
+// SITE_ROUTES row and one ROUTE_ELEMENTS entry, the floor for a route. Its page,
+// form and strings ride the existing ConsultationsPage lazy chunk. A 27-byte
+// route cannot be trimmed below zero headroom, so the line moves.
+//
+// 693_300 leaves ~970 bytes over the measured branch, matching the headroom the
+// entries above leave.
+const MAX_INITIAL_JS_GZIP = 693_300;
 const GOAL_INITIAL_JS_GZIP = 350_000;
 
 // Packages that must not be in the initial payload, with a marker string that

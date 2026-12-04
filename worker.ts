@@ -22,16 +22,19 @@ import {
   type MaterialMetaSource,
 } from './src/lib/material-meta';
 import { JAWAFDEHI_WEEKLY_SERIES } from './src/config/constants';
-import { archiveSearchUrl, retiredBrowseType } from './src/lib/archive-redirect';
+import { archiveSearchUrl, materialsFolderUrl, retiredBrowseType } from './src/lib/archive-redirect';
+import { mcpRedirectTarget } from './src/lib/ai-platforms';
 import {
   AUTHOR_CARD_HEIGHT,
   AUTHOR_CARD_WIDTH,
   SITE_NAME,
   SITE_URL,
   SOCIAL_IMAGE_URL,
+  RECORD_CARD_SLUG,
   authorCardUrl,
   buildHeadTags,
   caseMetaDescription,
+  caseShareImage,
   caseMetaTitle,
   escapeHtml,
   previewImageUrl,
@@ -41,17 +44,20 @@ import {
 } from './src/utils/seo';
 import { edgeApiTokenNoWait } from './worker/api-token';
 import { bundle as edgeBundle } from './worker/edge-bundle';
+import { shareCardForPath } from './src/lib/consultations/share-cards';
 import {
   CACHE_CONTROL_BROWSER,
   CACHE_CONTROL_FALLBACK,
   EDGE_CDN_CACHE_CONTROL,
+  HOME_CACHE_TAG,
+  HOME_CDN_CACHE_CONTROL,
   edgeKindForRoute,
   pageTags,
   parsePurgeBody,
   routeTail,
   verifyPurgeSignature,
 } from './worker/edge-cache';
-import { renderEdgeListing, renderEdgePage } from './worker/edge-render';
+import { renderEdgeHome, renderEdgeListing, renderEdgePage } from './worker/edge-render';
 import { crawlableListing, listingPath } from './src/lib/crawlable-listing';
 import {
   API_ORIGIN,
@@ -60,7 +66,7 @@ import {
   SITEMAP_FETCH_TIMEOUT_MS,
   sitemapUpstreamPath,
   withCanonicalSlashes,
-  withSiteSitemap,
+  withSiteSitemaps,
 } from './worker/sitemap';
 
 interface Env {
@@ -78,6 +84,12 @@ interface Env {
   EDGE_API_CLIENT_ID?: string;
   /** Secret, as above. */
   EDGE_API_CLIENT_SECRET?: string;
+  /**
+   * Secret: sent as X-Jawafdehi-Edge-Secret on render API calls so the API
+   * counts the Worker in its own `edge` throttle bucket (EDGE_SSR_SECRET there).
+   * Optional: unset = renders are counted by the Worker's egress address.
+   */
+  EDGE_SSR_API_SECRET?: string;
   /** Secret: HMAC key the API signs /_cache/purge requests with. Unset = purge route off. */
   CACHE_PURGE_SECRET?: string;
 }
@@ -137,12 +149,14 @@ function securityHeaders(): Record<string, string> {
   //   frame-src   — zeffy.com, the /donate donation form (components/donate/pay-card).
   //                 There was no frame-src at all, so it fell through to
   //                 `default-src 'self'` and the donation dialog would have opened
-  //                 on a blocked frame. Scoped to that one host: nothing else on
-  //                 this site frames a third party.
+  //                 on a blocked frame. Also youtube-nocookie.com: the /ai demo
+  //                 videos' player, framed only after a reader presses play
+  //                 (components/ui/lite-youtube). Posters come from
+  //                 i.ytimg.com, already covered by img-src https:.
   // Without these the SPA loads gtag/Sentry/RUM but the browser blocks every
   // request, so analytics silently record nothing and prod errors never reach Sentry.
   return {
-    'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: https:; font-src 'self' https://fonts.gstatic.com; frame-src 'self' https://www.zeffy.com; connect-src 'self' https://api.jawafdehi.org https://portal.jawafdehi.org https://jawafdehi.org https://nes.jawafdehi.org https://auth.jawafdehi.org https://*.ingest.de.sentry.io https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://cloudflareinsights.com; worker-src 'self' blob:;",
+    'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: https:; font-src 'self' https://fonts.gstatic.com; frame-src 'self' https://www.zeffy.com https://www.youtube-nocookie.com; connect-src 'self' https://api.jawafdehi.org https://portal.jawafdehi.org https://jawafdehi.org https://nes.jawafdehi.org https://auth.jawafdehi.org https://*.ingest.de.sentry.io https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://cloudflareinsights.com; worker-src 'self' blob:;",
     'X-Frame-Options': 'DENY',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
@@ -552,7 +566,7 @@ function metaHtmlResponse(html: string, cacheControl = 'public, max-age=300'): R
 // The SPA shell at 404. Used when the API positively reports that a detail
 // record does not exist — a renamed case slug, a deleted article. React Router
 // renders NotFound from this body; only the status line differs. 410 for a URL
-// that is gone for good (legacy numeric entity pages).
+// that is gone for good (legacy numeric entity pages, withdrawn cases).
 async function notFoundShellResponse(request: Request, env: Env, status: 404 | 410 = 404): Promise<Response | null> {
   const indexHtml = await fetchIndexHtml(request, env);
   if (!indexHtml) return null;
@@ -583,6 +597,12 @@ async function handleCaseMetaFallback(
   // Case slugs get renamed, and the old URL stays in circulation. The API
   // saying 404 is a positive answer, unlike a timeout.
   if (apiResponse.status === 404) return notFoundShellResponse(request, env);
+  // A withdrawn case (published once, then closed): the API's JSON 410. Gone
+  // for good, so crawlers drop it rather than retry a 404. Only the API's own
+  // JSON answer counts; a 410 from anything else is an error like a 5xx.
+  if (apiResponse.status === 410 && (apiResponse.headers.get('Content-Type') ?? '').includes('json')) {
+    return notFoundShellResponse(request, env, 410);
+  }
   if (!apiResponse.ok) return null;
 
   let caseData: Record<string, unknown>;
@@ -613,10 +633,20 @@ async function handleCaseMetaFallback(
   // pre-rendered copy lives at, or the same case advertises two canonicals
   // depending on which path served it.
   const canonicalUrl = `${SITE_URL}/case/${encodeURIComponent(canonicalSlug)}/`;
-  const imageUrl =
-    previewImageUrl(caseData.banner_url as string | null | undefined, MEDIA_BASE) ||
-    previewImageUrl(caseData.thumbnail_url as string | null | undefined, MEDIA_BASE) ||
-    SOCIAL_IMAGE_URL;
+  // Shared with CaseDetail.tsx: the composed card for a published case, the
+  // case's own picture otherwise (see caseShareImage).
+  const shareImage = caseShareImage(
+    {
+      slug: canonicalSlug,
+      state: typeof caseData.state === 'string' ? caseData.state : null,
+      updated_at: typeof caseData.updated_at === 'string' ? caseData.updated_at : null,
+      banner_url: caseData.banner_url as string | null | undefined,
+      thumbnail_url: caseData.thumbnail_url as string | null | undefined,
+      banner: caseData.banner as { src?: string | null } | null | undefined,
+      thumbnail: caseData.thumbnail as { src?: string | null } | null | undefined,
+    },
+    MEDIA_BASE,
+  );
 
   const indexHtml = await fetchIndexHtml(request, env);
   if (!indexHtml) return null;
@@ -630,7 +660,9 @@ async function handleCaseMetaFallback(
     }),
     description,
     canonicalUrl,
-    imageUrl,
+    imageUrl: shareImage.imageUrl,
+    imageWidth: shareImage.imageWidth,
+    imageHeight: shareImage.imageHeight,
     imageAlt: titleRaw,
     type: 'article',
     publishedTime: typeof caseData.created_at === 'string' ? caseData.created_at : null,
@@ -894,7 +926,33 @@ async function handleMaterialCard(request: Request, tail: string): Promise<Respo
   );
 }
 
-// Shared by both cards: edge-cached for a day on success, the static banner on
+// A case's or a series' composed share card, proxied as the author card is.
+// The `?v=` the page puts on the URL only makes it a new URL for scrapers when
+// the record changes; the API call drops it (the API keys its own cache on
+// updated_at), while the Worker's cache keeps it, so a changed record does not
+// wait out the day.
+async function handleRecordCard(
+  request: Request,
+  kind: 'case' | 'series',
+  rawSlug: string,
+): Promise<Response> {
+  let slug = '';
+  try {
+    slug = decodeURIComponent(rawSlug);
+  } catch {
+    slug = '';
+  }
+  if (!RECORD_CARD_SLUG.test(slug)) {
+    return new Response(null, {
+      status: 302,
+      headers: { Location: SOCIAL_IMAGE_URL, 'Cache-Control': 'no-store' },
+    });
+  }
+  const collection = kind === 'case' ? 'cases' : 'series';
+  return handleComposedCard(request, `${JDS_API_BASE}/${collection}/${slug}/og-card.jpg`);
+}
+
+// Shared by every card: edge-cached for a day on success, the static banner on
 // any failure.
 async function handleComposedCard(request: Request, upstreamUrl: string): Promise<Response> {
   const cache = caches.default;
@@ -991,11 +1049,40 @@ async function handleAuthorMetaFallback(
   return metaHtmlResponse(injectHeadMeta(indexHtml, metaTags));
 }
 
+// Client-rendered pages with a share card of their own: the public consultation
+// pages (src/data/consultation-cards.json). They are never
+// pre-rendered, so without this a crawler got the stripped shell (title
+// "Jawafdehi", the site banner) and every shared consultation link looked the
+// same. The card, title and description are static, so no API call is needed.
+async function handleShareCardMetaFallback(
+  request: Request,
+  env: Env,
+  path: string,
+): Promise<Response | null> {
+  const card = shareCardForPath(path);
+  if (!card) return null;
+  const indexHtml = await fetchIndexHtml(request, env);
+  if (!indexHtml) return null;
+  const metaTags = buildMetaTags({
+    title: card.share.title,
+    description: truncateMeta(card.share.description),
+    // Trailing slash, as the pages' own <Seo> writes it.
+    canonicalUrl: `${SITE_URL}/${card.path}/`,
+    imageUrl: card.imageUrl,
+    imageAlt: card.imageAlt,
+    imageWidth: card.imageWidth,
+    imageHeight: card.imageHeight,
+    type: 'website',
+  });
+  return metaHtmlResponse(injectHeadMeta(indexHtml, metaTags));
+}
+
 // --------------------------------------------------------------------------
 // Edge SSR: record pages rendered on request, cached by Workers Cache
 //
-// /case/*, /entity/*, /material/* and /courtcase/* are rendered here from the
-// API when no pre-rendered file exists, so a crawler and a first paint get the
+// /case/*, /entity/*, /material/*, /courtcase/* and /series/* are rendered
+// here from the API when no pre-rendered file exists, as are the homepage and
+// the crawlable /search listings, so a crawler and a first paint get the
 // whole page, not a shell. The rendering happens in the EdgePages entrypoint,
 // and ONLY there, because that entrypoint is the one wrangler.toml puts Workers
 // Cache in front of. This default entrypoint stays uncached on purpose (it
@@ -1014,11 +1101,19 @@ async function handleAuthorMetaFallback(
 // 10 ms. Workers Paid bills CPU time only, never time spent waiting on the API.
 // --------------------------------------------------------------------------
 
-const DEFAULT_EDGE_API_TIMEOUT_MS = 4000;
-const DEFAULT_EDGE_DEADLINE_MS = 8000;
-// After a render timed out, the meta fallback's own API call gets this long:
-// the API has just failed to answer once, so do not wait another 4 s on it.
-const FALLBACK_AFTER_TIMEOUT_MS = 1500;
+// Sized for a cold page on a busy API, not for the median. A page nobody has
+// rendered yet has no cached copy to fall back to, so a timed-out render ends as
+// a 503 to the crawler. Measured 2026-11-30: the API answers an edge court-case
+// read in ~180 ms (p50) and ~0.9 s (p99), but while a rollout or CPU-heavy share
+// cards share the pods a single read took 2.0-3.4 s server-side, past the old
+// 4 s per-call budget once transit is added, and ~5% of cold court-case pages
+// 503'd. Crawlers wait; a reader waits only on a cold page during that window.
+const DEFAULT_EDGE_API_TIMEOUT_MS = 7000;
+const DEFAULT_EDGE_DEADLINE_MS = 12000;
+// After a render timed out, the meta fallback's own API call gets this long. It
+// is the last chance to answer 200 instead of 503, so it gets a real budget, but
+// less than a render: the API has just failed to answer once.
+const FALLBACK_AFTER_TIMEOUT_MS = 4000;
 // Retry-After on a record page served with no record data (see the 503 below).
 const RECORD_UNAVAILABLE_RETRY_AFTER_SECONDS = 120;
 // Purge bodies are a list of at most 100 short tags.
@@ -1052,6 +1147,7 @@ async function handleListingRender(url: URL, env: Env, ctx?: WorkerContext): Pro
     apiTimeoutMs: positiveInt(env.EDGE_SSR_API_TIMEOUT_MS, DEFAULT_EDGE_API_TIMEOUT_MS),
     deadlineMs: positiveInt(env.EDGE_SSR_DEADLINE_MS, DEFAULT_EDGE_DEADLINE_MS),
     token: edgeApiTokenNoWait(env, ctx?.waitUntil ? (p) => ctx.waitUntil?.(p) : undefined),
+    edgeSecret: env.EDGE_SSR_API_SECRET?.trim() || null,
   });
   if (outcome.kind === 'ok') {
     return new Response(outcome.html, {
@@ -1071,6 +1167,35 @@ async function handleListingRender(url: URL, env: Env, ctx?: WorkerContext): Pro
   return edgeMarker(outcome.kind === 'timeout' ? 504 : 503, outcome.kind === 'timeout' ? 'timeout' : 'error', reason);
 }
 
+// Render the homepage for EdgePages. A 200 is cached for five minutes at the
+// edge (HOME_CDN_CACHE_CONTROL): nothing purges `/` when a case is published,
+// so the short TTL is the freshness mechanism. Anything else is a no-store
+// marker, so the cache keeps its last good copy and the gateway falls back to
+// the pre-rendered page.
+async function handleHomeRender(env: Env, ctx?: WorkerContext): Promise<Response> {
+  const outcome = await renderEdgeHome(edgeBundle, {
+    apiTimeoutMs: positiveInt(env.EDGE_SSR_API_TIMEOUT_MS, DEFAULT_EDGE_API_TIMEOUT_MS),
+    deadlineMs: positiveInt(env.EDGE_SSR_DEADLINE_MS, DEFAULT_EDGE_DEADLINE_MS),
+    token: edgeApiTokenNoWait(env, ctx?.waitUntil ? (p) => ctx.waitUntil?.(p) : undefined),
+    edgeSecret: env.EDGE_SSR_API_SECRET?.trim() || null,
+  });
+  if (outcome.kind === 'ok') {
+    return new Response(outcome.html, {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': CACHE_CONTROL_BROWSER,
+        'Cloudflare-CDN-Cache-Control': HOME_CDN_CACHE_CONTROL,
+        'Cache-Tag': HOME_CACHE_TAG,
+        'X-Edge-SSR': 'render',
+      },
+    });
+  }
+  const reason = 'reason' in outcome ? outcome.reason : outcome.kind;
+  console.warn('[edge-ssr] homepage not rendered', reason);
+  return edgeMarker(outcome.kind === 'timeout' ? 504 : 503, outcome.kind === 'timeout' ? 'timeout' : 'error', reason);
+}
+
 // The cached side. Everything this returns with a 200 or a 301 is stored by
 // Workers Cache under the request's path (the host is NOT part of the key:
 // jawafdehi.org and jawafdehi.org.np share one copy, which is why nothing here
@@ -1083,6 +1208,10 @@ async function handleEdgePageRequest(request: Request, env: Env, ctx?: WorkerCon
   }
   const sitemapPath = sitemapUpstreamPath(url.pathname, url.search);
   if (sitemapPath) return handleSitemap(sitemapPath);
+
+  // The homepage. The gateway forwards it without its query string, so this is
+  // one cache entry however `/` was linked.
+  if (url.pathname === '/') return handleHomeRender(env, ctx);
 
   // A crawlable search listing. The inner request already carries the
   // normalised listingPath, so the cache keys one copy per (type, page).
@@ -1102,6 +1231,7 @@ async function handleEdgePageRequest(request: Request, env: Env, ctx?: WorkerCon
     deadlineMs: positiveInt(env.EDGE_SSR_DEADLINE_MS, DEFAULT_EDGE_DEADLINE_MS),
     // Never wait on a token mint: see edgeApiTokenNoWait.
     token: edgeApiTokenNoWait(env, ctx?.waitUntil ? (p) => ctx.waitUntil?.(p) : undefined),
+    edgeSecret: env.EDGE_SSR_API_SECRET?.trim() || null,
   });
 
   switch (outcome.kind) {
@@ -1129,6 +1259,10 @@ async function handleEdgePageRequest(request: Request, env: Env, ctx?: WorkerCon
       });
     case 'not_found':
       return edgeMarker(404, 'not-found');
+    case 'gone':
+      // No-store like the 404 marker: the gateway turns it into the 410 shell
+      // (serveEdgePage), and nothing about a withdrawn case is cached here.
+      return edgeMarker(410, 'gone');
     case 'timeout':
       console.warn('[edge-ssr] render timed out', url.pathname, outcome.reason);
       return edgeMarker(504, 'timeout', outcome.reason);
@@ -1172,7 +1306,7 @@ async function handleSitemap(upstreamPath: string): Promise<Response> {
     return edgeMarker(503, 'error', `sitemap upstream ${upstream?.status ?? 'timeout'}`);
   }
   let body = withCanonicalSlashes(await upstream.text());
-  if (upstreamPath.startsWith('/sitemap.xml')) body = withSiteSitemap(body);
+  if (upstreamPath.startsWith('/sitemap.xml')) body = withSiteSitemaps(body);
   return new Response(body, {
     status: 200,
     headers: {
@@ -1267,6 +1401,10 @@ async function serveEdgePage(
     const notFound = await notFoundShellResponse(request, env);
     if (notFound) return { response: notFound };
   }
+  if (res.status === 410 && marker === 'gone') {
+    const gone = await notFoundShellResponse(request, env, 410);
+    if (gone) return { response: gone };
+  }
   if (marker === 'timeout') {
     return {
       fallback: { timeoutMs: FALLBACK_AFTER_TIMEOUT_MS, cacheControl: CACHE_CONTROL_FALLBACK },
@@ -1312,6 +1450,19 @@ export default {
         return new Response('Method Not Allowed', { status: 405 });
       }
       return handleAuthorCard(request, decodeURIComponent(authorCardMatch[1]));
+    }
+
+    // Case and series share cards (the record's picture with its title over
+    // it), proxied like the author card. The slug is checked against Django's
+    // <slug:slug> before it becomes an API path, so `..` cannot normalise into
+    // another endpoint; a bad one gets the banner, since it is still an
+    // og:image URL and an unfurler shown a non-image shows nothing.
+    const recordCardMatch = endpoint.match(/^\/assets\/og\/(case|series)\/([^/]+)\.jpg$/);
+    if (recordCardMatch) {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+      return handleRecordCard(request, recordCardMatch[1] as 'case' | 'series', recordCardMatch[2]);
     }
 
     // Document share cards, matched here for the same reason the author card
@@ -1404,6 +1555,49 @@ export default {
         headers: {
           'Location': archiveSearchUrl(retiredType, url.search),
           'Cache-Control': 'public, max-age=86400',
+          ...secHeaders,
+        },
+      });
+    }
+
+    // /information duplicated the FAQ and redirects there. The SPA's own
+    // <Navigate> only runs in a browser, so crawlers got a title-less 200 shell
+    // (Search Console: "Alternate page with proper canonical"); a 301 at the
+    // edge says the page moved.
+    if (endpoint === '/information') {
+      return new Response(null, {
+        status: 301,
+        headers: {
+          'Location': '/faq/',
+          'Cache-Control': 'public, max-age=86400',
+          ...secHeaders,
+        },
+      });
+    }
+
+    // A materials folder typed as an address (/materials/nrna/) → the folder
+    // browser opened on it. 302, not 301: folders are the registry's to add,
+    // rename and move, so the mapping must not be cached for good.
+    const folderUrl = materialsFolderUrl(endpoint);
+    if (folderUrl) {
+      return new Response(null, {
+        status: 302,
+        headers: {
+          'Location': folderUrl,
+          'Cache-Control': 'public, max-age=3600',
+          ...secHeaders,
+        },
+      });
+    }
+
+    // The "connect your AI" page moved from /mcp to /ai. 302, not 301, while
+    // the new page is fresh: the query string (e.g. ?platform=) rides along.
+    if (endpoint === '/mcp') {
+      return new Response(null, {
+        status: 302,
+        headers: {
+          'Location': mcpRedirectTarget(url.search),
+          'Cache-Control': 'public, max-age=3600',
           ...secHeaders,
         },
       });
@@ -1537,8 +1731,8 @@ export default {
     }
 
     // Sitemaps come from the API through the cached EdgePages entrypoint.
-    // /sitemap-site.xml, the site's own pages, is a static asset and never
-    // reaches here: the assets binding answers first.
+    // /sitemap-site.xml and /sitemap-news.xml, the site's own pages and posts,
+    // are static assets and never reach here: the assets binding answers first.
     const sitemapPath = sitemapUpstreamPath(path, url.search);
     if (sitemapPath && (request.method === 'GET' || request.method === 'HEAD')) {
       const inner = new Request(new URL(sitemapPath, url.origin).toString(), {
@@ -1557,6 +1751,48 @@ export default {
         status: res.status === 404 ? 404 : 503,
         headers: { 'Cache-Control': 'no-store', 'Retry-After': '300', 'Content-Type': 'text/plain' },
       });
+    }
+
+    // The homepage, rendered at the edge AHEAD of the assets binding
+    // (wrangler.toml run_worker_first lists "/"). The build pre-renders it to
+    // dist/index.html, and the binding served that file for every request to /
+    // until the next deploy, so its cards and counts were as old as the last
+    // build and a CDN purge changed nothing. Forwarded with no query string
+    // (utm_*, fbclid would split the cache) and no incoming headers (Cookie or
+    // Authorization would make the cache BYPASS).
+    //
+    // On any failure the pre-rendered page still goes out, as a 200: unlike a
+    // /search listing it is a complete, valid homepage, only older. no-store,
+    // so neither a browser nor a CDN keeps the older copy.
+    if (path === '/' && edgeSsrEnabled(env) && (request.method === 'GET' || request.method === 'HEAD')) {
+      const inner = new Request(new URL('/', url.origin).toString(), {
+        method: request.method,
+        headers: { Accept: 'text/html' },
+        redirect: 'manual',
+      });
+      let res: Response | null = null;
+      try {
+        res = ctx?.exports?.EdgePages
+          ? await ctx.exports.EdgePages.fetch(inner)
+          : await handleEdgePageRequest(inner, env, ctx);
+      } catch (err) {
+        console.warn('[edge-ssr] homepage call failed', String((err as Error)?.message ?? err));
+      }
+      if (res?.status === 200) {
+        const response = new Response(res.body, res);
+        for (const name of EDGE_INTERNAL_HEADERS) response.headers.delete(name);
+        for (const [key, value] of Object.entries(secHeaders)) response.headers.set(key, value);
+        return response;
+      }
+      const prerendered = await env.ASSETS.fetch(request);
+      if (prerendered.ok || prerendered.status === 304) {
+        const response = new Response(prerendered.body, prerendered);
+        for (const [key, value] of Object.entries(secHeaders)) response.headers.set(key, value);
+        response.headers.set('Cache-Control', 'no-store');
+        response.headers.set('X-Edge-SSR', res?.headers.get('X-Edge-SSR') || 'error');
+        return response;
+      }
+      // No pre-rendered page either: carry on to the normal path below.
     }
 
     // Crawlable search listings, rendered at the edge AHEAD of the assets
@@ -1670,6 +1906,11 @@ export default {
     if (matched?.path === '/material/*' && matched.params['*']) {
       const metaResponse = await handleMaterialMetaFallback(request, env, matched.params['*'], fallback);
       if (metaResponse) return markFallback(metaResponse);
+    }
+
+    if (matched?.path === '/consultations/:slug' || matched?.path === '/consultations/:slug/jawafdehi-analysis') {
+      const metaResponse = await handleShareCardMetaFallback(request, env, path);
+      if (metaResponse) return metaResponse;
     }
 
     const indexRequest = new Request(new URL('/', request.url).toString(), { method: 'GET' });

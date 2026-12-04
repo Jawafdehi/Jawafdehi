@@ -122,6 +122,7 @@ describe('the admin panel is served but never indexed', () => {
       '/updates/preview': '/updates/preview',
       '/moderation': '/moderation',
       '/volunteer/apply': '/volunteer/apply',
+      '/consultations/callback': '/consultations/callback',
     };
     for (const pattern of marked) {
       const path = sample[pattern];

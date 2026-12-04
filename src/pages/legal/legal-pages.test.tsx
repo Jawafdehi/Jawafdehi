@@ -90,6 +90,22 @@ describe("legal pages name the Nepal company, on both sites and in both language
   });
 });
 
+describe("the ChatGPT plugin publisher", () => {
+  // OpenAI's directory lists the US Inc as publisher; the pages must say so
+  // while keeping the Nepal company as operator and controller.
+  for (const language of LANGUAGES) {
+    for (const site of SITES) {
+      it.each(["privacy", "terms"] as const)(`%s · ${language} · ${site}`, (page) => {
+        state.language = language;
+        state.variant = site;
+        const text = textOf(page);
+        expect(text).toMatch(/published by Jawafdehi Initiative Inc\.|Jawafdehi Initiative Inc\. ले प्रकाशन गरेको हो/);
+        expect(text).toMatch(/ChatGPT/);
+      });
+    }
+  }
+});
+
 describe("per-site differences", () => {
   it.each(LANGUAGES)("the US donation line is on jawafdehi.org only (%s)", (language) => {
     state.language = language;

@@ -16,8 +16,8 @@ describe("featuredCasesQuery", () => {
   it("asks the search API for the editorial-weight order", async () => {
     // `sort` is a server-side ChoiceField, so this string is a contract with the
     // API's ALL_SORTS, not a local preference: the home page is the curated
-    // shelf ("featured" = weight, then newest), while the archive search is
-    // where cases browse newest first. A typo is a 400 that leaves the section
+    // shelf ("featured" = weight, then newest), as is the /search/?type=case
+    // browse the homepage's case count links to. A typo is a 400 that leaves the section
     // on its skeleton.
     await featuredCasesQuery().queryFn();
 

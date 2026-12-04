@@ -2,10 +2,17 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 
 import worker from '../../worker';
-import { sitemapUpstreamPath, withCanonicalSlashes, withSiteSitemap } from '../../worker/sitemap';
+import {
+  NEWS_SITEMAP_LOC,
+  SITE_SITEMAP_LOC,
+  sitemapUpstreamPath,
+  withCanonicalSlashes,
+  withSiteSitemaps,
+} from '../../worker/sitemap';
 
-// jawafdehi.org/sitemap*.xml is the API's sitemap, proxied and cached, plus the
-// site's own /sitemap-site.xml (a static asset) added to the index.
+// jawafdehi.org/sitemap*.xml is the API's sitemap, proxied and cached, with the
+// site's own /sitemap-site.xml and /sitemap-news.xml (static assets) put at the
+// head of the index.
 
 const API_INDEX =
   '<?xml version="1.0" encoding="UTF-8"?>\n' +
@@ -47,6 +54,7 @@ describe('sitemapUpstreamPath', () => {
 
   it('leaves the static site sitemap and anything else alone', () => {
     expect(sitemapUpstreamPath('/sitemap-site.xml', '')).toBeNull();
+    expect(sitemapUpstreamPath('/sitemap-news.xml', '')).toBeNull();
     expect(sitemapUpstreamPath('/sitemap-../x.xml', '')).toBeNull();
     expect(sitemapUpstreamPath('/sitemap.xml.gz', '')).toBeNull();
     expect(sitemapUpstreamPath('/sitemap-case.xml', '?p=0')).toBeNull();
@@ -54,11 +62,50 @@ describe('sitemapUpstreamPath', () => {
   });
 });
 
-describe('withSiteSitemap', () => {
-  it('adds the site child once, inside the index', () => {
-    const out = withSiteSitemap(API_INDEX);
-    expect(out).toContain('<sitemap><loc>https://jawafdehi.org/sitemap-site.xml</loc></sitemap></sitemapindex>');
-    expect(withSiteSitemap(out)).toBe(out);
+/** The <loc>s of an index, in order. */
+const locs = (xml: string) => [...xml.matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1]);
+
+describe('withSiteSitemaps', () => {
+  it('puts key pages, then posts, ahead of the API sections, which keep their order', () => {
+    expect(locs(withSiteSitemaps(API_INDEX))).toEqual([
+      'https://jawafdehi.org/sitemap-site.xml',
+      'https://jawafdehi.org/sitemap-news.xml',
+      'https://jawafdehi.org/sitemap-case.xml',
+      'https://jawafdehi.org/sitemap-material.xml?p=2',
+    ]);
+  });
+
+  it('inserts right after the <sitemapindex> open tag', () => {
+    expect(withSiteSitemaps(API_INDEX)).toContain(
+      '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
+        `<sitemap><loc>${SITE_SITEMAP_LOC}</loc></sitemap>` +
+        `<sitemap><loc>${NEWS_SITEMAP_LOC}</loc></sitemap>` +
+        '<sitemap><loc>https://jawafdehi.org/sitemap-case.xml</loc></sitemap>',
+    );
+  });
+
+  it('is idempotent: never lists either child twice', () => {
+    const once = withSiteSitemaps(API_INDEX);
+    expect(withSiteSitemaps(once)).toBe(once);
+  });
+
+  it('moves a copy already in the index (the old Worker appended the site child) to the front', () => {
+    const appended = API_INDEX.replace(
+      '</sitemapindex>',
+      `<sitemap>\n  <loc>${SITE_SITEMAP_LOC}</loc>\n  <lastmod>2026-11-01</lastmod>\n</sitemap></sitemapindex>`,
+    );
+    const out = withSiteSitemaps(appended);
+    expect(locs(out)).toEqual([
+      SITE_SITEMAP_LOC,
+      NEWS_SITEMAP_LOC,
+      'https://jawafdehi.org/sitemap-case.xml',
+      'https://jawafdehi.org/sitemap-material.xml?p=2',
+    ]);
+    expect(out.endsWith('</sitemapindex>')).toBe(true);
+  });
+
+  it('leaves a body that is not a sitemap index alone', () => {
+    expect(withSiteSitemaps('<urlset></urlset>')).toBe('<urlset></urlset>');
   });
 });
 
@@ -79,13 +126,19 @@ describe('withCanonicalSlashes', () => {
     );
   });
 
+  it('slashes series locs, which the API lists from its series section', () => {
+    expect(
+      withCanonicalSlashes('<url><loc>https://jawafdehi.org/series/deepak-bhatta-affair</loc></url>'),
+    ).toBe('<url><loc>https://jawafdehi.org/series/deepak-bhatta-affair/</loc></url>');
+  });
+
   it('leaves sitemap index children alone', () => {
     expect(withCanonicalSlashes(API_INDEX)).toBe(API_INDEX);
   });
 });
 
 describe('the proxied sitemap', () => {
-  it('serves the API index with the site child added, as XML', async () => {
+  it('serves the API index with the site children first, as XML', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const fetch = stubApi(() => new Response(API_INDEX, { status: 200, headers: { 'Content-Type': 'application/xml' } }));
 
@@ -95,8 +148,12 @@ describe('the proxied sitemap', () => {
     expect(res.headers.get('Content-Type')).toBe('application/xml; charset=utf-8');
     expect(res.headers.get('Cache-Tag')).toBeNull();
     const body = await res.text();
-    expect(body).toContain('sitemap-case.xml');
-    expect(body).toContain('https://jawafdehi.org/sitemap-site.xml');
+    expect(locs(body)).toEqual([
+      SITE_SITEMAP_LOC,
+      NEWS_SITEMAP_LOC,
+      'https://jawafdehi.org/sitemap-case.xml',
+      'https://jawafdehi.org/sitemap-material.xml?p=2',
+    ]);
     expect(fetch.mock.calls[0][0]).toBe('https://api.jawafdehi.org/sitemap.xml');
   });
 

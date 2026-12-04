@@ -60,6 +60,13 @@ describe('worker-owned endpoints', () => {
     expect(res.headers.get('content-type')).toContain('application/json');
   });
 
+  it.each(['/materials/nrna', '/materials/nrna/'])('opens the folder browser for %s', async (path) => {
+    const res = await worker.fetch(new Request(`https://jawafdehi.org${path}`), makeEnv());
+
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toBe('/materials/?path=nrna#archive');
+  });
+
   it('301s the trailing-slash /weekly alias', async () => {
     const res = await worker.fetch(new Request('https://jawafdehi.org/weekly/'), makeEnv());
 

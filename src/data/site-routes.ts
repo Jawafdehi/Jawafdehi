@@ -235,13 +235,13 @@ export const SITE_ROUTES = [
     sitemapTitle: "Products — Jawafdehi",
   },
   {
-    path: "/mcp",
+    path: "/ai",
     chrome: "app",
     titleKey: "mcp.meta.title",
     descriptionKey: "searchCommand.descriptions.mcp",
-    keywords: ["mcp", "ai", "claude", "chatgpt", "openai", "connector", "api", "model context protocol"],
+    keywords: ["mcp", "ai", "claude", "chatgpt", "openai", "gemini", "chat", "connector", "api", "model context protocol"],
     icon: "Bot",
-    sitemapTitle: "Connect to Jawafdehi MCP — Jawafdehi",
+    sitemapTitle: "Connect your AI — Jawafdehi",
   },
   {
     path: "/likhit",
@@ -287,6 +287,17 @@ export const SITE_ROUTES = [
     keywords: ["updates", "news", "posts", "what's new", "changelog", "release", "new features"],
     icon: "Newspaper",
     sitemapTitle: "Updates — Jawafdehi",
+  },
+  // Cases published in the last few weeks, by digest week. The shell and its
+  // metadata are pre-rendered; the list is fetched in the browser.
+  {
+    path: "/new-cases",
+    chrome: "app",
+    titleKey: "newCases.meta.title",
+    descriptionKey: "searchCommand.descriptions.newCases",
+    keywords: ["new", "latest", "recent", "cases", "weekly", "digest", "rss", "atom", "feed", "नयाँ मुद्दा"],
+    icon: "Newspaper",
+    sitemapTitle: "New Cases — Jawafdehi",
   },
   {
     path: "/feedback",
@@ -338,10 +349,10 @@ export const SITE_ROUTES = [
   { path: "/entity/*", chrome: "app" },
   { path: "/material/*", chrome: "app" },
   { path: "/courtcase/*", chrome: "app" },
-  // A case series: one affair's separate cases on one page. Client-rendered,
-  // like /author/:slug: it is not in the edge-render kinds (worker/edge-cache.ts)
-  // because the API's edge-purge consumer does not know series yet, and its
-  // sitemap entries come from the API's sitemap like the cases'.
+  // A case series: one affair's separate cases on one page. Rendered at the
+  // edge like /case/:id (the `series` kind in worker/edge-cache.ts, purged by
+  // the API on any series or member-case change), and listed in the sitemap
+  // from the API's `series` section like the cases.
   { path: "/series/:slug", chrome: "app" },
   // The materials landing page. It carried no page
   // metadata until 2026-08-11, so it was filtered out of
@@ -370,16 +381,34 @@ export const SITE_ROUTES = [
   { path: "/updates/product/:id", chrome: "app" },
   { path: "/updates/:slug", chrome: "app" },
   { path: "/blog/:slug", chrome: "app" },
-  { path: "/data-quality", chrome: "app" },
+  {
+    path: "/data-quality",
+    chrome: "app",
+    titleKey: "dataQuality.title",
+    descriptionKey: "dataQuality.intro",
+    keywords: ["data quality", "coverage", "statistics", "open data", "completeness", "sources", "court cases"],
+    icon: "ShieldCheck",
+    sitemapTitle: "Data Quality & Coverage — Jawafdehi",
+  },
   { path: "/newsletter/confirmed", chrome: "app" },
   { path: "/newsletter/unsubscribe/:token", chrome: "app" },
+  // Public comment on draft laws. Client-rendered (data changes as comments are
+  // approved), so not in PRE_RENDERED_STATIC_ROUTES. The callback finishes the
+  // public sign-in and is no page of its own.
+  { path: "/consultations", chrome: "app" },
+  { path: "/consultations/callback", chrome: "app", noindex: true },
+  { path: "/consultations/:slug", chrome: "app" },
+  // Jawafdehi's analysis of a draft, for the consultations that have one
+  // (lib/consultations/analysis.ts). Client-rendered like the draft page.
+  { path: "/consultations/:slug/jawafdehi-analysis", chrome: "app" },
+  { path: "/consultations/:slug/issues", chrome: "app" },
   // Redirects to a canonical home: the entities directory folded into search,
   // /information duplicated /faq, and moderation moved under /admin.
-  // /entities and /information redirect to PUBLIC pages, so they stay indexable
-  // and Google folds them into the target (it already reports both as "Page with
-  // redirect" canonicalised to /search/). /moderation is different: it redirects
-  // into the admin, and the redirect is a client-side <Navigate>, so a crawler
-  // sees only a 200 shell and never follows it. It needs the noindex itself.
+  // /entities and /information redirect to PUBLIC pages; the Worker answers both
+  // with a 301 so crawlers fold them into the target (a client-side <Navigate>
+  // alone gave them a title-less 200 shell). /moderation is different: it
+  // redirects into the admin, only on the client, so a crawler sees a 200 shell
+  // and never follows it. It needs the noindex itself.
   { path: "/entities", chrome: "app" },
   { path: "/information", chrome: "app" },
   { path: "/moderation", chrome: "app", noindex: true },
@@ -391,6 +420,8 @@ export const SITE_ROUTES = [
   { path: "/courtcases", chrome: "app" },
   // Folded into Updates & News (?filter=product); the edge 301s it.
   { path: "/whats-new", chrome: "app" },
+  // The "connect your AI" page moved to /ai; the edge 302s /mcp there.
+  { path: "/mcp", chrome: "app" },
 ] as const satisfies readonly SiteRoute[];
 
 // Every path the SPA will render, as a React Router pattern.

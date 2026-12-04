@@ -72,22 +72,16 @@ describe("SearchTabs keyboard navigation", () => {
   });
 });
 
+// On search a series comes AS a case (board, 29 Nov 2026): the Cases tab lists
+// it, first when the query names it, so there is no separate Series tab.
 describe("SearchTabs series tab", () => {
-  it("is hidden until the API reports a series count", () => {
-    render(<SearchTabs activeType="all" onChange={vi.fn()} />);
+  it.each(["all", "case", "entity"] as const)("is not offered (active: %s)", (activeType) => {
+    render(<SearchTabs activeType={activeType} onChange={vi.fn()} />);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).not.toContain("Series");
     expect(screen.getAllByRole("tab")).toHaveLength(5);
   });
 
-  it("is offered second, after All records, once the API serves series", () => {
-    const onChange = vi.fn();
-    render(<SearchTabs activeType="all" onChange={onChange} showSeries />);
-    const tabs = screen.getAllByRole("tab");
-    expect(tabs).toHaveLength(6);
-    fireEvent.click(tabs[1]);
-    expect(onChange).toHaveBeenCalledWith("series");
-  });
-
-  it("stays visible while it is the active tab", () => {
+  it("stays visible for an old type=series link, so that page keeps its pill", () => {
     render(<SearchTabs activeType="series" onChange={vi.fn()} />);
     expect(screen.getAllByRole("tab")).toHaveLength(6);
   });

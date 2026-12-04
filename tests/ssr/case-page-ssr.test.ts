@@ -166,3 +166,30 @@ describe("SSR of a case page", () => {
     });
   });
 });
+
+// A withdrawn case is the API's JSON 410, and the edge answers it with a 410
+// (worker/edge-render.ts reads the status off the prefetch report). A 410 that
+// is not the API's JSON must not become one: it loses its status, so the edge
+// treats it as an error and never serves a noindexed "gone" over it.
+describe("SSR of a withdrawn case", () => {
+  afterEach(() => vi.clearAllMocks());
+
+  const gone = (contentType: string) =>
+    Object.assign(new Error("API Error: withdrawn"), {
+      statusCode: 410,
+      originalError: { response: { status: 410, headers: { "content-type": contentType } } },
+    });
+
+  it("reports the API's JSON 410 with its status", async () => {
+    getCaseById.mockRejectedValue(gone("application/json"));
+    const { prefetch } = await renderCase();
+    expect(prefetch.failed.map((f) => f.status)).toEqual([410]);
+  });
+
+  it("drops the status of a non-JSON 410", async () => {
+    getCaseById.mockRejectedValue(gone("text/html; charset=utf-8"));
+    const { prefetch } = await renderCase();
+    expect(prefetch.failed).toHaveLength(1);
+    expect(prefetch.failed[0].status).toBeUndefined();
+  });
+});

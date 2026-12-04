@@ -39,7 +39,7 @@ export function PrivacyEn() {
       <ul>
         <li>Your name (optional)</li>
         <li>Email address (optional)</li>
-        <li>Your WhatsApp number, if you sign up for an event and choose to give it</li>
+        <li>Your WhatsApp number, if you choose to give it when subscribing to our newsletter or signing up for an event — we use it only to send you Jawafdehi updates, and we never show it publicly</li>
         <li>Any information you choose to include in your submission</li>
       </ul>
       <p>
@@ -140,6 +140,9 @@ export function PrivacyEn() {
       </p>
       <p>
         <strong>Your choices.</strong> You can disconnect the connector in your AI assistant at any time, which stops any further requests. To get a copy of the records linked to your account, or to delete your account and those records, write to <SiteEmail local="privacy" /> (Section 11). How long we keep these records is in Section 10.
+      </p>
+      <p>
+        <strong>Our ChatGPT plugin.</strong> The Jawafdehi plugin in ChatGPT's plugin directory is published by Jawafdehi Initiative Inc., a US nonprofit, on behalf of Jawafdehi Initiative. Jawafdehi Initiative remains the data controller for what the plugin sends us, as described in this section. Questions about the plugin: <SiteEmail local="inquiry" />.
       </p>
 
       <h2 id="cookies">3. Cookies</h2>

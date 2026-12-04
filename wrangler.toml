@@ -13,12 +13,17 @@ binding = "ASSETS"
 # production: every /search URL got the static page, canonical /search/ and
 # no record links. Only /search goes through the Worker first; every other
 # asset stays free.
-run_worker_first = ["/search", "/search/*"]
+#
+# "/" (the root only: a pattern without `*` matches exactly one path) is the
+# homepage, rendered at the edge with a 5-minute edge TTL so its first paint is
+# not frozen at the last build. /index.html and every other asset still come
+# straight from the binding; the pre-rendered dist/index.html is the fallback.
+run_worker_first = ["/", "/search", "/search/*"]
 
 # --- Edge SSR (JAW-80) -------------------------------------------------------
 #
 # Workers Cache sits in front of the EdgePages entrypoint ONLY: record pages
-# (/case, /entity, /material, /courtcase) rendered on request are cached there
+# (/case, /entity, /material, /courtcase, /series) rendered on request are cached there
 # for an hour, served stale while they re-render, and purged by tag when the
 # API says a case changed. The default entrypoint stays uncached so redirects,
 # 404s and per-route headers run on every request exactly as before, and static
@@ -48,11 +53,14 @@ type = "worker"
 EDGE_SSR = "on"
 # Per API call while rendering, and for the whole render. On a timeout the
 # cached copy is served if there is one, else the meta-injection shell.
-EDGE_SSR_API_TIMEOUT_MS = "4000"
-EDGE_SSR_DEADLINE_MS = "8000"
+# Sized for a cold page on a busy API (see DEFAULT_EDGE_API_TIMEOUT_MS in worker.ts).
+EDGE_SSR_API_TIMEOUT_MS = "7000"
+EDGE_SSR_DEADLINE_MS = "12000"
 # Secrets, set with `wrangler secret put` (never committed):
 #   EDGE_API_CLIENT_ID, EDGE_API_CLIENT_SECRET  sa-prerender client credentials
 #                                               (optional; anonymous without)
+#   EDGE_SSR_API_SECRET  shared secret for the API's `edge` throttle bucket
+#                        (= EDGE_SSR_SECRET in the API env; optional)
 #   CACHE_PURGE_SECRET                          HMAC key shared with the API's
 #                                               edge-purge consumer (unset = the
 #                                               /_cache/purge route answers 503)

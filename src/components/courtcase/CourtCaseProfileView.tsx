@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
+  AlertTriangle,
   CalendarCheck,
   CalendarDays,
   ExternalLink,
@@ -31,8 +32,29 @@ import {
   hearingLabel,
   VERDICT_LABELS,
 } from "@/utils/court-hearing-label";
+import { futureCourtDate } from "@/lib/court-date-warnings";
 
 const INITIAL_VISIBLE_PARTIES = 3;
+
+/**
+ * A register date after today, shown as the court wrote it but flagged as a
+ * likely typo rather than presented as fact.
+ */
+function FutureDateNote({ raw }: Readonly<{ raw: string }>) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex min-w-0 items-start gap-2 text-sm leading-6 text-muted-foreground">
+      <AlertTriangle aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 text-tone-amber" />
+      <span>
+        {t(
+          "courtCaseProfile.futureDate",
+          "The court's record shows a future date ({{raw}}); likely a typo in the court register.",
+          { raw },
+        )}
+      </span>
+    </div>
+  );
+}
 
 type PartyRosterProps = {
   names: string[];
@@ -217,7 +239,10 @@ export function CourtCaseProfileView({
 
   // Court records are Nepal-first regardless of the interface language. Passing
   // "ne" makes the BS date primary and leaves AD as a parenthesised reference.
-  const registered = courtCase?.registration_date_ad
+  // A date after today is a typo in the court's register: flagged, never shown as fact.
+  const registeredFuture = courtCase ? futureCourtDate(courtCase, "registration") : null;
+  const decisionFuture = courtCase ? futureCourtDate(courtCase, "verdict") : null;
+  const registered = !registeredFuture && courtCase?.registration_date_ad
     ? formatDateForLanguage(
         courtCase.registration_date_ad,
         "PP",
@@ -226,7 +251,7 @@ export function CourtCaseProfileView({
       )
     : null;
 
-  const decision = courtCase?.verdict_date_ad
+  const decision = !decisionFuture && courtCase?.verdict_date_ad
     ? formatDateForLanguage(
         courtCase.verdict_date_ad,
         "PP",
@@ -306,6 +331,14 @@ export function CourtCaseProfileView({
                 {registered.secondary ? ` (${registered.secondary})` : ""}
               </div>
             </div>
+          ) : registeredFuture ? (
+            <div className="flex items-start gap-4">
+              <div className="flex w-40 shrink-0 items-center gap-2.5 pt-0.5 text-[15px] text-muted-foreground sm:w-48">
+                <CalendarCheck className="h-[1.125rem] w-[1.125rem] shrink-0 text-muted-foreground/80" aria-hidden="true" />
+                <span>{t("courtCaseProfile.labels.registered", "Registered")}</span>
+              </div>
+              <FutureDateNote raw={registeredFuture} />
+            </div>
           ) : null}
 
           {decision ? (
@@ -318,6 +351,14 @@ export function CourtCaseProfileView({
                 {decision.primary}
                 {decision.secondary ? ` (${decision.secondary})` : ""}
               </div>
+            </div>
+          ) : decisionFuture ? (
+            <div className="flex items-start gap-4">
+              <div className="flex w-40 shrink-0 items-center gap-2.5 pt-0.5 text-[15px] text-muted-foreground sm:w-48">
+                <CalendarDays className="h-[1.125rem] w-[1.125rem] shrink-0 text-muted-foreground/80" aria-hidden="true" />
+                <span>{t("courtCaseProfile.labels.decisionDate", "Decision date")}</span>
+              </div>
+              <FutureDateNote raw={decisionFuture} />
             </div>
           ) : null}
 

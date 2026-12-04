@@ -1,5 +1,7 @@
 import type { TFunction } from "i18next";
 
+import { adStringToBSString } from "@/utils/bs-calendar";
+
 /**
  * The "register" data face, as an inline font stack for SVG chart text
  * (recharts ticks / labels) where a Tailwind `font-mono` class can't reach.
@@ -71,10 +73,52 @@ export function adSpanForBsYear(bsYear: number): string {
  * designed empty state (the charts already render nothing without their field)
  * and self-heals on the next snapshot refresh.
  */
-export function bsYearRows<T>(rows: readonly T[] | undefined): T[] {
-  return (rows ?? []).filter(
-    (row) => typeof (row as { bs_year?: unknown }).bs_year === "number",
-  );
+export function bsYearRows<T>(
+  rows: readonly T[] | undefined,
+  now: Date = new Date(),
+): T[] {
+  const current = currentBsYear(now);
+  return (rows ?? []).filter((row) => {
+    const year = (row as { bs_year?: unknown }).bs_year;
+    // A year after this one is a typo in a court register (BS 2680, 2981), not
+    // a filing: plotting it adds an impossible column. futureBsYears() lists it.
+    return typeof year === "number" && (current === null || year <= current);
+  });
+}
+
+/** Today's Bikram Sambat year in Nepal time, or null if it can't be worked out. */
+export function currentBsYear(now: Date = new Date()): number | null {
+  const ymd = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kathmandu",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+  const bs = adStringToBSString(ymd);
+  return bs ? Number(bs.slice(0, 4)) : null;
+}
+
+/**
+ * The BS years after the current one that bsYearRows() leaves out, each with
+ * its record count summed across rows (the matrix splits a year by court
+ * level), oldest first. The section names them under the chart instead of
+ * plotting them, so the impossible date is flagged, not shown as fact.
+ */
+export function futureBsYears(
+  rows: readonly { bs_year?: unknown; count?: unknown }[] | undefined,
+  now: Date = new Date(),
+): { bs_year: number; count: number }[] {
+  const current = currentBsYear(now);
+  if (current === null) return [];
+  const totals = new Map<number, number>();
+  for (const row of rows ?? []) {
+    if (typeof row.bs_year !== "number" || row.bs_year <= current) continue;
+    const count = typeof row.count === "number" ? row.count : 0;
+    totals.set(row.bs_year, (totals.get(row.bs_year) ?? 0) + count);
+  }
+  return [...totals.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([bs_year, count]) => ({ bs_year, count }));
 }
 
 /**
@@ -104,4 +148,13 @@ export function bsYearWithAd(bsYear: number, t: TFunction): string {
 export function truncPct(part: number, whole: number): number {
   if (!whole) return 0;
   return Math.floor((part / whole) * 10000) / 100;
+}
+
+/**
+ * BreakdownBar's height for `rows` bars. Shared by BreakdownBar (the
+ * pre-rendered placeholder) and BreakdownBarChart (the drawn chart) so the two
+ * can never disagree and shift the layout when the chart arrives.
+ */
+export function breakdownBarHeight(rows: number): number {
+  return rows * 44 + 24;
 }

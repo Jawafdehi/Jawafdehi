@@ -308,8 +308,8 @@ export const DECLARATIONS: { ne: string; en: string }[] = [
 export const VOLUNTEER_RULES: { ne: string; en: string }[] = [
   { ne: "आवेदक १८ वर्ष वा सोभन्दा माथिको हुनुपर्नेछ।", en: "Applicants must be 18 or older." },
   {
-    ne: "स्वयंसेवकको आवेदन सञ्चालक समितिको अध्यक्षले स्वीकृत गर्नुहुनेछ, र स्वयंसेवक सम्झौतामा हस्ताक्षर गरेपछि मात्र काम सुरु गरिनेछ।",
-    en: "Volunteer applications are approved by the chair of the board. Volunteers start only after signing the volunteer agreement.",
+    ne: "स्वयंसेवकको आवेदन हाम्रो टोलीले समीक्षा गर्नेछ, र स्वयंसेवक सम्झौतामा हस्ताक्षर गरेपछि मात्र काम सुरु गरिनेछ।",
+    en: "Our team will review volunteer applications. Volunteers start only after signing the volunteer agreement.",
   },
   {
     ne: "स्वयंसेवक संस्थाको सदस्य हुने छैनन्, मताधिकार रहने छैन, र स्वयंसेवा पारिश्रमिकरहित हुनेछ।",

@@ -41,7 +41,7 @@ import { caseBindToEntity } from "@/services/entity-adapters";
 import type { CourtCase, JawafEntity } from "@/types/jds";
 import type { Entity } from "@/types/entity";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { caseMetaDescription, caseMetaTitle, previewImageUrl, SITE_URL, SOCIAL_IMAGE_URL } from "@/utils/seo";
+import { caseMetaDescription, caseMetaTitle, caseShareImage, SITE_URL, SOCIAL_IMAGE_URL } from "@/utils/seo";
 import { caseJsonLd } from "@/utils/case-jsonld";
 import { getSubjectEntities } from "@/utils/case-entities";
 import { ReportCaseDialog } from "@/components/ReportCaseDialog";
@@ -58,6 +58,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { toast } from "sonner";
 import "@/styles/print.css";
 import { casePath } from "@/lib/case-links";
+import { isCaseWithdrawnError, retryCaseQuery } from "@/lib/case-withdrawn";
 
 function getGroupedEntities(entities: JawafEntity[]) {
   // Case entities are keyed on their NES @id IRI (the backend no longer returns
@@ -106,12 +107,17 @@ const CaseDetail = () => {
   // page renders its skeleton, and <Seo> never fires. That is exactly what a
   // DEV-only `?data=` switch did between #465 and this commit: 2,847 case pages
   // served crawlers an empty <title>. Do not add to this key.
-  const { data: caseData, isLoading, isError } = useQuery({
+  const { data: caseData, isLoading, isError, error: caseError } = useQuery({
     queryKey: ["case", id],
     queryFn: () => (isCourtRef ? getCaseByCourtRef(id!) : getCaseById(id!)),
     enabled: id != null && legacyTargetSlug == null,
     staleTime: 5 * 60 * 1000,
+    // A 404 or 410 is the API's answer, not a blip: show it without a retry.
+    retry: retryCaseQuery,
   });
+  // A withdrawn case (published once, then closed) answers 410: say so, rather
+  // than the generic "could not load" (the Worker serves the page as 410 Gone).
+  const isWithdrawn = isError && isCaseWithdrawnError(caseError);
 
   // BB-38: follow the canonical slug once the case loads. The API 301-redirects
   // stale/old slugs to the current one and `fetch` follows the redirect
@@ -399,12 +405,20 @@ const CaseDetail = () => {
       <div className="flex min-h-screen flex-col overflow-x-clip bg-background">
         <div className="layout-container flex-1">
           <EmptyState fullHeight headingLevel="h1"
-            kind={isError ? "couldNotLoad" : "notFound"}
-            title={isError ? t("caseDetail.failedToLoad") : t("caseDetail.notFound")}
+            kind={isError && !isWithdrawn ? "couldNotLoad" : "notFound"}
+            title={
+              isWithdrawn
+                ? t("caseDetail.withdrawn", "This case has been withdrawn")
+                : isError
+                  ? t("caseDetail.failedToLoad")
+                  : t("caseDetail.notFound")
+            }
             description={
-              isError
-                ? t("caseDetail.failedToLoadLine", "Something went wrong on our side. Please try again in a moment.")
-                : t("caseDetail.notFoundLine", "It may have been moved or the link may be mistyped. Search the archive for it.")
+              isWithdrawn
+                ? t("caseDetail.withdrawnLine", "It was removed from the public archive. Search the archive for related cases.")
+                : isError
+                  ? t("caseDetail.failedToLoadLine", "Something went wrong on our side. Please try again in a moment.")
+                  : t("caseDetail.notFoundLine", "It may have been moved or the link may be mistyped. Search the archive for it.")
             }
             actions={
               <Link
@@ -439,16 +453,15 @@ const CaseDetail = () => {
   // Shared with worker.ts: the title, plus the lead court number when the title
   // lacks it. See caseMetaTitle.
   const metaTitle = caseMetaTitle(caseData);
-  const ogImage =
-    previewImageUrl(caseData.banner_url, "https://portal.jawafdehi.org") ||
-    previewImageUrl(caseData.thumbnail_url, "https://portal.jawafdehi.org") ||
-    SOCIAL_IMAGE_URL;
+  // Shared with worker.ts: the composed share card for a published case, its
+  // own picture otherwise. See caseShareImage.
+  const shareImage = caseShareImage(caseData, "https://portal.jawafdehi.org");
   // Escaped as material-meta.ts does: a title or a name is data we do not
   // control, and `</script>` in it must not be able to end the element.
   const structured = caseJsonLd(caseData, {
     canonicalUrl,
     description: metaDescription,
-    imageUrl: ogImage,
+    imageUrl: shareImage.photoUrl || SOCIAL_IMAGE_URL,
   });
   const structuredData = structured
     ? JSON.stringify(structured).replace(/</g, "\\u003c")
@@ -461,7 +474,9 @@ const CaseDetail = () => {
         description={metaDescription}
         canonicalUrl={canonicalUrl}
         type="article"
-        imageUrl={ogImage}
+        imageUrl={shareImage.imageUrl}
+        imageWidth={shareImage.imageWidth}
+        imageHeight={shareImage.imageHeight}
         imageAlt={caseData.title}
         publishedTime={caseData.created_at}
         modifiedTime={caseData.updated_at}

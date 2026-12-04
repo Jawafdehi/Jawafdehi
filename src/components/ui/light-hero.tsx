@@ -40,7 +40,9 @@ export function LightHero({
       {shader ? (
         <div
           aria-hidden="true"
-          className="absolute inset-y-0 right-0 -z-10 w-full md:w-2/3 [mask-image:linear-gradient(to_left,#000_35%,transparent)]"
+          // Phones: the empty top-right beside the short title, clear of the
+          // line and the actions under it. md up: the right two thirds.
+          className="light-hero-field absolute right-0 top-0 -z-10 h-3/5 w-3/4 md:inset-y-0 md:h-auto md:w-2/3"
         >
           <ShaderBackdrop design="diamondLight" />
         </div>

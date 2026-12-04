@@ -52,6 +52,19 @@
        HTML carries both footer variants; this marks the Nepal host before first
        paint so CSS (src/index.css, [data-site-variant]) never shows the .org
        variant there. Keep the regex in step with src/lib/site-host.ts. -->
+  <!-- Homepage hiring strip (src/lib/hiring-banner.ts): a visitor who closed it
+       gets data-hiring-dismissed before first paint, and src/index.css hides
+       the pre-rendered strip, so it never paints and then collapses. Keep the
+       key in step with HIRING_BANNER_DISMISSED_KEY. -->
+  <script>
+    try {
+      if (window.localStorage.getItem('jawafdehi.hiringBanner.2026-11-legal-researcher.dismissed') === 'true') {
+        document.documentElement.setAttribute('data-hiring-dismissed', '');
+      }
+    } catch (e) {
+      // Storage blocked: the strip shows, and its close button still works.
+    }
+  </script>
   <script>
     if (/(^|\.)jawafdehi\.org\.np\.?$/i.test(location.hostname)) {
       document.documentElement.setAttribute('data-site', 'np');

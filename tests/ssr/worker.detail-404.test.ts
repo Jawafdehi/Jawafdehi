@@ -51,6 +51,32 @@ describe('detail routes that the API says do not exist', () => {
     expect(await res.text()).toContain('<!doctype html>');
   });
 
+  it('410s a withdrawn case: the API answers its JSON 410', async () => {
+    stubApi(
+      () =>
+        new Response(
+          JSON.stringify({ detail: 'This case has been withdrawn from the archive.', code: 'case_withdrawn' }),
+          { status: 410, headers: { 'Content-Type': 'application/json' } },
+        ),
+    );
+
+    const res = await worker.fetch(new Request('https://jawafdehi.org/case/withdrawn-case/'), makeEnv());
+
+    expect(res.status).toBe(410);
+    expect(res.headers.get('X-Robots-Tag')).toBe('noindex');
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+    expect(await res.text()).toContain('<!doctype html>');
+  });
+
+  it('does not take a non-JSON 410 as an answer about the case', async () => {
+    stubApi(() => new Response('<h1>Gone</h1>', { status: 410, headers: { 'Content-Type': 'text/html' } }));
+
+    const res = await worker.fetch(new Request('https://jawafdehi.org/case/some-case/'), makeEnv());
+
+    expect(res.status).not.toBe(410);
+    expect(res.status).not.toBe(404);
+  });
+
   it('404s an article slug the CMS answers with an empty list', async () => {
     stubApi(() => new Response(JSON.stringify({ items: [] }), { status: 200 }));
 

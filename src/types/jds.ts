@@ -277,6 +277,13 @@ export interface CourtCase {
   verdict_judge: string | null;
   /** Structured outcome (the API filters it to its closed enum, else null). */
   verdict_type?: string | null;
+  /**
+   * Dates the API found impossible, e.g. "registration_date_future" or
+   * "verdict_date_future" (a typo in the court's register). Usually []; ABSENT
+   * on an older API. Read through lib/court-date-warnings, which also checks
+   * the dates itself.
+   */
+  date_warnings?: string[];
   status: string;
   /** The court document this record was read from (a /material/ IRI or path). */
   material_id?: string | null;
@@ -565,6 +572,11 @@ export interface CaseSearchParams {
   page?: number;
   /** Server honours ?page_size= up to 200 (CasePagination). */
   page_size?: number;
+  /** e.g. "-case_publish_date" (nulls last). Ignored by APIs that predate it. */
+  ordering?: string;
+  /** Inclusive bounds on `case_publish_date`, "YYYY-MM-DD". Ignored by APIs that predate them. */
+  published_after?: string;
+  published_before?: string;
 }
 
 // ============================================================================

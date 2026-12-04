@@ -37,17 +37,19 @@ describe("the route table", () => {
       "/about",
       "/team",
       "/products",
-      "/mcp",
+      "/ai",
       "/likhit",
       "/openhouse",
       "/saptahik",
       "/blog",
       "/updates",
+      "/new-cases",
       "/feedback",
       "/report",
       "/privacy",
       "/terms",
       "/materials",
+      "/data-quality",
     ]);
   });
 

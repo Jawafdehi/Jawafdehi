@@ -25,6 +25,11 @@ Allow: /
 User-agent: Bingbot
 Allow: /
 
+# Apple's search crawler (Spotlight, Siri, Safari suggestions). Training is
+# opted out separately through Applebot-Extended below.
+User-agent: Applebot
+Allow: /
+
 User-agent: Twitterbot
 Allow: /
 
@@ -32,6 +37,17 @@ User-agent: facebookexternalhit
 Allow: /
 
 User-agent: meta-externalagent
+Allow: /
+
+# --- SEO crawlers: allowed, slowed ------------------------------------------
+#
+# AhrefsBot was the largest outside load on the site in Nov 2026 (1.67M
+# requests / 114 GB in 30 days, each page rendered at the edge, which calls the
+# API). It honours Crawl-delay; Google and Bing ignore the directive, so it is
+# set only here.
+
+User-agent: AhrefsBot
+Crawl-delay: 10
 Allow: /
 
 # --- Answer engines: allowed on purpose --------------------------------------
@@ -47,15 +63,28 @@ Allow: /
 User-agent: OAI-SearchBot
 Allow: /
 
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: Claude-User
+Allow: /
+
 User-agent: PerplexityBot
+Allow: /
+
+User-agent: Perplexity-User
 Allow: /
 
 # --- Training crawlers: disallowed -------------------------------------------
 #
 # Bulk harvesters that take the corpus for model training and return nothing to
-# the people the cases are about. Note Google-Extended and Applebot-Extended are
-# the *training* opt-outs only: disallowing them does not affect Google Search
-# or Siri results, which are covered by Googlebot and Applebot above.
+# the people the cases are about. Google-Extended and Applebot-Extended are
+# control tokens, not crawlers: disallowing them does not affect Google Search
+# (AI Overviews and AI Mode included) or Apple's search results, which are
+# covered by Googlebot and Applebot above. Google-Extended also covers
+# grounding in the Gemini app, and Google offers no separate switch for it, so
+# Gemini-app answers are not grounded in this site. Allowing Google-Extended to
+# get them back would also allow training: a board call, not a fix.
 
 User-agent: GPTBot
 Disallow: /
@@ -78,14 +107,25 @@ Disallow: /
 User-agent: Applebot-Extended
 Disallow: /
 
+# The cross-vendor training opt-out (IETF aipref draft
+# draft-kelley-aipref-training-preference-signal). It is a policy token, not a
+# crawler: it states a preference about training and does not stop anyone
+# fetching. Anthropic honours it since 2026-10-30; Google plans to in 2027 and
+# will read it as a Google-Extended disallow where that token is not named.
+# Parsers that don't know it ignore the group.
+
+User-agent: __usage_ai-training
+Disallow: /
+
 # --- Everything else ---------------------------------------------------------
 #
-# Content-Signal restores the stance the zone used to publish: indexing for
-# search is welcome, training on this material is not. It is a declaration, not
-# an enforcement mechanism — crawlers that ignore it are not stopped by it.
+# Content-Signal (contentsignals.org): indexing for search is welcome, using a
+# page to ground an AI answer (ai-input) is welcome, training on this material
+# is not. It is a declaration, not an enforcement mechanism — crawlers that
+# ignore it are not stopped by it.
 
 User-agent: *
-Content-Signal: search=yes, ai-train=no
+Content-Signal: search=yes, ai-input=yes, ai-train=no
 Allow: /
 
 Sitemap: https://jawafdehi.org/sitemap.xml

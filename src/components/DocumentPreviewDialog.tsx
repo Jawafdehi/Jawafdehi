@@ -35,12 +35,15 @@ export type PreviewDocument = {
 
 interface DocumentPreviewDialogProps {
   document: PreviewDocument | null;
+  /** 1-based page to scroll to once a PDF has loaded (e.g. the page a section is on). */
+  initialPage?: number;
   onOpenChange: (open: boolean) => void;
   open: boolean;
 }
 
 interface DocumentPreviewViewerProps {
   document: PreviewDocument;
+  initialPage?: number;
   fullPage?: boolean;
   onClose?: () => void;
 }
@@ -59,6 +62,7 @@ const clamp = (value: number, min: number, max: number) =>
 export function DocumentPreviewViewer({
   document,
   fullPage = false,
+  initialPage,
   onClose,
 }: Readonly<DocumentPreviewViewerProps>) {
   const { t } = useTranslation();
@@ -76,6 +80,7 @@ export function DocumentPreviewViewer({
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const pageRefs = useRef<Record<number, HTMLDivElement | null>>({});
   const pdfLoadIdRef = useRef(0);
+  const jumpedToInitialPageRef = useRef(false);
 
   const isMarkdown = document.type === "markdown";
   const previewUrl = useMemo(() => getDocumentProxyUrl(document.url), [document.url]);
@@ -130,6 +135,7 @@ export function DocumentPreviewViewer({
     setPdfError(false);
     setPageSizes({});
     setZoom(1);
+    jumpedToInitialPageRef.current = false;
   }, [document.url]);
 
   useEffect(() => {
@@ -154,6 +160,17 @@ export function DocumentPreviewViewer({
     setCurrentPage(nextPage);
     pageRefs.current[nextPage]?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
+
+  // Once the PDF reports its page count, jump to the requested page (once per document).
+  useEffect(() => {
+    if (isMarkdown || pageCount === 0 || jumpedToInitialPageRef.current) return;
+    jumpedToInitialPageRef.current = true;
+    if (!initialPage || initialPage <= 1) return;
+    const frame = window.requestAnimationFrame(() => goToPage(initialPage));
+    return () => window.cancelAnimationFrame(frame);
+    // goToPage closes over pageCount, which is in the deps.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialPage, isMarkdown, pageCount]);
 
   const zoomOut = () => setZoom((value) => clamp(Number((value - 0.1).toFixed(2)), 0.7, 1.6));
   const zoomIn = () => setZoom((value) => clamp(Number((value + 0.1).toFixed(2)), 0.7, 1.6));
@@ -422,6 +439,7 @@ export function DocumentPreviewViewer({
 
 export function DocumentPreviewDialog({
   document,
+  initialPage,
   onOpenChange,
   open,
 }: Readonly<DocumentPreviewDialogProps>) {
@@ -439,6 +457,7 @@ export function DocumentPreviewDialog({
         </DialogDescription>
         <DocumentPreviewViewer
           document={document}
+          initialPage={initialPage}
           onClose={() => onOpenChange(false)}
         />
       </DialogContent>

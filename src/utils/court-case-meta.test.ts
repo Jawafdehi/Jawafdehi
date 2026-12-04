@@ -21,6 +21,14 @@ const BASE = {
 };
 
 describe("courtCaseMeta", () => {
+  it("leaves a future registration date (a register typo) out of the snippet", () => {
+    const ok = courtCaseMeta(BASE, "special").description;
+    expect(ok).toContain("दर्ता 2071-10-22");
+    const typo = courtCaseMeta({ ...BASE, registration_date_bs: "2981-12-26" }, "special").description;
+    expect(typo).not.toContain("2981");
+    expect(typo).not.toContain("दर्ता");
+  });
+
   it("builds the title from the record: number, charge, court", () => {
     const { title } = courtCaseMeta(BASE, "special");
     expect(title).toContain("099-CR-9002");

@@ -372,3 +372,45 @@ describe("CaseDetail empty sections", () => {
     expect(sectionIds(container)).toEqual(["allegations", "overview"]);
   });
 });
+
+// A withdrawn case (published once, then closed) answers 410. The reader gets
+// a short "withdrawn" message, not the generic "could not load" or "not found".
+describe("CaseDetail withdrawn case (API 410)", () => {
+  const apiError = (status: number, contentType = "application/json") =>
+    Object.assign(new Error(`API Error: ${status}`), {
+      statusCode: status,
+      originalError: { response: { status, headers: { "content-type": contentType } } },
+    });
+
+  it("shows the withdrawn message for a 410, without retrying", async () => {
+    getCaseById.mockRejectedValue(apiError(410));
+
+    const { findByText, queryByText } = renderAt("withdrawn-case");
+
+    expect(await findByText("This case has been withdrawn")).toBeTruthy();
+    expect(
+      queryByText("It was removed from the public archive. Search the archive for related cases."),
+    ).toBeTruthy();
+    expect(queryByText("caseDetail.failedToLoad")).toBeNull();
+    expect(queryByText("caseDetail.notFound")).toBeNull();
+    expect(getCaseById).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not call a non-JSON 410 (not the API's answer) withdrawn", async () => {
+    getCaseById.mockRejectedValue(apiError(410, "text/html"));
+
+    const { findByText, queryByText } = renderAt("proxied-case");
+
+    expect(await findByText("caseDetail.failedToLoad")).toBeTruthy();
+    expect(queryByText("This case has been withdrawn")).toBeNull();
+  });
+
+  it("keeps the could-not-load message for a 500", async () => {
+    getCaseById.mockRejectedValue(apiError(500));
+
+    const { findByText, queryByText } = renderAt("broken-case");
+
+    expect(await findByText("caseDetail.failedToLoad", {}, { timeout: 4000 })).toBeTruthy();
+    expect(queryByText("This case has been withdrawn")).toBeNull();
+  });
+});

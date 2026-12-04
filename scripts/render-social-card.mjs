@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: Hippocratic-3.0
 //
-// Draws every page's share card from src/data/page-cards.json:
+// Draws every page's share card from src/data/page-cards.json (and the
+// consultation cards from src/data/consultation-cards.json):
 //   - public/assets/social-preview.png, the "home" card, which every page
 //     without its own falls back to (documents and authors get theirs from the
 //     API, which falls back to this one too);
@@ -17,8 +18,8 @@
 // (its photos come from src/data/team.ts). Needs Playwright's Chromium
 // (`bunx playwright install chromium`, or point CHROMIUM_PATH at one). No dev
 // server: fonts and images are served straight from public/.
-import { readFileSync, readdirSync } from "node:fs";
-import { extname, join } from "node:path";
+import { mkdirSync, readFileSync, readdirSync } from "node:fs";
+import { dirname, extname, join } from "node:path";
 import { chromium } from "playwright";
 
 const ORIGIN = "https://card.local";
@@ -31,7 +32,11 @@ const TYPES = {
 };
 const RED = "var(--red)";
 
-const { cards } = JSON.parse(readFileSync("src/data/page-cards.json", "utf8"));
+// Page cards, plus the consultation cards (kept in their own file so they stay
+// out of the entry bundle; see src/data/consultation-cards.json).
+const cards = ["src/data/page-cards.json", "src/data/consultation-cards.json"].flatMap(
+  (f) => JSON.parse(readFileSync(f, "utf8")).cards,
+);
 const only = process.argv.slice(2);
 const wanted = only.length ? cards.filter((c) => only.includes(c.slug)) : cards;
 if (only.length && wanted.length !== only.length) {
@@ -97,6 +102,31 @@ function motif(m) {
       return `<div class="tiles">${m.icons.map((n, i) => `<div class="tile">${icon(n, 96, i === 0 ? "var(--on-red)" : "var(--fg)")}</div>`).join("")}</div>`;
     case "convert":
       return `<div class="convert"><div class="doc scan"><span class="bar" style="width:80%"></span><span class="bar dim" style="width:64%"></span><span class="bar" style="width:72%"></span><span class="bar dim" style="width:56%"></span><span>PDF, scan, .doc</span></div><span class="arrow">→</span><div class="doc md"><span class="h"># </span><span class="bar" style="width:70%"></span><span class="bar" style="width:88%"></span><span class="bar" style="width:60%"></span><span class="bar" style="width:80%"></span><span>Markdown</span></div></div>`;
+    case "draft": {
+      // A draft law with a comment pinned to one clause: what the page is for.
+      const clauses = [[46, 30, 80, 66], [38, 72, 58], [52, 84, 70, 44]];
+      return `<div class="draft"><div class="sheet">${clauses
+        .map((c, i) => `<div class="clause${i === 1 ? " hot" : ""}"><span class="bar head" style="width:${c[0]}%"></span>${c
+          .slice(1)
+          .map((w) => `<span class="bar" style="width:${w}%"></span>`)
+          .join("")}</div>`)
+        .join("")}</div><div class="note">राय दिनुहोस्</div></div>`;
+    }
+    case "waffle": {
+      // The analysis's own result: one square per problem, best outcome first.
+      const { problems } = JSON.parse(readFileSync(`src/data/consultation-analyses/${m.analysis}.json`, "utf8"));
+      const order = ["solved", "partial", "worse", "untouched"];
+      const fill = { solved: "var(--ok)", partial: "var(--amber)", worse: RED, untouched: "rgba(var(--ink),.12)" };
+      const label = { solved: "पूर्ण समाधान", partial: "आंशिक", worse: "झन् बिग्रने", untouched: "अछुतो" };
+      const sorted = [...problems].sort((a, b) => order.indexOf(a.outcome) - order.indexOf(b.outcome));
+      const count = (o) => problems.filter((p) => p.outcome === o).length;
+      const deva = (n) => String(n).replace(/\d/g, (d) => "०१२३४५६७८९"[d]);
+      return `<div class="waffle"><div class="squares">${sorted
+        .map((p) => `<span style="background:${fill[p.outcome]}"></span>`)
+        .join("")}</div><div class="key">${order
+        .map((o) => `<span><i style="background:${fill[o]}"></i>${label[o]} <b>${deva(count(o))}</b></span>`)
+        .join("")}</div></div>`;
+    }
     case "steps":
       return `<div class="steps">${m.steps
         .map((s, i) => `<div class="step"><span class="n${i === m.steps.length - 1 ? " last" : ""}">${i + 1}</span><span>${esc(s)}</span></div>`)
@@ -109,14 +139,16 @@ function motif(m) {
 function html(card) {
   const [lead, hi, tail] = card.title;
   const length = (lead + hi + tail).length;
-  const size = length > 52 ? 56 : length > 38 ? 62 : 68;
-  const url = `jawafdehi.org${card.path ? `/${card.path.split("?")[0]}` : ""}`;
-  return `<!doctype html><html class="${card.theme === "dark" ? "dark" : ""}"><head><meta charset="utf-8"><style>
+  const size = card.script === "deva" ? (length > 44 ? 52 : 58) : length > 52 ? 56 : length > 38 ? 62 : 68;
+  // A long path wraps into two lines of URL; such a card names its page instead.
+  const url = card.urlLabel ?? `jawafdehi.org${card.path ? `/${card.path.split("?")[0]}` : ""}`;
+  return `<!doctype html><html class="${card.theme === "dark" ? "dark" : ""}${card.script === "deva" ? " deva" : ""}"><head><meta charset="utf-8"><style>
 @font-face { font-family: Inter; src: url(/font/Inter/Inter-latin-wght.woff2) format("woff2"); font-weight: 100 900; }
+@font-face { font-family: "Noto Sans Devanagari"; src: url(/font/Noto_Sans_Devanagari/NotoSansDevanagari-wght.woff2) format("woff2"); font-weight: 100 900; }
 * { margin:0; box-sizing:border-box }
-:root { --bg:#FFFFFF; --fg:#0E1F3B; --ink:14,31,59; --red:#B5242C; --red-rgb:181,36,44; --on-red:#fff }
+:root { --bg:#FFFFFF; --fg:#0E1F3B; --ink:14,31,59; --red:#B5242C; --red-rgb:181,36,44; --on-red:#fff; --ok:#16A34A; --amber:#EDA100 }
 :root.dark { --bg:#0E1F3B; --fg:#FFFFFF; --ink:255,255,255; --red:#F04C54; --red-rgb:240,76,84 }
-body { width:1200px; height:630px; background:var(--bg); font-family:Inter, sans-serif; color:var(--fg); overflow:hidden; position:relative }
+body { width:1200px; height:630px; background:var(--bg); font-family:Inter, "Noto Sans Devanagari", sans-serif; color:var(--fg); overflow:hidden; position:relative }
 .grain { display:none }
 .dark .grain { display:block; position:absolute; inset:0 }
 .dark .grain { background: radial-gradient(60% 80% at 10% 100%, rgba(60,110,200,.18), transparent 60%); }
@@ -152,6 +184,20 @@ h1 em { font-style:normal; color:${RED} }
 .doc.scan, .doc.md { align-items:flex-start; padding:22px; justify-content:flex-start } .doc.md .h { font-size:30px; color:${RED}; font-weight:600 } .doc span:last-child { margin-top:auto; white-space:nowrap }
 .doc.scan { justify-content:flex-start }
 .arrow { font-size:48px; color:${RED} }
+/* Nepali cards: Devanagari needs room above and below the line. */
+.tag { white-space:pre-line }
+.deva h1 { line-height:1.28; letter-spacing:0; font-weight:500 } .deva .tag { line-height:1.5 }
+.draft { position:relative; width:380px; height:440px }
+.sheet { position:absolute; inset:0 40px 0 0; border-radius:14px; background:#fff; border:1.5px solid rgba(var(--ink),.16); box-shadow:0 18px 40px rgba(14,31,59,.12); padding:34px 30px; display:flex; flex-direction:column; gap:30px }
+.clause { display:flex; flex-direction:column; gap:12px; padding:10px 12px; margin:-10px -12px; border-radius:8px }
+.clause.hot { background:rgba(var(--red-rgb),.08); outline:1.5px solid rgba(var(--red-rgb),.35) }
+.bar.head { height:16px; background:rgba(var(--ink),.32) }
+.note { position:absolute; right:0; top:150px; padding:16px 22px; border-radius:20px 20px 20px 6px; background:var(--red); color:var(--on-red); font-size:24px; font-weight:600; box-shadow:0 12px 28px rgba(var(--red-rgb),.3) }
+.waffle { display:flex; flex-direction:column; gap:28px }
+.squares { display:grid; grid-template-columns:repeat(8,40px); gap:8px }
+.squares span { width:40px; height:40px; border-radius:6px }
+.key { display:grid; grid-template-columns:1fr 1fr; gap:10px 24px; font-size:21px; color:rgba(var(--ink),.8) }
+.key span { display:flex; align-items:center; gap:10px } .key i { width:18px; height:18px; border-radius:4px; flex:none } .key b { font-weight:600; color:var(--fg) }
 .steps { display:flex; flex-direction:column; gap:30px; position:relative }
 .steps::before { content:""; position:absolute; left:31px; top:30px; bottom:30px; border-left:2px dashed rgba(var(--ink),.2) }
 .step { display:flex; align-items:center; gap:24px; font-size:30px; color:rgba(var(--ink),.85) }
@@ -187,7 +233,11 @@ for (const card of wanted) {
   if (!(await page.evaluate(() => document.fonts.check("400 68px Inter")))) {
     throw new Error("Inter did not load; the card would fall back to a system font");
   }
+  if (card.script === "deva" && !(await page.evaluate(() => document.fonts.check('500 52px "Noto Sans Devanagari"', "क")))) {
+    throw new Error("Noto Sans Devanagari did not load; the Nepali card would fall back to a system font");
+  }
   const out = join("public", card.file ?? `assets/og/${card.slug}.jpg`);
+  mkdirSync(dirname(out), { recursive: true });
   await page.screenshot(out.endsWith(".png") ? { path: out, type: "png" } : { path: out, type: "jpeg", quality: 86 });
   console.log(`wrote ${out}`);
 }

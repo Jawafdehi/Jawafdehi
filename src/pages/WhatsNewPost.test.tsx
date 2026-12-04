@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Hippocratic-3.0
 import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
 
@@ -37,6 +37,18 @@ describe("WhatsNewPost", () => {
     expect(hrefs).not.toContain(whatsNewPostPath(entry.id));
     expect(hrefs.filter((h) => h?.startsWith("/updates/product/")).length).toBe(Math.min(3, WHATS_NEW.length - 1));
   });
+
+  it.each(WHATS_NEW.map((e) => e.id))(
+    "%s is canonical (and og:url) at its slashed URL, the pre-rendered one the slashless form 307s to",
+    async (id) => {
+      renderAt(whatsNewPostPath(id));
+      const slashed = `https://jawafdehi.org/updates/product/${id}/`;
+      await waitFor(() => {
+        expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe(slashed);
+        expect(document.head.querySelector('meta[property="og:url"]')?.getAttribute("content")).toBe(slashed);
+      });
+    },
+  );
 
   it("is a 404 for an unknown entry", () => {
     renderAt("/updates/product/no-such-entry");

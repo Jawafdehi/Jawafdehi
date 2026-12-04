@@ -485,11 +485,20 @@ describe("ArchiveSearch", () => {
     });
     expect(screen.getByTestId("location-search").textContent).not.toContain("court_type");
 
+    // Documents carry it too now (AG charge sheets have a district).
     fireEvent.click(screen.getByRole("tab", { name: "Materials" }));
 
     await waitFor(() => {
       expect(searchArchiveMock).toHaveBeenLastCalledWith(
-        expect.objectContaining({ province: [], type: "material" }),
+        expect.objectContaining({ province: ["Bagmati"], type: "material" }),
+      );
+    });
+
+    fireEvent.click(screen.getByRole("tab", { name: "All records" }));
+
+    await waitFor(() => {
+      expect(searchArchiveMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({ province: [], type: undefined }),
       );
     });
     expect(screen.getByTestId("location-search").textContent).not.toContain("province");
@@ -923,14 +932,41 @@ describe("ArchiveSearch", () => {
   // Browsing with no query text is a curated shelf, not a ranking: OpenSearch
   // gives every document an identical score, so `relevance` would collapse to the
   // `iri` tiebreaker and order the archive alphabetically by slug.
-  it("browses newest first without a query (the home page keeps editorial weight)", async () => {
+  // The homepage's case count links to /search/?type=case, so that landing list
+  // opens on the homepage's featured order (damo, 29 Nov 2026).
+  it("browses cases in the homepage's featured order without a query", async () => {
     searchArchiveMock.mockResolvedValue(baseResponse);
     renderSearch("/search?type=case");
 
     await waitFor(() =>
       expect(searchArchiveMock).toHaveBeenCalledWith(
+        expect.objectContaining({ sort: "featured", type: "case", collapse_series: true }),
+      ),
+    );
+  });
+
+  it("browses other tabs newest first without a query", async () => {
+    searchArchiveMock.mockResolvedValue(baseResponse);
+    renderSearch("/search?type=material");
+
+    await waitFor(() =>
+      expect(searchArchiveMock).toHaveBeenCalledWith(
+        expect.objectContaining({ sort: "newest", type: "material" }),
+      ),
+    );
+  });
+
+  it("honours an explicitly chosen newest sort on the case list", async () => {
+    searchArchiveMock.mockResolvedValue(baseResponse);
+    renderSearch("/search?type=case&sort=newest");
+
+    await waitFor(() =>
+      expect(searchArchiveMock).toHaveBeenCalledWith(
         expect.objectContaining({ sort: "newest", type: "case" }),
       ),
+    );
+    expect(searchArchiveMock).not.toHaveBeenCalledWith(
+      expect.objectContaining({ sort: "featured" }),
     );
   });
 
