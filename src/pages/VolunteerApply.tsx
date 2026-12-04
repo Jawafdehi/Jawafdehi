@@ -727,11 +727,13 @@ function SignStep({
   form,
   onEdit,
   onSigned,
+  submitting,
   devSkip,
 }: Readonly<{
   form: FormState;
   onEdit: (step: number) => void;
   onSigned: (signature: string) => Promise<void>;
+  submitting: boolean;
   devSkip?: boolean;
 }>) {
   const { c, lang } = useCopy();
@@ -741,7 +743,7 @@ function SignStep({
   const [doc, setDoc] = useState<DocKey | null>(null);
   const [drawn, setDrawn] = useState<string | null>(null);
   const [typed, setTyped] = useState("");
-  const [busy, setBusy] = useState(false);
+  const busy = submitting;
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const typedOk = squash(typed).length > 0 && squash(typed).toLowerCase() === squash(form.fullName).toLowerCase();
@@ -967,13 +969,11 @@ function SignStep({
             size="lg"
             disabled={!ready || busy}
             onClick={() => {
-              if (!signature) return;
-              setBusy(true);
+              if (!signature || busy) return;
               setSubmitError(null);
               onSigned(signature).catch((e: unknown) => {
                 const key = e instanceof VolunteerApiError ? e.key : "network";
                 setSubmitError((c.otpErrors as Record<string, string>)[key] ?? c.submitFailed);
-                setBusy(false);
               });
             }}
             className="mt-8 w-full gap-2 rounded-full"
@@ -1085,6 +1085,9 @@ const VolunteerApply = () => {
   });
   const [errors, setErrors] = useState<Errors>({});
   const [done, setDone] = useState<{ reference: string; signature: string; form: FormState } | null>(null);
+  // Lives here, not in SignStep: leaving the review step unmounts it, and a
+  // second submission must stay impossible until the first one returns.
+  const [submitting, setSubmitting] = useState(false);
   const [editing, setEditing] = useState<{ step: number; before: FormState } | null>(null);
   const [devSkip, setDevSkip] = useState(() => {
     if (!import.meta.env.DEV || typeof window === "undefined") return false;
@@ -1395,11 +1398,15 @@ const VolunteerApply = () => {
   const stepBar = (onContinue?: () => void) => (
     <div className="mt-10 grid grid-cols-2 items-center gap-y-5 sm:grid-cols-[1fr_auto_1fr]">
       <div className="col-span-2 row-start-1 justify-self-center sm:col-span-1 sm:col-start-2">
-        <StepDots current={step} reached={devSkip ? LAST_STEP : reached} onJump={setStep} />
+        <StepDots
+          current={step}
+          reached={devSkip ? LAST_STEP : reached}
+          onJump={(n) => (submitting ? undefined : setStep(n))}
+        />
       </div>
       <div className="row-start-2 justify-self-start sm:col-start-1 sm:row-start-1">
         {step >= 2 ? (
-          <Button type="button" variant="ghost" onClick={back} className="gap-2 rounded-full">
+          <Button type="button" variant="ghost" onClick={back} disabled={submitting} className="gap-2 rounded-full">
             <ArrowLeft className="h-4 w-4" /> {c.backBtn}
           </Button>
         ) : null}
@@ -1457,11 +1464,14 @@ const VolunteerApply = () => {
                     <SignStep
                       form={form}
                       devSkip={devSkip}
+                      submitting={submitting}
                       onEdit={(n) => {
+                        if (submitting) return;
                         setErrors({});
                         setEditing({ step: n, before: form });
                       }}
                       onSigned={async (signature) => {
+                        if (submitting) return;
                         // Step dots let people jump back to review without
                         // re-validating, so check every step before sending.
                         for (let n = 1; n < LAST_STEP; n++) {
@@ -1474,16 +1484,22 @@ const VolunteerApply = () => {
                         // form is edited while the request is in flight.
                         const sent = form;
                         const { idFront, idBack, hours, ...rest } = sent;
-                        const { reference } = await submitApplication({
-                          ...rest,
-                          fullName: squash(sent.fullName),
-                          hours: Number(hours),
-                          documentIds: [idFront?.id, idBack?.id].filter(Boolean),
-                          signature,
-                          agreementVersion: AGREEMENT_VERSION,
-                          locale: lang,
-                          token: verification?.token ?? "",
-                        });
+                        setSubmitting(true);
+                        let reference: string;
+                        try {
+                          ({ reference } = await submitApplication({
+                            ...rest,
+                            fullName: squash(sent.fullName),
+                            hours: Number(hours),
+                            documentIds: [idFront?.id, idBack?.id].filter(Boolean),
+                            signature,
+                            agreementVersion: AGREEMENT_VERSION,
+                            locale: lang,
+                            token: verification?.token ?? "",
+                          }));
+                        } finally {
+                          setSubmitting(false);
+                        }
                         clearDraft();
                         clearVerification();
                         setDone({ reference, signature, form: sent });
