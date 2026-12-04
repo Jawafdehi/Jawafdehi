@@ -1084,7 +1084,7 @@ const VolunteerApply = () => {
     return { ...base, email: verification?.email ?? base.email };
   });
   const [errors, setErrors] = useState<Errors>({});
-  const [done, setDone] = useState<{ reference: string; signature: string } | null>(null);
+  const [done, setDone] = useState<{ reference: string; signature: string; form: FormState } | null>(null);
   const [editing, setEditing] = useState<{ step: number; before: FormState } | null>(null);
   const [devSkip, setDevSkip] = useState(() => {
     if (!import.meta.env.DEV || typeof window === "undefined") return false;
@@ -1470,10 +1470,13 @@ const VolunteerApply = () => {
                             return;
                           }
                         }
-                        const { idFront, idBack, hours, ...rest } = form;
+                        // What was sent is what the receipt shows, even if the
+                        // form is edited while the request is in flight.
+                        const sent = form;
+                        const { idFront, idBack, hours, ...rest } = sent;
                         const { reference } = await submitApplication({
                           ...rest,
-                          fullName: squash(form.fullName),
+                          fullName: squash(sent.fullName),
                           hours: Number(hours),
                           documentIds: [idFront?.id, idBack?.id].filter(Boolean),
                           signature,
@@ -1483,7 +1486,7 @@ const VolunteerApply = () => {
                         });
                         clearDraft();
                         clearVerification();
-                        setDone({ reference, signature });
+                        setDone({ reference, signature, form: sent });
                       }}
                     />
                     {stepBar()}
@@ -1501,10 +1504,10 @@ const VolunteerApply = () => {
                 <DialogHeader className="items-center space-y-3 text-center sm:text-center">
                   <SuccessTick className="h-20 w-20" />
                   <DialogTitle className="font-home-display text-2xl text-primary sm:text-3xl">
-                    {c.thanks(squash(form.fullName).split(" ")[0])}
+                    {c.thanks(squash(done.form.fullName).split(" ")[0])}
                   </DialogTitle>
                   <DialogDescription className="text-sm leading-6 text-muted-foreground sm:text-[15px] sm:leading-7">
-                    {c.submitted(form.email.trim())}
+                    {c.submitted(done.form.email.trim())}
                   </DialogDescription>
                 </DialogHeader>
                 <ol className="mt-2 space-y-4 rounded-3xl bg-muted/50 p-5">
@@ -1531,7 +1534,7 @@ const VolunteerApply = () => {
                   <Button
                     size="lg"
                     className="w-full gap-2 rounded-full"
-                    onClick={() => downloadSignedCopy(form, done.signature, done.reference)}
+                    onClick={() => downloadSignedCopy(done.form, done.signature, done.reference)}
                   >
                     <FileText className="h-4 w-4" /> {c.download}
                   </Button>
