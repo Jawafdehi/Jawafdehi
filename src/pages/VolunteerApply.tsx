@@ -744,8 +744,8 @@ function SignStep({
   const [busy, setBusy] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const typedOk = typed.trim().length > 0 && typed.trim().toLowerCase() === form.fullName.trim().toLowerCase();
-  const signed = mode === "draw" ? drawn : typedOk ? `typed:${typed.trim()}` : null;
+  const typedOk = squash(typed).length > 0 && squash(typed).toLowerCase() === squash(form.fullName).toLowerCase();
+  const signed = mode === "draw" ? drawn : typedOk ? `typed:${squash(typed)}` : null;
   const signature = signed ?? (devSkip ? `typed:${form.fullName || "Dev Tester"}` : null);
   const ready = devSkip || (declared && agreed && signed !== null);
   const interestNames = INTEREST_KEYS.filter((k) => form.interests.includes(k)).map((k) =>
@@ -918,7 +918,11 @@ function SignStep({
                     type="button"
                     role="tab"
                     aria-selected={mode === m}
-                    onClick={() => setMode(m)}
+                    onClick={() => {
+                      // Switching unmounts the pad, so a kept drawing would be invisible.
+                      if (m !== mode) setDrawn(null);
+                      setMode(m);
+                    }}
                     className={cn(
                       "rounded-full px-4 py-1.5 transition-colors",
                       mode === m ? "bg-background text-primary shadow-sm" : "text-muted-foreground hover:text-primary",
