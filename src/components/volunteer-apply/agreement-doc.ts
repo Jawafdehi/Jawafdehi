@@ -29,7 +29,7 @@ const esc = (s: string) =>
   );
 
 const adDate = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 const bsDate = (iso: string) => {
   const [y, m, d] = iso.split("-").map(Number);

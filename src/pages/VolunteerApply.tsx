@@ -177,7 +177,7 @@ function bsString(iso: string, lang: Lang) {
 
 function adString(iso: string) {
   if (!iso) return "";
-  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 }
 
 function showDate(iso: string, lang: Lang) {
@@ -205,10 +205,11 @@ const addDays = (iso: string, days: number) => {
 };
 
 const ageOn = (dob: string, on = new Date()) => {
-  const d = new Date(dob);
-  let age = on.getFullYear() - d.getFullYear();
-  const m = on.getMonth() - d.getMonth();
-  if (m < 0 || (m === 0 && on.getDate() < d.getDate())) age -= 1;
+  // Compare calendar dates only: `dob` is YYYY-MM-DD (parsed as UTC), `on` is local today.
+  const [y, mo, da] = dob.split("-").map(Number);
+  let age = on.getFullYear() - y;
+  const m = on.getMonth() + 1 - mo;
+  if (m < 0 || (m === 0 && on.getDate() < da)) age -= 1;
   return age;
 };
 
@@ -701,7 +702,12 @@ function UploadSlot({
         capture="environment"
         className="sr-only"
         tabIndex={-1}
-        onChange={(e) => void pick(e.target.files?.[0])}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          // Clear it so choosing the same file again (after removing it) fires onChange.
+          e.target.value = "";
+          void pick(file);
+        }}
       />
     </Field>
   );
@@ -1452,6 +1458,14 @@ const VolunteerApply = () => {
                         setEditing({ step: n, before: form });
                       }}
                       onSigned={async (signature) => {
+                        // Step dots let people jump back to review without
+                        // re-validating, so check every step before sending.
+                        for (let n = 1; n < LAST_STEP; n++) {
+                          if (!check(n)) {
+                            setStep(n);
+                            return;
+                          }
+                        }
                         const { idFront, idBack, hours, ...rest } = form;
                         const { reference } = await submitApplication({
                           ...rest,

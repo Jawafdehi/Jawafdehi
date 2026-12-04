@@ -25,9 +25,10 @@ function OtpInput({
   const put = (from: number, raw: string) => {
     const incoming = raw.replace(/\D/g, "");
     if (!incoming) return;
-    const next = (value.slice(0, from) + incoming).slice(0, 6);
+    // Typing over one box keeps the digits after it; a paste fills from `from`.
+    const next = (value.slice(0, from) + incoming + value.slice(from + incoming.length)).slice(0, 6);
     onChange(next);
-    refs.current[Math.min(next.length, 5)]?.focus();
+    refs.current[Math.min(from + incoming.length, 5)]?.focus();
   };
   return (
     <div className="flex gap-2 sm:gap-3" role="group" aria-label={c.codeLabel}>
