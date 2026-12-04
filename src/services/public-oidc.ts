@@ -12,7 +12,11 @@ import type { User, UserManager } from "oidc-client-ts";
 
 import { OIDC_AUDIENCE, OIDC_AUTHORITY, OIDC_ORG_ID } from "./oidc-session";
 
-export const PUBLIC_OIDC_CLIENT_ID: string = import.meta.env.VITE_PUBLIC_OIDC_CLIENT_ID || "";
+// Defaults in code, like ./oidc-session's OIDC_CLIENT_ID: a public client with no
+// secret (the id ships in the bundle anyway), from the zitadel stack's
+// `jawafdehi_site_spa_client_id` output in jawafdehi-infra.
+export const PUBLIC_OIDC_CLIENT_ID: string =
+  import.meta.env.VITE_PUBLIC_OIDC_CLIENT_ID || "402399748230743441";
 const STORE_PREFIX = "oidc.public.";
 export const PUBLIC_OIDC_USER_STORAGE_KEY = `${STORE_PREFIX}user:${OIDC_AUTHORITY}:${PUBLIC_OIDC_CLIENT_ID}`;
 export const PUBLIC_CALLBACK_PATH = "/consultations/callback";
