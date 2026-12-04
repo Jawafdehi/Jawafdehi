@@ -21,9 +21,23 @@ import { JAWAFDEHI_SOCIALS } from "@/config/constants";
 import { SignaturePad } from "@/components/volunteer-apply/signature-pad";
 import { COPY, toNe, type Copy, type Lang } from "@/components/volunteer-apply/copy";
 import { Field } from "@/components/volunteer-apply/field";
-import { digitsOf, INPUT_SHAPE, INVALID_RING, LangCtx, REQUIRED, useCopy } from "@/components/volunteer-apply/shared";
+import {
+  digitsOf,
+  INPUT_SHAPE,
+  INVALID_RING,
+  LangCtx,
+  NEPAL_MOBILE,
+  REQUIRED,
+  useCopy,
+} from "@/components/volunteer-apply/shared";
 import { clearVerification, readVerification } from "@/components/volunteer-apply/verification";
-import { submitApplication, uploadIdDocument, type UploadReceipt } from "@/components/volunteer-apply/mock-api";
+import { AGREEMENT_VERSION } from "@/components/volunteer-apply/agreement-text";
+import {
+  submitApplication,
+  uploadIdDocument,
+  VolunteerApiError,
+  type UploadReceipt,
+} from "@/components/volunteer-apply/api";
 import { CODE_OF_CONDUCT_URL, DECLARATIONS } from "@/components/volunteer-apply/agreement-text";
 
 const DevPanel = import.meta.env.DEV ? lazy(() => import("@/components/volunteer-apply/dev-panel")) : null;
@@ -226,7 +240,10 @@ function makeSchemas(c: Copy): Record<number, z.ZodTypeAny> {
   return {
     1: z
       .object({
-        phone: z.string(),
+        phone: z
+          .string()
+          .min(1, REQUIRED)
+          .refine((s) => !s || NEPAL_MOBILE.test(s), c.phoneInvalid),
         fullName: text(100).refine((s) => !s || (NAME.test(squash(s)) && squash(s).includes(" ")), v.name),
         dob: date(addDays(today, -365 * 100), today).refine((s) => !isRealDate(s) || ageOn(s) >= 18, c.under18),
         nationality: text(50).refine((s) => !s || place(s), v.text),
@@ -559,12 +576,16 @@ function PhotoGuide({ side }: Readonly<{ side: string }>) {
 
 function UploadSlot({
   label,
+  side,
+  token,
   value,
   onChange,
   error,
   optional,
 }: Readonly<{
   label: string;
+  side: "front" | "back";
+  token: string;
   value: UploadReceipt | null;
   onChange: (v: UploadReceipt | null) => void;
   error?: string;
@@ -594,10 +615,16 @@ function UploadSlot({
       return;
     }
     setBusy(true);
-    setPreview(file.type.startsWith("image/") ? URL.createObjectURL(file) : null);
-    const receipt = await uploadIdDocument(file);
-    setBusy(false);
-    onChange(receipt);
+    try {
+      const receipt = await uploadIdDocument(file, side, token);
+      setPreview(file.type.startsWith("image/") ? URL.createObjectURL(file) : null);
+      onChange(receipt);
+    } catch (e) {
+      const key = e instanceof VolunteerApiError ? e.key : "network";
+      setLocalError((c.otpErrors as Record<string, string>)[key] ?? c.uploadFailed);
+    } finally {
+      setBusy(false);
+    }
   };
 
   const shownError = localError ?? error;
@@ -698,7 +725,7 @@ function SignStep({
 }: Readonly<{
   form: FormState;
   onEdit: (step: number) => void;
-  onSigned: (signature: string) => void;
+  onSigned: (signature: string) => Promise<void>;
   devSkip?: boolean;
 }>) {
   const { c, lang } = useCopy();
@@ -709,6 +736,7 @@ function SignStep({
   const [drawn, setDrawn] = useState<string | null>(null);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const typedOk = typed.trim().length > 0 && typed.trim().toLowerCase() === form.fullName.trim().toLowerCase();
   const signed = mode === "draw" ? drawn : typedOk ? `typed:${typed.trim()}` : null;
@@ -726,6 +754,7 @@ function SignStep({
         [c.rowName, form.fullName],
         [c.rowDob, showDate(form.dob, lang)],
         [c.rowEmail, form.email],
+        [c.mobile, form.phone && `+977 ${form.phone}`],
         [c.rowAddress, form.currentAddress],
       ],
     },
@@ -930,7 +959,12 @@ function SignStep({
             onClick={() => {
               if (!signature) return;
               setBusy(true);
-              onSigned(signature);
+              setSubmitError(null);
+              onSigned(signature).catch((e: unknown) => {
+                const key = e instanceof VolunteerApiError ? e.key : "network";
+                setSubmitError((c.otpErrors as Record<string, string>)[key] ?? c.submitFailed);
+                setBusy(false);
+              });
             }}
             className="mt-8 w-full gap-2 rounded-full"
           >
@@ -938,6 +972,11 @@ function SignStep({
             {c.signBtn}
           </Button>
           {!ready ? <p className="mt-2 text-center text-xs text-muted-foreground">{c.signGate}</p> : null}
+          {submitError ? (
+            <p role="alert" className="mt-2 text-center text-sm text-danger">
+              {submitError}
+            </p>
+          ) : null}
         </div>
       </div>
 
@@ -980,6 +1019,7 @@ const REQUIRED_KEYS = new Set<keyof FormState>([
   "nationality",
   "gender",
   "email",
+  "phone",
   "currentAddress",
   "idNumber",
   "idIssueDate",
@@ -1000,6 +1040,7 @@ const MAX_LENGTH: Partial<Record<keyof FormState, number>> = {
   fullName: 100,
   nationality: 50,
   email: 254,
+  phone: 10,
   altPhone: 20,
   district: 60,
   municipality: 80,
@@ -1030,7 +1071,7 @@ const VolunteerApply = () => {
   const [reached, setReached] = useState(1);
   const [form, setForm] = useState<FormState>(() => {
     const base = typeof window === "undefined" ? emptyForm(c) : readDraft(emptyForm(c));
-    return { ...base, phone: verification?.phone ?? "" };
+    return { ...base, email: verification?.email ?? base.email };
   });
   const [errors, setErrors] = useState<Errors>({});
   const [done, setDone] = useState<{ reference: string; signature: string } | null>(null);
@@ -1158,7 +1199,16 @@ const VolunteerApply = () => {
               </div>
             </Field>
             <Field label={c.email} htmlFor="email" error={errors.email} className="max-sm:col-span-2" required>
-              {text("email", { type: "email", autoComplete: "email", inputMode: "email" })}
+              {text("email", { type: "email", autoComplete: "email", readOnly: Boolean(verification) })}
+            </Field>
+            <Field label={c.mobile} htmlFor="phone" error={errors.phone} className="max-sm:col-span-2" required>
+              {text("phone", {
+                type: "tel",
+                inputMode: "numeric",
+                autoComplete: "tel-national",
+                placeholder: "98XXXXXXXX",
+                onChange: (e) => set("phone", digitsOf(e.target.value).slice(0, 10)),
+              })}
             </Field>
             <Field label={c.altPhone} htmlFor="altPhone" error={errors.altPhone} className="max-sm:col-span-2" optional>
               {text("altPhone", { type: "tel", inputMode: "tel" })}
@@ -1227,11 +1277,20 @@ const VolunteerApply = () => {
           <div className="mt-6 grid gap-5 sm:grid-cols-2">
             <UploadSlot
               label={c.front}
+              side="front"
+              token={verification?.token ?? ""}
               value={form.idFront}
               onChange={(v) => set("idFront", v)}
               error={errors.idFront}
             />
-            <UploadSlot label={c.backSide} value={form.idBack} onChange={(v) => set("idBack", v)} optional />
+            <UploadSlot
+              label={c.backSide}
+              side="back"
+              token={verification?.token ?? ""}
+              value={form.idBack}
+              onChange={(v) => set("idBack", v)}
+              optional
+            />
           </div>
         </>
       );
@@ -1393,7 +1452,17 @@ const VolunteerApply = () => {
                         setEditing({ step: n, before: form });
                       }}
                       onSigned={async (signature) => {
-                        const { reference } = await submitApplication({ ...form, signature });
+                        const { idFront, idBack, hours, ...rest } = form;
+                        const { reference } = await submitApplication({
+                          ...rest,
+                          fullName: squash(form.fullName),
+                          hours: Number(hours),
+                          documentIds: [idFront?.id, idBack?.id].filter(Boolean),
+                          signature,
+                          agreementVersion: AGREEMENT_VERSION,
+                          locale: lang,
+                          token: verification?.token ?? "",
+                        });
                         clearDraft();
                         clearVerification();
                         setDone({ reference, signature });
@@ -1502,7 +1571,7 @@ const VolunteerApply = () => {
                 }
               }}
               onFill={(sample) => {
-                setForm((f) => ({ ...f, ...sample }));
+                setForm((f) => ({ ...f, ...sample, email: verification?.email ?? sample.email }));
                 setErrors({});
               }}
             />

@@ -41,8 +41,8 @@ const getProfiles = (): VolunteerProfile[] => [
   },
 ];
 
-const VerifyPhoneDialog = lazy(() =>
-  import("@/components/volunteer-apply/phone-verify").then((m) => ({ default: m.VerifyPhoneDialog })),
+const VerifyEmailDialog = lazy(() =>
+  import("@/components/volunteer-apply/email-verify").then((m) => ({ default: m.VerifyEmailDialog })),
 );
 
 const Volunteer = () => {
@@ -160,7 +160,7 @@ const Volunteer = () => {
       </main>
       {verifying ? (
         <Suspense fallback={null}>
-          <VerifyPhoneDialog
+          <VerifyEmailDialog
             open
             onOpenChange={(open) => (open ? undefined : closeVerify())}
             onVerified={() => {

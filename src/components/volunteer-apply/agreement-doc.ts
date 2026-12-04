@@ -149,7 +149,7 @@ ${sig}
 <h2>Annex C. Rules for volunteers</h2>
 <ol>${VOLUNTEER_RULES.map((r) => `<li>${esc(r.en)}</li>`).join("")}</ol>
 </section>
-<p class="audit">${reference ? `Application ${esc(reference)} · ` : ""}${AGREEMENT_VERSION}${party ? ` · signed ${new Date().toISOString()} · phone verified on WhatsApp` : ""}</p>
+<p class="audit">${reference ? `Application ${esc(reference)} · ` : ""}${AGREEMENT_VERSION}${party ? ` · signed ${new Date().toISOString()} · email verified` : ""}</p>
 </body></html>`;
 }
 

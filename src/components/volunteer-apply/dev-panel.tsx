@@ -24,8 +24,6 @@ const sample = () => ({
   idDistrict: "Lalitpur",
   idCountry: "",
   idIssueDate: "2014-06-01",
-  idFront: { id: "dev-front", name: "citizenship-front.jpg", size: 245_000, type: "image/jpeg" },
-  idBack: { id: "dev-back", name: "citizenship-back.jpg", size: 238_000, type: "image/jpeg" },
   interests: ["research", "translation"],
   interestOther: "",
   skills: "Court records research and English to Nepali translation.",

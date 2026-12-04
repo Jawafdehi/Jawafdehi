@@ -1,7 +1,7 @@
 const KEY = "jawafdehi.volunteer-apply.verified";
 const TTL_MS = 60 * 60_000;
 
-export type Verification = { phone: string; token: string };
+export type Verification = { email: string; token: string };
 
 export function saveVerification(v: Verification) {
   try {
@@ -16,11 +16,11 @@ export function readVerification(): Verification | null {
   try {
     const raw: unknown = JSON.parse(sessionStorage.getItem(KEY) ?? "null");
     if (!raw || typeof raw !== "object") return null;
-    const { phone, token, at } = raw as Record<string, unknown>;
-    if (typeof phone !== "string" || !/^9[678]\d{8}$/.test(phone)) return null;
-    if (typeof token !== "string" || token.length > 200) return null;
+    const { email, token, at } = raw as Record<string, unknown>;
+    if (typeof email !== "string" || email.length > 254 || !email.includes("@")) return null;
+    if (typeof token !== "string" || token.length > 500) return null;
     if (typeof at !== "number" || Date.now() - at > TTL_MS) return null;
-    return { phone, token };
+    return { email, token };
   } catch {
     return null;
   }
