@@ -55,6 +55,11 @@
     "anonymousHint": "Your name is not shown here or sent to the ministry. Moderators can see who wrote it.",
     "country": "Country you live in",
     "countryNone": "Prefer not to say",
+    "city": "City or town — optional",
+    "contactLegend": "Contact details — optional",
+    "contactHint": "Only Jawafdehi's moderators see these, to follow up with you if needed. They are never published or sent to the ministry.",
+    "phone": "Phone number",
+    "email": "Email",
     "consent": "My comment may be published here and forwarded to the issuing body by Jawafdehi Initiative.",
     "submit": "Submit for review",
     "submitting": "Submitting…",
@@ -68,7 +73,10 @@
       "nameRequired": "Give a name, or comment anonymously.",
       "consentRequired": "We can only collect comments we may publish and forward.",
       "titleRequired": "Say what the problem is in one line.",
-      "titleTooLong": "Too long (200 characters at most)."
+      "titleTooLong": "Too long (200 characters at most).",
+      "cityTooLong": "Too long (100 characters at most).",
+      "phoneInvalid": "Enter a phone number with 6 to 15 digits, e.g. +977 9801234567.",
+      "emailInvalid": "Enter an email address like name@example.com."
     }
   },
   "admin": {
@@ -194,6 +202,13 @@
     "intro": "{{problems}} problems in {{categories}} groups, from our research with NRNs. For each one: what the draft does to it, which clause, and what we suggest. The draft fully solves {{solved}} and partly solves {{partial}}.",
     "seeAnalysis": "See the analysis as charts.",
     "addCta": "Add an issue that's missing",
+    "addToCategory": "Add an issue in this topic",
+    "expandAll": "Expand all",
+    "collapseAll": "Collapse all",
+    "outcomeCounts": "What the draft does to the issues in this topic",
+    "showingOf": "{{shown}} of {{total}} shown",
+    "panelExisting": "Already raised by the public in this topic",
+    "panelIntro": "Tell us what happens and what should change. Approved issues are listed on this page and sent to the ministry with the comments.",
     "filterLabel": "Filter the issues",
     "filterAll": "All",
     "searchPlaceholder": "Search the issues (land, bank, licence…)",
@@ -204,6 +219,9 @@
     "clauseRef": "Draft {{draft}}: {{act}}, {{label}}",
     "raisedBy_one": "Also raised by {{n}} person",
     "raisedBy_other": "Also raised by {{n}} people",
+    "support": "Support",
+    "supported": "Supported",
+    "supportClosed": "The consultation is closed.",
     "publicTitle": "Raised by the public",
     "publicIntro": "Issues people have added that our list did not have. They are published after review, and Jawafdehi has not yet assessed what the draft does to them. They are not counted in the analysis score.",
     "publicEmpty": "No issues added yet. Be the first.",
@@ -241,5 +259,14 @@
       "submittedSignedOut": "You were not signed in, so you can't edit or withdraw it later."
     },
     "publicFailed": "The issues people added could not be loaded."
+  },
+  "participation": {
+    "label": "Taking part so far",
+    "comments_one": "comment on the draft",
+    "comments_other": "comments on the draft",
+    "issues_one": "issue raised by the public",
+    "issues_other": "issues raised by the public",
+    "supports_one": "thumbs-up on the issues",
+    "supports_other": "thumbs-up on the issues"
   }
 }

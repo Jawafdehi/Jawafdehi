@@ -120,7 +120,7 @@ describe("CommentForm", () => {
     it("passes the hidden honeypot field through", async () => {
       renderForm({ user: null, allowSignedOut: true });
       fill();
-      fireEvent.change(document.getElementById("cf-website")!, { target: { value: "spam" } });
+      fireEvent.change(document.querySelector("input[name=website]")!, { target: { value: "spam" } });
       fireEvent.click(screen.getByRole("button", { name: "consultations.form.submit" }));
       await waitFor(() => expect(api.createComment).toHaveBeenCalledWith("mofa-nrn", expect.anything(), null, "spam"));
     });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ConsultationSection } from "@/types/consultation";
-import { anchorFromHash, buildSectionTree, daysLeft, sectionDomId } from "./section-tree";
+import { anchorFromHash, approvedCommentCount, buildSectionTree, daysLeft, sectionDomId } from "./section-tree";
 
 const s = (anchor: string, parent: string | null = null): ConsultationSection => ({
   anchor,
@@ -66,5 +66,12 @@ describe("daysLeft", () => {
 
   it("is -1 for a malformed date", () => {
     expect(daysLeft("not-a-date")).toBe(-1);
+  });
+});
+
+describe("approvedCommentCount", () => {
+  it("adds the whole-document comments to every section's", () => {
+    const sections = [{ comment_count: 2 }, { comment_count: 0 }, { comment_count: 3 }] as ConsultationSection[];
+    expect(approvedCommentCount({ document_comment_count: 4, sections })).toBe(9);
   });
 });

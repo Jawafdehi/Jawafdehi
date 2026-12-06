@@ -14,9 +14,17 @@ vi.mock("@/components/Seo", () => ({ Seo: () => null }));
 vi.mock("@/hooks/use-public-user", () => ({
   usePublicUser: () => ({ user: null, token: async () => null, signOut: async () => undefined }),
 }));
+vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/services/public-oidc", () => ({ publicSignInEnabled: () => true, signInPublic: vi.fn() }));
 
-const api = vi.hoisted(() => ({ get: vi.fn(), comments: vi.fn(), createComment: vi.fn() }));
+const api = vi.hoisted(() => ({
+  get: vi.fn(),
+  comments: vi.fn(),
+  createComment: vi.fn(),
+  supports: vi.fn(),
+  support: vi.fn(),
+  unsupport: vi.fn(),
+}));
 vi.mock("@/services/consultations-api", () => ({ consultationsApi: api }));
 
 // Radix Checkbox measures itself; jsdom has no ResizeObserver.
@@ -27,6 +35,12 @@ globalThis.ResizeObserver ??= class {
 } as unknown as typeof ResizeObserver;
 
 import ConsultationIssues from "./ConsultationIssues";
+
+/** Opens a group by clicking its header (groups start collapsed). */
+function expand(name: RegExp) {
+  const heading = screen.getByRole("heading", { level: 2, name });
+  fireEvent.click(within(heading).getByRole("button"));
+}
 
 const SLUG = "mofa-nrn-amendment-2083";
 
@@ -51,9 +65,17 @@ beforeEach(() => {
     title_en: "",
     status: "open",
     allow_signed_out_comments: true,
-    sections: [{ anchor: "3" }, { anchor: "3.8" }],
+    sections: [
+      { anchor: "3", comment_count: 2 },
+      { anchor: "3.8", comment_count: 1 },
+    ],
+    document_comment_count: 4,
+    issue_count: 4,
     issue_counts: { "NRN-17": 3, "": 1 },
   });
+  api.supports.mockResolvedValue({ counts: { "NRN-17": 5, "issue-1": 2 }, mine: ["NRN-17"] });
+  api.support.mockImplementation(async (_slug: string, target: string) => ({ target, count: 1, supported: true }));
+  api.unsupport.mockImplementation(async (_slug: string, target: string) => ({ target, count: 4, supported: false }));
   api.comments.mockResolvedValue([
     {
       id: 1,
@@ -93,9 +115,54 @@ describe("ConsultationIssues", () => {
     expect(items[0].id).toBe("NRN-17");
   });
 
+  it("collapses each group, with its count and what the draft does to its issues", async () => {
+    renderPage();
+    await screen.findByRole("heading", { level: 1 });
+    const heading = screen.getByRole("heading", { level: 2, name: /Property, land and inheritance/ });
+    const toggle = within(heading).getByRole("button");
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    const panel = document.getElementById(toggle.getAttribute("aria-controls") as string) as HTMLElement;
+    expect(panel.hidden).toBe(true);
+    // Every group shows the four outcomes in its header.
+    const section = heading.closest("section") as HTMLElement;
+    const counts = within(section).getByRole("list", { name: "consultations.issues.outcomeCounts" });
+    expect(within(counts).getAllByRole("listitem")).toHaveLength(4);
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(panel.hidden).toBe(false);
+  });
+
+  it("opens every group when filtering, and expand/collapse all toggles them", async () => {
+    renderPage();
+    await screen.findByRole("heading", { level: 1 });
+    const toggles = () => screen.getAllByRole("button", { expanded: false });
+    expect(toggles().length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "consultations.issues.expandAll" }));
+    expect(screen.queryAllByRole("button", { expanded: false })).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "consultations.issues.collapseAll" }));
+    expect(screen.queryAllByRole("button", { expanded: true })).toHaveLength(0);
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "bank" } });
+    expect(screen.queryAllByRole("button", { expanded: false })).toHaveLength(0);
+  });
+
+  it("adds an issue to a group from a side panel, with the group chosen", async () => {
+    renderPage();
+    await screen.findByText("सहकारीमा खाता खोल्न पाइँदैन");
+    const heading = screen.getByRole("heading", { level: 2, name: /Property, land and inheritance/ });
+    const section = heading.closest("section") as HTMLElement;
+    fireEvent.click(within(section).getByRole("button", { name: /consultations.issues.addToCategory/ }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Property, land and inheritance", { selector: "p" })).toBeTruthy();
+    const topic = within(dialog).getByLabelText("consultations.issues.form.category") as HTMLSelectElement;
+    expect(topic.selectedOptions[0].textContent).toMatch(/Property, land and inheritance/);
+    // The page's own "add an issue that's missing" form is still there too.
+    expect(screen.getAllByRole("form", { name: "consultations.issues.form.label", hidden: true })).toHaveLength(2);
+  });
+
   it("shows how many people raised the same issue, and links its clause into the draft", async () => {
     renderPage();
     await screen.findByRole("heading", { level: 1 });
+    expand(/Property, land and inheritance/);
     const card = document.getElementById("NRN-17") as HTMLElement;
     expect(within(card).getByText("consultations.issues.raisedBy")).toBeTruthy();
     const links = within(card).getAllByRole("link", { name: "consultations.issues.clauseRef" });
@@ -147,6 +214,7 @@ describe("ConsultationIssues", () => {
     // Clicking again, with the hash already set, still scrolls.
     fireEvent.click(cta);
     expect(scrolled.filter((id) => id === "add-an-issue")).toHaveLength(2);
+    expand(/Property, land and inheritance/);
     expect(screen.getByRole("link", { name: "NRN-17" }).getAttribute("href")).toBe(
       `/consultations/${SLUG}/issues/#NRN-17`,
     );
@@ -173,5 +241,55 @@ describe("ConsultationIssues", () => {
     // A click on the page afterwards scrolls once, not again via the arrival effect.
     fireEvent.click(screen.getByRole("link", { name: /consultations.issues.addCta/ }));
     expect(scrolled).toEqual(["NRN-17", "add-an-issue"]);
+  });
+
+  it("shows how many have taken part: comments on the draft, public issues, thumbs-up", async () => {
+    renderPage();
+    await screen.findByText("सहकारीमा खाता खोल्न पाइँदैन");
+    const stats = await screen.findByTestId("participation");
+    const text = stats.textContent ?? "";
+    expect(text).toContain("consultations.participation.comments");
+    expect(text).toContain("consultations.participation.issues");
+    expect(text).toContain("consultations.participation.supports");
+  });
+
+  it("gives and takes back a thumbs-up on a listed problem and on a public issue", async () => {
+    renderPage();
+    await screen.findByText("सहकारीमा खाता खोल्न पाइँदैन");
+    expand(/Property, land and inheritance/);
+    const card = document.getElementById("NRN-17") as HTMLElement;
+    const mine = await within(card).findByRole("button", { pressed: true });
+    expect(mine.textContent).toContain("5");
+    fireEvent.click(mine);
+    await vi.waitFor(() => expect(api.unsupport).toHaveBeenCalledWith(SLUG, "NRN-17", expect.any(String)));
+    // Flips at once, then settles on the API's count.
+    expect(await within(card).findByRole("button", { pressed: false })).toBeTruthy();
+
+    const publicIssue = screen.getByTestId("public-issue");
+    const button = within(publicIssue).getByRole("button", { pressed: false });
+    expect(button.textContent).toContain("2");
+    fireEvent.click(button);
+    await vi.waitFor(() => expect(api.support).toHaveBeenCalledWith(SLUG, "issue-1", expect.any(String)));
+    expect(await within(publicIssue).findByRole("button", { pressed: true })).toBeTruthy();
+  });
+
+  it("puts the thumbs-up back if the call fails", async () => {
+    api.support.mockRejectedValueOnce(new Error("network"));
+    renderPage();
+    await screen.findByText("सहकारीमा खाता खोल्न पाइँदैन");
+    const publicIssue = screen.getByTestId("public-issue");
+    fireEvent.click(await within(publicIssue).findByRole("button", { pressed: false }));
+    await vi.waitFor(() => expect(api.support).toHaveBeenCalled());
+    expect(await within(publicIssue).findByRole("button", { pressed: false })).toBeTruthy();
+    expect(within(publicIssue).getByRole("button").textContent).toContain("2");
+  });
+
+  it("shows the count but no button to press once the consultation is closed", async () => {
+    const open = await api.get(SLUG);
+    api.get.mockReset().mockResolvedValue({ ...open, status: "closed" });
+    renderPage();
+    await screen.findByText("सहकारीमा खाता खोल्न पाइँदैन");
+    const publicIssue = screen.getByTestId("public-issue");
+    await vi.waitFor(() => expect(within(publicIssue).getByRole("button").hasAttribute("disabled")).toBe(true));
   });
 });

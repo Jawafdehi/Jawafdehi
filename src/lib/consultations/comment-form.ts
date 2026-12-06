@@ -3,6 +3,17 @@ import type { CommentInput, CommentKind } from "@/types/consultation";
 export const MAX_FIELD_CHARS = 3000;
 export const MAX_NAME_CHARS = 120;
 export const MAX_TITLE_CHARS = 200;
+export const MAX_CITY_CHARS = 100;
+
+// Loose on purpose (the API has the final say): something@something.tld, and
+// digits with the usual separators, 6-15 of them (the E.164 maximum).
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE = /^\+?[0-9(][0-9 ()./-]{4,28}$/;
+
+export function isValidPhone(value: string): boolean {
+  const digits = value.replace(/\D/g, "").length;
+  return PHONE.test(value) && digits >= 6 && digits <= 15;
+}
 
 /** i18n keys under `consultations.form.errors`. */
 export type CommentFormError =
@@ -11,7 +22,10 @@ export type CommentFormError =
   | "nameRequired"
   | "consentRequired"
   | "titleRequired"
-  | "titleTooLong";
+  | "titleTooLong"
+  | "cityTooLong"
+  | "phoneInvalid"
+  | "emailInvalid";
 
 export type CommentFormErrors = Partial<Record<keyof CommentInput, CommentFormError>>;
 
@@ -32,6 +46,11 @@ export function validateComment(input: CommentInput): CommentFormErrors {
     if (!name) errors.display_name = "nameRequired";
     else if (name.length > MAX_NAME_CHARS) errors.display_name = "tooLong";
   }
+  if ((input.city ?? "").trim().length > MAX_CITY_CHARS) errors.city = "cityTooLong";
+  const phone = (input.contact_phone ?? "").trim();
+  if (phone && !isValidPhone(phone)) errors.contact_phone = "phoneInvalid";
+  const email = (input.contact_email ?? "").trim();
+  if (email && !EMAIL.test(email)) errors.contact_email = "emailInvalid";
   if (!input.consent_forward) errors.consent_forward = "consentRequired";
   return errors;
 }
@@ -48,6 +67,9 @@ export function toPayload(input: CommentInput): CommentInput {
     suggestion: rest.suggestion.trim(),
     justification: rest.justification.trim(),
     country: rest.country.trim().toUpperCase(),
+    city: (rest.city ?? "").trim(),
+    contact_phone: (rest.contact_phone ?? "").trim(),
+    contact_email: (rest.contact_email ?? "").trim(),
   };
   if (kind !== "issue") return base;
   return {

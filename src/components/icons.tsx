@@ -145,6 +145,7 @@ export const Megaphone = make("Megaphone", "Megaphone");
 export const Menu = make("List", "Menu");
 export const MessageCircle = make("ChatCircle", "MessageCircle");
 export const MessageSquare = make("ChatCenteredText", "MessageSquare");
+export const ThumbsUp = make("ThumbsUp", "ThumbsUp");
 export const MessagesSquare = make("Chats", "MessagesSquare");
 export const Mic2 = make("Microphone", "Mic2");
 export const Minus = make("Minus", "Minus");

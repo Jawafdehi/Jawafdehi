@@ -16,10 +16,15 @@ import type {
   ConsultationSummary,
   ModerationComment,
   RejectReason,
+  SupportState,
+  SupportSummary,
 } from "@/types/consultation";
 
 const BASE = "/api/consultations";
 const enc = encodeURIComponent;
+
+/** The browser's support token (lib/consultations/supporter): no sign-in, one thumbs-up per browser. */
+const supporter = (token: string) => ({ headers: { "X-Supporter": token } });
 
 const auth = (token?: string | null) => (token ? { headers: { Authorization: `Bearer ${token}` } } : {});
 
@@ -72,6 +77,25 @@ export const consultationsApi = {
 
   async deleteComment(slug: string, id: number, token: string): Promise<void> {
     await publicHttp.delete(`${BASE}/${enc(slug)}/comments/${id}/`, auth(token));
+  },
+
+  // ── Thumbs-up on issues (no sign-in) ──
+  async supports(slug: string, token: string): Promise<SupportSummary> {
+    const { data } = await publicHttp.get<SupportSummary>(`${BASE}/${enc(slug)}/supports/`, supporter(token));
+    return data;
+  },
+
+  async support(slug: string, target: string, token: string): Promise<SupportState> {
+    const { data } = await publicHttp.post<SupportState>(`${BASE}/${enc(slug)}/supports/`, { target }, supporter(token));
+    return data;
+  },
+
+  async unsupport(slug: string, target: string, token: string): Promise<SupportState> {
+    const { data } = await publicHttp.delete<SupportState>(
+      `${BASE}/${enc(slug)}/supports/${enc(target)}/`,
+      supporter(token),
+    );
+    return data;
   },
 
   // ── Moderators (staff session via the shared interceptor) ──
