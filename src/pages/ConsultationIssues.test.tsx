@@ -165,8 +165,28 @@ describe("ConsultationIssues", () => {
     expand(/Property, land and inheritance/);
     const card = document.getElementById("NRN-17") as HTMLElement;
     expect(within(card).getByText("consultations.issues.raisedBy")).toBeTruthy();
-    const links = within(card).getAllByRole("link", { name: "consultations.issues.clauseRef" });
+    const links = within(card).getAllByRole("link", { name: "consultations.issues.clauseDraft" });
     expect(links.some((a) => a.getAttribute("href")?.includes("#s-3.8"))).toBe(true);
+    // Each clause also links the law it amends, in the archive, in a new tab.
+    const laws = within(card).getAllByRole("link", { name: "consultations.issues.clauseTarget" });
+    expect(laws.map((a) => a.getAttribute("href"))).toEqual([
+      "/material/legal_corpus/lawcommission-12591",
+      "/material/legal_corpus/lawcommission-13455",
+    ]);
+    expect(laws.every((a) => a.getAttribute("target") === "_blank" && a.getAttribute("rel")?.includes("noopener"))).toBe(true);
+  });
+
+  it("links a law named in an issue's text when it is in the archive, and leaves one that is not as text", async () => {
+    renderPage();
+    await screen.findByRole("heading", { level: 1 });
+    expand(/Employment, teaching and expertise/);
+    const labour = within(document.getElementById("NRN-35") as HTMLElement).getAllByRole("link", { name: "श्रम ऐन" });
+    expect(labour[0].getAttribute("href")).toBe("/material/legal_corpus/lawcommission-13309");
+    // The motor vehicles act is not in the archive yet: named, not linked.
+    expand(/Identity and basic services/);
+    const nrn04 = document.getElementById("NRN-04") as HTMLElement;
+    expect(nrn04.textContent).toContain("सवारी ऐन");
+    expect(within(nrn04).queryByRole("link", { name: "सवारी ऐन" })).toBeNull();
   });
 
   it("lists what the public raised and offers the form while the consultation is open", async () => {

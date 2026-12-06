@@ -61,6 +61,13 @@ export interface AnalysisTopic {
   after: TopicStatus[];
 }
 
+/** A law the analysis cites, by the short name its clauses and texts use ("श्रम ऐन"). */
+export interface AnalysisLaw {
+  name_ne: string;
+  /** Its page in the Jawafdehi archive (a material IRI); null = not in the archive yet. */
+  material: string | null;
+}
+
 export interface ConsultationAnalysis {
   slug: string;
   /** YYYY-MM-DD */
@@ -69,6 +76,8 @@ export interface ConsultationAnalysis {
   categories: AnalysisCategory[];
   problems: AnalysisProblem[];
   clauses: AnalysisClause[];
+  /** Short name → law. Absent on older analyses. */
+  laws?: Record<string, AnalysisLaw>;
   groups: AnalysisGroup[];
   topics: AnalysisTopic[];
   /** Known gaps in the analysis, shown under the charts. */

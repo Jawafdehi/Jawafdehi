@@ -1,7 +1,7 @@
 // The issues page (R12, R13): the problems in Jawafdehi's analysis as a list, and
 // the issues the public adds. Pure helpers, kept apart from the page for tests.
 import type { ConsultationComment } from "@/types/consultation";
-import type { AnalysisClause, AnalysisProblem, Outcome } from "@/types/consultation-analysis";
+import type { AnalysisClause, AnalysisLaw, AnalysisProblem, Outcome } from "@/types/consultation-analysis";
 
 const NE_DIGITS = "०१२३४५६७८९";
 
@@ -47,4 +47,46 @@ export function filterProblems(
  */
 export function unmatchedIssues(issues: readonly ConsultationComment[]): ConsultationComment[] {
   return issues.filter((i) => i.mine || (i.status === "approved" && !i.problem_code));
+}
+
+/**
+ * The site path of a law's archive page, from its material IRI
+ * ("https://jawafdehi.org/material/legal_corpus/x" → "/material/legal_corpus/x"),
+ * or null when the law is not in the archive or the IRI is not one of ours.
+ */
+export function lawPath(law: AnalysisLaw | undefined): string | null {
+  if (!law?.material) return null;
+  try {
+    const url = new URL(law.material);
+    return url.hostname === "jawafdehi.org" && url.pathname.startsWith("/material/") ? url.pathname : null;
+  } catch {
+    return null;
+  }
+}
+
+export type LawTextPart = string | { text: string; law: string; href: string };
+
+/**
+ * Splits a text at the short names of the laws that are in the archive, so the
+ * page can link them ("सवारी ऐन १५(४) …"). Only the exact names in `laws` match,
+ * longest first; a law without an archive page stays plain text.
+ */
+export function linkLaws(text: string, laws: Readonly<Record<string, AnalysisLaw>> | undefined): LawTextPart[] {
+  const linkable = Object.entries(laws ?? {})
+    .map(([name, law]) => [name, lawPath(law)] as const)
+    .filter((e): e is readonly [string, string] => e[1] !== null)
+    .sort((a, b) => b[0].length - a[0].length);
+  if (linkable.length === 0) return [text];
+  const href = new Map(linkable);
+  const escaped = linkable.map(([name]) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const parts: LawTextPart[] = [];
+  let last = 0;
+  for (const m of text.matchAll(new RegExp(escaped.join("|"), "g"))) {
+    const at = m.index ?? 0;
+    if (at > last) parts.push(text.slice(last, at));
+    parts.push({ text: m[0], law: m[0], href: href.get(m[0]) as string });
+    last = at + m[0].length;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return parts;
 }

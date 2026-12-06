@@ -29,7 +29,14 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePublicUser } from "@/hooks/use-public-user";
 import { analysisPath, consultationPath, issuesPath, loadAnalysis, OUTCOMES, tally } from "@/lib/consultations/analysis";
-import { clauseAnchor, filterProblems, unmatchedIssues, type OutcomeFilter } from "@/lib/consultations/issues";
+import {
+  clauseAnchor,
+  filterProblems,
+  lawPath,
+  linkLaws,
+  unmatchedIssues,
+  type OutcomeFilter,
+} from "@/lib/consultations/issues";
 import { sectionDomId } from "@/lib/consultations/section-tree";
 import { publicIssueTarget, supporterToken } from "@/lib/consultations/supporter";
 import { shareImageForPath } from "@/lib/consultations/share-cards";
@@ -306,6 +313,23 @@ export default function ConsultationIssues() {
       )
     : undefined;
 
+  // A law's archive page opens in a new tab, so the reader keeps their place in the list.
+  const lawLink = (href: string, name: string, text: string) => (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={L("readLaw", { name })}
+      className="text-primary underline underline-offset-2 hover:no-underline"
+    >
+      {text}
+    </a>
+  );
+  const withLawLinks = (text: string) =>
+    linkLaws(text, analysis.laws).map((part, i) =>
+      typeof part === "string" ? part : <span key={i}>{lawLink(part.href, analysis.laws?.[part.law]?.name_ne ?? part.text, part.text)}</span>,
+    );
+
   const problemCard = (p: AnalysisProblem) => {
     const clauses = clausesOf.get(p.code) ?? [];
     const raised = raisedBy[p.code] ?? 0;
@@ -326,12 +350,12 @@ export default function ConsultationIssues() {
         <dl className="mt-3 space-y-2 text-sm">
           <div>
             <dt className="font-medium">{L("whatTheDraftDoes")}</dt>
-            <dd className="text-muted-foreground">{p.impact}</dd>
+            <dd className="text-muted-foreground">{withLawLinks(p.impact)}</dd>
           </div>
           {p.suggestion && (
             <div>
               <dt className="font-medium">{L("ourSuggestion")}</dt>
-              <dd className="text-muted-foreground">{p.suggestion}</dd>
+              <dd className="text-muted-foreground">{withLawLinks(p.suggestion)}</dd>
             </div>
           )}
           {clauses.length > 0 && (
@@ -342,11 +366,16 @@ export default function ConsultationIssues() {
                   {clauses.map((c) => {
                     const anchor = clauseAnchor(c, anchors);
                     const to = `${consultationPath(slug)}${anchor ? `#${sectionDomId(anchor)}` : ""}`;
+                    const law = analysis.laws?.[c.act];
+                    const lawHref = lawPath(law);
+                    const target = L("clauseTarget", { act: c.act, label: c.label });
                     return (
                       <li key={c.code}>
                         <Link to={to} className="text-primary underline-offset-2 hover:underline">
-                          {L("clauseRef", { draft: c.section.split("—")[0].trim(), act: c.act, label: c.label })}
+                          {L("clauseDraft", { draft: c.section.split("—")[0].trim() })}
                         </Link>
+                        {": "}
+                        {lawHref ? lawLink(lawHref, law?.name_ne ?? c.act, target) : target}
                       </li>
                     );
                   })}

@@ -823,6 +823,24 @@
    ]
   }
  ],
+ "laws": {
+  "NRN ऐन": {
+   "name_ne": "गैरआवासीय नेपाली सम्बन्धी ऐन, २०६४",
+   "material": "https://jawafdehi.org/material/legal_corpus/lawcommission-12591"
+  },
+  "श्रम ऐन": {
+   "name_ne": "श्रम ऐन, २०७४",
+   "material": "https://jawafdehi.org/material/legal_corpus/lawcommission-13309"
+  },
+  "देवानी संहिता": {
+   "name_ne": "मुलुकी देवानी संहिता, २०७४",
+   "material": "https://jawafdehi.org/material/legal_corpus/lawcommission-13455"
+  },
+  "सवारी ऐन": {
+   "name_ne": "सवारी तथा यातायात व्यवस्था ऐन, २०४९",
+   "material": null
+  }
+ },
  "groups": [
   {
    "name_ne": "विदेशमा बस्ने नेपाली नागरिक",
