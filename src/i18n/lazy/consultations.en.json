@@ -218,6 +218,7 @@
     "clauses": "Clauses that touch it",
     "clauseDraft": "Draft {{draft}}",
     "clauseTarget": "{{act}}, {{label}}",
+    "lawsTouched": "Laws this touches — read them in the archive",
     "readLaw": "Read {{name}} in the Jawafdehi archive (opens in a new tab)",
     "raisedBy_one": "Also raised by {{n}} person",
     "raisedBy_other": "Also raised by {{n}} people",

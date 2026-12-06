@@ -188,6 +188,18 @@ describe("ConsultationIssues", () => {
     expect(motor.every((a) => a.getAttribute("href") === "/material/legal_corpus/lawcommission-13303")).toBe(true);
   });
 
+  it("gathers the laws an issue touches into one box, each law once, by its full name", async () => {
+    renderPage();
+    await screen.findByRole("heading", { level: 1 });
+    expand(/Identity and basic services/);
+    const nrn04 = document.getElementById("NRN-04") as HTMLElement;
+    expect(within(nrn04).getByText("consultations.issues.lawsTouched")).toBeTruthy();
+    const full = within(nrn04).getAllByRole("link", { name: "सवारी तथा यातायात व्यवस्था ऐन, २०४९" });
+    expect(full).toHaveLength(1);
+    expect(full[0].getAttribute("href")).toBe("/material/legal_corpus/lawcommission-13303");
+    expect(full[0].getAttribute("target")).toBe("_blank");
+  });
+
   it("lists what the public raised and offers the form while the consultation is open", async () => {
     renderPage();
     expect(await screen.findByText("सहकारीमा खाता खोल्न पाइँदैन")).toBeTruthy();
