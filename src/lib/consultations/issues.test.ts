@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import analysisJson from "@/data/consultation-analyses/mofa-nrn-amendment-2083.json";
 import type { ConsultationComment } from "@/types/consultation";
 import type { ConsultationAnalysis } from "@/types/consultation-analysis";
-import { clauseAnchor, filterProblems, unmatchedIssues } from "./issues";
+import { clauseAnchor, filterProblems, lawPath, linkLaws, unmatchedIssues } from "./issues";
 
 const analysis = analysisJson as unknown as ConsultationAnalysis;
 
@@ -65,5 +65,37 @@ describe("unmatchedIssues", () => {
       issue(5, { problem_code: "NRN-12", mine: true }),
     ]);
     expect(shown.map((i) => i.id)).toEqual([1, 3, 5]);
+  });
+});
+
+describe("laws in the archive", () => {
+  const laws = {
+    "श्रम ऐन": { name_ne: "श्रम ऐन, २०७४", material: "https://jawafdehi.org/material/legal_corpus/lawcommission-13309" },
+    "NRN ऐन": { name_ne: "गैरआवासीय नेपाली सम्बन्धी ऐन, २०६४", material: "https://jawafdehi.org/material/legal_corpus/lawcommission-12591" },
+    "सवारी ऐन": { name_ne: "सवारी तथा यातायात व्यवस्था ऐन, २०४९", material: null },
+  };
+
+  it("turns a material IRI into a site path, only for ours", () => {
+    expect(lawPath(laws["श्रम ऐन"])).toBe("/material/legal_corpus/lawcommission-13309");
+    expect(lawPath(laws["सवारी ऐन"])).toBeNull();
+    expect(lawPath(undefined)).toBeNull();
+    expect(lawPath({ name_ne: "x", material: "https://evil.example/material/x" })).toBeNull();
+    expect(lawPath({ name_ne: "x", material: "not a url" })).toBeNull();
+  });
+
+  it("links the laws that are in the archive and leaves the rest as text", () => {
+    expect(linkLaws("श्रम ऐन ५ र सवारी ऐन १५(४) अनि NRN ऐन।", laws)).toEqual([
+      { text: "श्रम ऐन", law: "श्रम ऐन", href: "/material/legal_corpus/lawcommission-13309" },
+      " ५ र सवारी ऐन १५(४) अनि ",
+      { text: "NRN ऐन", law: "NRN ऐन", href: "/material/legal_corpus/lawcommission-12591" },
+      "।",
+    ]);
+    expect(linkLaws("कुनै ऐन छैन", laws)).toEqual(["कुनै ऐन छैन"]);
+    expect(linkLaws("श्रम ऐन", undefined)).toEqual(["श्रम ऐन"]);
+  });
+
+  it("knows a law for every act the analysis's clauses amend", () => {
+    const data = analysisJson as unknown as ConsultationAnalysis;
+    for (const c of data.clauses) expect(data.laws?.[c.act]).toBeDefined();
   });
 });
