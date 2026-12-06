@@ -176,17 +176,16 @@ describe("ConsultationIssues", () => {
     expect(laws.every((a) => a.getAttribute("target") === "_blank" && a.getAttribute("rel")?.includes("noopener"))).toBe(true);
   });
 
-  it("links a law named in an issue's text when it is in the archive, and leaves one that is not as text", async () => {
+  it("links each law named in an issue's text to its copy in the archive", async () => {
     renderPage();
     await screen.findByRole("heading", { level: 1 });
     expand(/Employment, teaching and expertise/);
     const labour = within(document.getElementById("NRN-35") as HTMLElement).getAllByRole("link", { name: "श्रम ऐन" });
     expect(labour[0].getAttribute("href")).toBe("/material/legal_corpus/lawcommission-13309");
-    // The motor vehicles act is not in the archive yet: named, not linked.
+    // The motor vehicles act (a law left unlinked when it has no archive copy is covered in issues.test.ts).
     expand(/Identity and basic services/);
-    const nrn04 = document.getElementById("NRN-04") as HTMLElement;
-    expect(nrn04.textContent).toContain("सवारी ऐन");
-    expect(within(nrn04).queryByRole("link", { name: "सवारी ऐन" })).toBeNull();
+    const motor = within(document.getElementById("NRN-04") as HTMLElement).getAllByRole("link", { name: "सवारी ऐन" });
+    expect(motor.every((a) => a.getAttribute("href") === "/material/legal_corpus/lawcommission-13303")).toBe(true);
   });
 
   it("lists what the public raised and offers the form while the consultation is open", async () => {
