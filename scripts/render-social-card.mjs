@@ -127,6 +127,29 @@ function motif(m) {
         .map((o) => `<span><i style="background:${fill[o]}"></i>${label[o]} <b>${deva(count(o))}</b></span>`)
         .join("")}</div></div>`;
     }
+    case "issues": {
+      // The issues page: one bar per topic, split by what the draft does to its
+      // problems (best first), and the page's ask pinned on top.
+      const { categories, problems } = JSON.parse(readFileSync(`src/data/consultation-analyses/${m.analysis}.json`, "utf8"));
+      const order = ["solved", "partial", "worse", "untouched"];
+      const fill = { solved: "var(--ok)", partial: "var(--amber)", worse: RED, untouched: "rgba(var(--ink),.14)" };
+      const label = { solved: "पूर्ण", partial: "आंशिक", worse: "झन् बिग्रने", untouched: "अछुतो" };
+      const deva = (n) => String(n).replace(/\d/g, (d) => "०१२३४५६७८९"[d]);
+      const most = Math.max(...categories.map((c) => problems.filter((p) => p.category === c.code).length));
+      return `<div class="issues">${categories
+        .map((c) => {
+          const mine = problems.filter((p) => p.category === c.code);
+          const parts = order
+            .map((o) => [o, mine.filter((p) => p.outcome === o).length])
+            .filter(([, n]) => n > 0)
+            .map(([o, n]) => `<span style="flex:${n};background:${fill[o]}"></span>`)
+            .join("");
+          return `<div class="topic"><div class="name"><span>${esc(c.name_ne)}</span><b>(${deva(mine.length)})</b></div><div class="stack" style="width:${(mine.length / most) * 100}%">${parts}</div></div>`;
+        })
+        .join("")}<div class="foot"><div class="legend">${order
+        .map((o) => `<span><i style="background:${fill[o]}"></i>${label[o]}</span>`)
+        .join("")}</div><div class="add">+ समस्या थप्नुहोस्</div></div></div>`;
+    }
     case "steps":
       return `<div class="steps">${m.steps
         .map((s, i) => `<div class="step"><span class="n${i === m.steps.length - 1 ? " last" : ""}">${i + 1}</span><span>${esc(s)}</span></div>`)
@@ -198,6 +221,15 @@ h1 em { font-style:normal; color:${RED} }
 .squares span { width:40px; height:40px; border-radius:6px }
 .key { display:grid; grid-template-columns:1fr 1fr; gap:10px 24px; font-size:21px; color:rgba(var(--ink),.8) }
 .key span { display:flex; align-items:center; gap:10px } .key i { width:18px; height:18px; border-radius:4px; flex:none } .key b { font-weight:600; color:var(--fg) }
+.issues { width:100%; display:flex; flex-direction:column; gap:11px }
+.topic { display:flex; flex-direction:column; gap:6px }
+.topic .name { display:flex; gap:8px; font-size:17px; line-height:1.35; color:rgba(var(--ink),.78) }
+.topic .name span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis } .topic .name b { font-weight:600; color:var(--fg) }
+.stack { display:flex; gap:3px; height:16px; min-width:12%; border-radius:4px; overflow:hidden } .stack span { display:block; height:100% }
+.foot { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-top:10px }
+.legend { display:grid; grid-template-columns:auto auto; gap:4px 16px; font-size:16px; color:rgba(var(--ink),.75) }
+.legend span { display:flex; align-items:center; gap:7px } .legend i { width:14px; height:14px; border-radius:3px; flex:none }
+.add { flex:none; padding:12px 20px; border-radius:20px 20px 6px 20px; background:var(--red); color:var(--on-red); font-size:22px; font-weight:600; box-shadow:0 12px 28px rgba(var(--red-rgb),.3) }
 .steps { display:flex; flex-direction:column; gap:30px; position:relative }
 .steps::before { content:""; position:absolute; left:31px; top:30px; bottom:30px; border-left:2px dashed rgba(var(--ink),.2) }
 .step { display:flex; align-items:center; gap:24px; font-size:30px; color:rgba(var(--ink),.85) }

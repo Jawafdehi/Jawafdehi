@@ -40,6 +40,27 @@
         "analysis": "mofa-nrn-amendment-2083"
       },
       "urlLabel": "jawafdehi.org/consultations · जवाफदेहीको विश्लेषण"
+    },
+    {
+      "slug": "consultation-mofa-nrn-amendment-2083-issues",
+      "file": "assets/og/consultations/mofa-nrn-amendment-2083-issues.jpg",
+      "path": "consultations/mofa-nrn-amendment-2083/issues",
+      "urlLabel": "jawafdehi.org/consultations · समस्याको सूची",
+      "script": "deva",
+      "title": [
+        "NRN ले भोगेका ",
+        "५८ समस्या",
+        ", ८ विषयमा"
+      ],
+      "sub": "तपाईंको समस्या सूचीमा छैन? थप्नुहोस्।\nअन्तिम मिति: ९ डिसेम्बर २०२६",
+      "share": {
+        "title": "NRN ले भोगेका ५८ समस्या, ८ विषयमा — जवाफदेही",
+        "description": "गैरआवासीय नेपालीले भोगेका ५८ समस्या, विषयअनुसार: विधेयकको मस्यौदाले प्रत्येकमा के गर्छ, कुन दफाले, र हाम्रो सुझाव। तपाईंको समस्या सूचीमा छैन भने थप्नुहोस्। अन्तिम मिति: ९ डिसेम्बर २०२६।"
+      },
+      "motif": {
+        "kind": "issues",
+        "analysis": "mofa-nrn-amendment-2083"
+      }
     }
   ]
 }

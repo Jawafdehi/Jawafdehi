@@ -68,6 +68,15 @@ describe('consultation share cards', () => {
     }
   });
 
+  it('gives the issues page the issues card, with or without a trailing slash', async () => {
+    for (const path of [`/consultations/${SLUG}/issues/`, `/consultations/${SLUG}/issues`]) {
+      const { html } = await get(path);
+      expect(html).toContain(`/assets/og/consultations/${SLUG}-issues.jpg`);
+      expect(html).toContain('<title>NRN ले भोगेका ५८ समस्या, ८ विषयमा — जवाफदेही</title>');
+      expect(html).not.toContain('social-preview.png');
+    }
+  });
+
   it('leaves a consultation without a card to the plain shell', async () => {
     const { status, html } = await get('/consultations/some-other-draft/');
     expect(status).toBe(200);
@@ -95,5 +104,18 @@ describe('consultation share cards', () => {
     for (const n of [data.problems.length, c.solved, c.partial, c.untouched, c.worse]) {
       expect(words).toContain(toNepaliDigits(n));
     }
+  });
+
+  it('keeps the issues card copy in step with the analysis data', () => {
+    // The problem and topic counts are baked into the image: re-render it if they change.
+    const card = (pageCards.cards as { slug: string; title: string[] }[]).find(
+      (c) => c.slug === `consultation-${SLUG}-issues`,
+    )!;
+    const data = JSON.parse(
+      readFileSync(`src/data/consultation-analyses/${SLUG}.json`, 'utf8'),
+    ) as ConsultationAnalysis;
+    const words = card.title.join('');
+    expect(words).toContain(`${toNepaliDigits(data.problems.length)} समस्या`);
+    expect(words).toContain(`${toNepaliDigits(data.categories.length)} विषयमा`);
   });
 });
