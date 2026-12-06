@@ -22,7 +22,7 @@ import { ConsultationNav } from "@/components/consultations/ConsultationNav";
 import { ParticipationStats } from "@/components/consultations/ParticipationStats";
 import { SupportButton } from "@/components/consultations/SupportButton";
 import { Swatch } from "@/components/consultations/analysis/AnalysisViews";
-import { ChevronDown, Plus } from "@/components/icons";
+import { ChevronDown, ExternalLink, Plus, Scale } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
@@ -320,11 +320,24 @@ export default function ConsultationIssues() {
       target="_blank"
       rel="noopener noreferrer"
       title={L("readLaw", { name })}
-      className="text-primary underline underline-offset-2 hover:no-underline"
+      className="inline-flex items-baseline gap-1 rounded-md bg-primary/10 px-1.5 font-medium text-primary underline-offset-2 transition-colors hover:bg-primary/20 hover:underline"
     >
+      <Scale className="h-3.5 w-3.5 shrink-0 self-center" aria-hidden />
       {text}
+      <ExternalLink className="h-3 w-3 shrink-0 self-center opacity-70" aria-hidden />
     </a>
   );
+  // The archived laws a problem names, in its text or its clauses, each once.
+  const lawsOf = (p: AnalysisProblem, acts: readonly string[]) => {
+    const named = [p.impact, p.suggestion ?? ""].flatMap((text) =>
+      linkLaws(text, analysis.laws).flatMap((part) => (typeof part === "string" ? [] : [part.law])),
+    );
+    return [...new Set([...named, ...acts])].flatMap((name) => {
+      const law = analysis.laws?.[name];
+      const href = lawPath(law);
+      return href && law ? [{ name, href, full: law.name_ne }] : [];
+    });
+  };
   const withLawLinks = (text: string) =>
     linkLaws(text, analysis.laws).map((part, i) =>
       typeof part === "string" ? part : <span key={i}>{lawLink(part.href, analysis.laws?.[part.law]?.name_ne ?? part.text, part.text)}</span>,
@@ -333,6 +346,7 @@ export default function ConsultationIssues() {
   const problemCard = (p: AnalysisProblem) => {
     const clauses = clausesOf.get(p.code) ?? [];
     const raised = raisedBy[p.code] ?? 0;
+    const laws = lawsOf(p, clauses.map((c) => c.act));
     return (
       <li key={p.code} id={p.code} className="scroll-mt-20 rounded-lg border border-border bg-background p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
@@ -384,6 +398,30 @@ export default function ConsultationIssues() {
             </div>
           )}
         </dl>
+        {laws.length > 0 && (
+          <div className="mt-3 rounded-md border border-primary/20 bg-primary/5 p-3">
+            <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-primary">
+              <Scale className="h-4 w-4" aria-hidden />
+              {L("lawsTouched")}
+            </p>
+            <ul className="mt-2 flex flex-wrap gap-2">
+              {laws.map((law) => (
+                <li key={law.name}>
+                  <a
+                    href={law.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={L("readLaw", { name: law.full })}
+                    className="inline-flex items-center gap-2 rounded-md border border-primary/30 bg-background px-3 py-1.5 text-sm font-medium text-primary shadow-sm transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground"
+                  >
+                    {law.full}
+                    <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           {supportFor(p.code)}
           {raised > 0 && <p className="text-xs font-medium text-primary">{L("raisedBy", { count: raised, n: n(raised) })}</p>}
