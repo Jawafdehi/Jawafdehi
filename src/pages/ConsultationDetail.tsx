@@ -8,6 +8,7 @@ import { DocumentPreviewDialog } from "@/components/DocumentPreviewDialog";
 import { Seo } from "@/components/Seo";
 import { CommentPanel, type PanelTarget } from "@/components/consultations/CommentPanel";
 import { ConsultationNav } from "@/components/consultations/ConsultationNav";
+import { ParticipationStats } from "@/components/consultations/ParticipationStats";
 import { SectionView } from "@/components/consultations/SectionView";
 import { FileText, MessageSquare } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -127,6 +128,7 @@ export default function ConsultationDetail() {
           </p>
           <h1 className="text-2xl font-semibold leading-tight md:text-3xl">{title}</h1>
           {summary && <p className="text-[15px] leading-7 text-muted-foreground">{summary}</p>}
+          <ParticipationStats consultation={data} formatNumber={num} />
 
           <dl className="grid gap-3 text-sm sm:grid-cols-3">
             <div>

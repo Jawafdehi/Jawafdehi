@@ -72,6 +72,8 @@ export interface ConsultationComment {
   display_name: string | null;
   anonymous: boolean;
   country: string;
+  /** Absent on older APIs; "" on anonymous comments (public view). */
+  city?: string;
   suggestion: string;
   justification: string;
   status: CommentStatus;
@@ -81,10 +83,25 @@ export interface ConsultationComment {
 
 export interface ModerationComment extends Omit<ConsultationComment, "display_name"> {
   display_name: string;
+  /** Moderators only: never in the public view or the export. */
+  contact_phone?: string;
+  contact_email?: string;
   consent_forward: boolean;
   reject_reason: RejectReason | "";
   moderated_at: string | null;
   updated_at: string;
+}
+
+/** Thumbs-up per issue ("NRN-12" or "issue-<id>"), and which ones this browser gave. */
+export interface SupportSummary {
+  counts: Record<string, number>;
+  mine: string[];
+}
+
+export interface SupportState {
+  target: string;
+  count: number;
+  supported: boolean;
 }
 
 export interface CommentInput {
@@ -97,6 +114,11 @@ export interface CommentInput {
   display_name: string;
   anonymous: boolean;
   country: string;
+  /** Optional, shown with the country unless anonymous. Optional here too: older saved drafts lack them. */
+  city?: string;
+  /** Optional, for moderators to follow up; never published. */
+  contact_phone?: string;
+  contact_email?: string;
   suggestion: string;
   justification: string;
   consent_forward: boolean;

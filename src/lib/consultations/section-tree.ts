@@ -1,4 +1,4 @@
-import type { ConsultationSection } from "@/types/consultation";
+import type { ConsultationDetail, ConsultationSection } from "@/types/consultation";
 
 export interface SectionNode extends ConsultationSection {
   depth: number;
@@ -56,4 +56,11 @@ export function daysLeft(deadline: string, now: Date = new Date()): number {
   const ms = new Date(`${deadline}T23:59:59+05:45`).getTime() - now.getTime();
   if (Number.isNaN(ms)) return -1;
   return ms < 0 ? -1 : Math.floor(ms / 86_400_000);
+}
+
+/** Approved comments on the draft: on the document as a whole plus on every section. */
+export function approvedCommentCount(
+  c: Pick<ConsultationDetail, "document_comment_count" | "sections">,
+): number {
+  return c.document_comment_count + c.sections.reduce((sum, s) => sum + (s.comment_count ?? 0), 0);
 }

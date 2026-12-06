@@ -183,7 +183,18 @@ export default function ConsultationModeration() {
               {c.problem_code && <span className="font-mono">= {c.problem_code}</span>}
               <span>{c.display_name || "—"}</span>
               {c.anonymous && <span>{t("consultations.admin.anonymousTag")}</span>}
+              {c.city && <span>{c.city}</span>}
               {c.country && <span>{c.country}</span>}
+              {c.contact_phone && (
+                <a href={`tel:${c.contact_phone.replace(/[^\d+]/g, "")}`} className="text-primary hover:underline">
+                  {c.contact_phone}
+                </a>
+              )}
+              {c.contact_email && (
+                <a href={`mailto:${c.contact_email}`} className="text-primary hover:underline">
+                  {c.contact_email}
+                </a>
+              )}
               {!c.consent_forward && <span className="text-destructive">{t("consultations.admin.noConsent")}</span>}
               <span>{new Date(c.created_at).toLocaleString()}</span>
               {c.reject_reason && <span>{t(`consultations.admin.reasons.${c.reject_reason}`)}</span>}

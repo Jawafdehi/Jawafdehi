@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import type { CommentInput } from "@/types/consultation";
-import { clearDraft, loadDraft, saveDraft, toPayload, validateComment } from "./comment-form";
+import { clearDraft, isValidPhone, loadDraft, saveDraft, toPayload, validateComment } from "./comment-form";
 
 const base: CommentInput = {
   section: "3.7.1ka",
@@ -98,5 +98,36 @@ describe("issues (kind = issue)", () => {
     expect(loadDraft("nrn", "issue")).toBeNull();
     expect(loadDraft("nrn")).not.toBeNull();
     clearDraft("nrn");
+  });
+});
+
+describe("city, phone and email (all optional)", () => {
+  it("accepts a comment without them, and a draft saved before they existed", () => {
+    expect(validateComment(base)).toEqual({});
+    const { city: _c, contact_phone: _p, contact_email: _e, ...old } = { ...base, city: "", contact_phone: "", contact_email: "" };
+    expect(validateComment(old)).toEqual({});
+    expect(toPayload(old)).toMatchObject({ city: "", contact_phone: "", contact_email: "" });
+  });
+
+  it("trims what is given", () => {
+    const out = toPayload({ ...base, city: " पोखरा ", contact_phone: " +977 9801234567 ", contact_email: " sita@example.com " });
+    expect(out).toMatchObject({ city: "पोखरा", contact_phone: "+977 9801234567", contact_email: "sita@example.com" });
+  });
+
+  it("checks the email and phone only when filled in", () => {
+    expect(validateComment({ ...base, contact_email: "sita" }).contact_email).toBe("emailInvalid");
+    expect(validateComment({ ...base, contact_phone: "call me" }).contact_phone).toBe("phoneInvalid");
+    expect(validateComment({ ...base, city: "x".repeat(101) }).city).toBe("cityTooLong");
+    expect(validateComment({ ...base, contact_email: "sita@example.com", contact_phone: "+977 980-1234567" })).toEqual({});
+  });
+
+  it.each([
+    ["+977 9801234567", true],
+    ["(01) 4-412345", true],
+    ["12345", false],
+    ["1".repeat(16), false],
+    ["98012abc34", false],
+  ])("phone %s → %s", (phone, ok) => {
+    expect(isValidPhone(phone)).toBe(ok);
   });
 });

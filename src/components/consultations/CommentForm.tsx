@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { isAxiosError } from "axios";
 
@@ -34,14 +34,19 @@ interface CommentFormProps {
   categories?: readonly { code: string; label: string }[];
   /** Where sign-in comes back to. Default: the draft page at this section. */
   returnPath?: string;
+  /** Issues: the group the form starts with (still changeable), e.g. when opened from a group. */
+  defaultCategory?: string;
 }
 
-const empty = (kind: CommentKind, section: string | null, name: string): CommentInput => ({
-  ...(kind === "issue" ? { kind, title: "", category: "", affected: "" as const } : {}),
+const empty = (kind: CommentKind, section: string | null, name: string, category = ""): CommentInput => ({
+  ...(kind === "issue" ? { kind, title: "", category, affected: "" as const } : {}),
   section,
   display_name: name,
   anonymous: false,
   country: "",
+  city: "",
+  contact_phone: "",
+  contact_email: "",
   suggestion: "",
   justification: "",
   consent_forward: false,
@@ -57,12 +62,16 @@ export function CommentForm({
   kind = "comment",
   categories = [],
   returnPath,
+  defaultCategory = "",
 }: Readonly<CommentFormProps>) {
   const { t, i18n } = useTranslation();
   const isIssue = kind === "issue";
+  // Field ids, unique per form: the issues page can show two forms at once (page and side panel).
+  const uid = useId();
+  const fid = (name: string) => `cf${uid}${name}`;
   // Field labels: an issue asks what happens and what should change.
   const f = (key: string) => t(isIssue ? `consultations.issues.form.${key}` : `consultations.form.${key}`);
-  const [input, setInput] = useState<CommentInput>(() => empty(kind, section, user?.name ?? ""));
+  const [input, setInput] = useState<CommentInput>(() => empty(kind, section, user?.name ?? "", defaultCategory));
   const [errors, setErrors] = useState<CommentFormErrors>({});
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [serverError, setServerError] = useState<string | null>(null);
@@ -76,11 +85,11 @@ export function CommentForm({
   // restores it again instead of losing it.
   useEffect(() => {
     const draft = loadDraft(slug, kind);
-    setInput(draft && draft.section === section ? draft : empty(kind, section, ""));
+    setInput(draft && draft.section === section ? draft : empty(kind, section, "", defaultCategory));
     setErrors({});
     setStatus("idle");
     setServerError(null);
-  }, [slug, section, kind]);
+  }, [slug, section, kind, defaultCategory]);
 
   // The sign-in profile can arrive after the form opened: fill the name then,
   // without touching anything the person has typed.
@@ -130,7 +139,7 @@ export function CommentForm({
       clearDraft(slug, kind);
       setSentSignedOut(!user);
       setStatus("sent");
-      setInput(empty(kind, section, user?.name ?? ""));
+      setInput(empty(kind, section, user?.name ?? "", defaultCategory));
       onSubmitted(comment);
     } catch (error) {
       setStatus("error");
@@ -161,7 +170,7 @@ export function CommentForm({
 
   const err = (key: keyof CommentInput) =>
     errors[key] ? (
-      <p id={`cf-${key}-err`} className="mt-1 text-sm text-destructive">
+      <p id={fid(`${key}-err`)} className="mt-1 text-sm text-destructive">
         {t(`consultations.form.errors.${errors[key]}`)}
       </p>
     ) : null;
@@ -187,9 +196,9 @@ export function CommentForm({
         </p>
       )}
       <div aria-hidden="true" className="absolute -left-[10000px] h-px w-px overflow-hidden">
-        <label htmlFor="cf-website">Website</label>
+        <label htmlFor={fid("website")}>Website</label>
         <input
-          id="cf-website"
+          id={fid("website")}
           name="website"
           type="text"
           tabIndex={-1}
@@ -200,40 +209,40 @@ export function CommentForm({
       </div>
       {isIssue && (
         <div>
-          <Label htmlFor="cf-title">{f("title")}</Label>
+          <Label htmlFor={fid("title")}>{f("title")}</Label>
           <p className="text-xs text-muted-foreground">{f("titleHint")}</p>
           <Input
-            id="cf-title"
+            id={fid("title")}
             value={input.title ?? ""}
             maxLength={200}
             onChange={(e) => set("title", e.target.value)}
             aria-invalid={Boolean(errors.title)}
-            aria-describedby={errors.title ? "cf-title-err" : undefined}
+            aria-describedby={errors.title ? fid("title-err") : undefined}
             className="mt-1"
           />
           {err("title")}
         </div>
       )}
       <div>
-        <Label htmlFor="cf-suggestion">{f("suggestion")}</Label>
+        <Label htmlFor={fid("suggestion")}>{f("suggestion")}</Label>
         <p className="text-xs text-muted-foreground">{f("suggestionHint")}</p>
         <Textarea
-          id="cf-suggestion"
+          id={fid("suggestion")}
           rows={5}
           value={input.suggestion}
           onChange={(e) => set("suggestion", e.target.value)}
           aria-invalid={Boolean(errors.suggestion)}
-          aria-describedby={errors.suggestion ? "cf-suggestion-err" : undefined}
+          aria-describedby={errors.suggestion ? fid("suggestion-err") : undefined}
           className="mt-1"
         />
         {err("suggestion")}
       </div>
 
       <div>
-        <Label htmlFor="cf-justification">{f("justification")}</Label>
+        <Label htmlFor={fid("justification")}>{f("justification")}</Label>
         <p className="text-xs text-muted-foreground">{f("justificationHint")}</p>
         <Textarea
-          id="cf-justification"
+          id={fid("justification")}
           rows={3}
           value={input.justification}
           onChange={(e) => set("justification", e.target.value)}
@@ -246,9 +255,9 @@ export function CommentForm({
       {isIssue && (
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <Label htmlFor="cf-category">{f("category")}</Label>
+            <Label htmlFor={fid("category")}>{f("category")}</Label>
             <select
-              id="cf-category"
+              id={fid("category")}
               value={input.category ?? ""}
               onChange={(e) => set("category", e.target.value)}
               className="font-input mt-1 h-10 w-full rounded-md border border-input bg-background px-3"
@@ -263,9 +272,9 @@ export function CommentForm({
             </select>
           </div>
           <div>
-            <Label htmlFor="cf-affected">{f("affected")}</Label>
+            <Label htmlFor={fid("affected")}>{f("affected")}</Label>
             <select
-              id="cf-affected"
+              id={fid("affected")}
               value={input.affected ?? ""}
               onChange={(e) => set("affected", e.target.value as CommentInput["affected"])}
               className="font-input mt-1 h-10 w-full rounded-md border border-input bg-background px-3"
@@ -283,17 +292,17 @@ export function CommentForm({
 
       <div className="space-y-2">
         <div className="flex items-start gap-2">
-          <Checkbox id="cf-anonymous" checked={input.anonymous} onCheckedChange={(v) => set("anonymous", v === true)} />
+          <Checkbox id={fid("anonymous")} checked={input.anonymous} onCheckedChange={(v) => set("anonymous", v === true)} />
           <div>
-            <Label htmlFor="cf-anonymous">{f("anonymous")}</Label>
+            <Label htmlFor={fid("anonymous")}>{f("anonymous")}</Label>
             <p className="text-xs text-muted-foreground">{f("anonymousHint")}</p>
           </div>
         </div>
         {!input.anonymous && (
           <div>
-            <Label htmlFor="cf-name">{t("consultations.form.name")}</Label>
+            <Label htmlFor={fid("name")}>{t("consultations.form.name")}</Label>
             <Input
-              id="cf-name"
+              id={fid("name")}
               value={input.display_name}
               maxLength={120}
               onChange={(e) => set("display_name", e.target.value)}
@@ -306,9 +315,9 @@ export function CommentForm({
       </div>
 
       <div>
-        <Label htmlFor="cf-country">{t("consultations.form.country")}</Label>
+        <Label htmlFor={fid("country")}>{t("consultations.form.country")}</Label>
         <select
-          id="cf-country"
+          id={fid("country")}
           value={input.country}
           onChange={(e) => set("country", e.target.value)}
           className="font-input mt-1 h-10 w-full rounded-md border border-input bg-background px-3"
@@ -323,14 +332,68 @@ export function CommentForm({
       </div>
 
       <div>
+        <Label htmlFor={fid("city")}>{t("consultations.form.city")}</Label>
+        <Input
+          id={fid("city")}
+          value={input.city ?? ""}
+          maxLength={100}
+          autoComplete="address-level2"
+          onChange={(e) => set("city", e.target.value)}
+          aria-invalid={Boolean(errors.city)}
+          aria-describedby={errors.city ? fid("city-err") : undefined}
+          className="mt-1"
+        />
+        {err("city")}
+      </div>
+
+      <fieldset className="space-y-3">
+        <legend className="text-sm font-medium">{t("consultations.form.contactLegend")}</legend>
+        <p className="text-xs text-muted-foreground">{t("consultations.form.contactHint")}</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <Label htmlFor={fid("phone")}>{t("consultations.form.phone")}</Label>
+            <Input
+              id={fid("phone")}
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              value={input.contact_phone ?? ""}
+              maxLength={30}
+              placeholder="+977 98XXXXXXXX"
+              onChange={(e) => set("contact_phone", e.target.value)}
+              aria-invalid={Boolean(errors.contact_phone)}
+              aria-describedby={errors.contact_phone ? fid("contact_phone-err") : undefined}
+              className="mt-1"
+            />
+            {err("contact_phone")}
+          </div>
+          <div>
+            <Label htmlFor={fid("email")}>{t("consultations.form.email")}</Label>
+            <Input
+              id={fid("email")}
+              type="email"
+              autoComplete="email"
+              value={input.contact_email ?? ""}
+              maxLength={254}
+              onChange={(e) => set("contact_email", e.target.value)}
+              aria-invalid={Boolean(errors.contact_email)}
+              aria-describedby={errors.contact_email ? fid("contact_email-err") : undefined}
+              className="mt-1"
+            />
+            {err("contact_email")}
+          </div>
+        </div>
+      </fieldset>
+
+      <div>
         <div className="flex items-start gap-2">
           <Checkbox
-            id="cf-consent"
+            id={fid("consent")}
             checked={input.consent_forward}
             onCheckedChange={(v) => set("consent_forward", v === true)}
             aria-invalid={Boolean(errors.consent_forward)}
           />
-          <Label htmlFor="cf-consent" className="font-normal leading-snug">
+          <Label htmlFor={fid("consent")} className="font-normal leading-snug">
             {f("consent")}
           </Label>
         </div>

@@ -61,7 +61,7 @@ export function CommentPanel({
   const byline = (c: ConsultationComment) => {
     const country = countryName(c.country);
     if (c.anonymous) return country ? t("consultations.anonymousFrom", { country }) : t("consultations.anonymous");
-    return [c.display_name, country].filter(Boolean).join(", ");
+    return [c.display_name, c.city, country].filter(Boolean).join(", ");
   };
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["consultation-comments", slug] });
