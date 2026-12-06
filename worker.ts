@@ -1908,7 +1908,11 @@ export default {
       if (metaResponse) return markFallback(metaResponse);
     }
 
-    if (matched?.path === '/consultations/:slug' || matched?.path === '/consultations/:slug/jawafdehi-analysis') {
+    if (
+      matched?.path === '/consultations/:slug' ||
+      matched?.path === '/consultations/:slug/jawafdehi-analysis' ||
+      matched?.path === '/consultations/:slug/issues'
+    ) {
       const metaResponse = await handleShareCardMetaFallback(request, env, path);
       if (metaResponse) return metaResponse;
     }
