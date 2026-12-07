@@ -574,12 +574,12 @@ function MobileNavGroup({
 }>) {
   const [open, setOpen] = useState(false);
   return (
-    <div>
+    <>
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className={cn(mobileNavLinkClass({ isActive: active }), "justify-between")}
+        className={mobileNavLinkClass({ isActive: active })}
       >
         {label}
         <ChevronDown
@@ -592,7 +592,7 @@ function MobileNavGroup({
         {items.map((item) => mobileLink(item, onNavigate))}
       </div>
       ) : null}
-    </div>
+    </>
   );
 }
 
