@@ -135,6 +135,22 @@ describe("AppSearchCommand: live case search", () => {
     expect(navigate).toHaveBeenCalledWith("/search/?q=Sudan+APC");
   });
 
+  it("a tap or click on the whole-archive row opens /search/?q=", async () => {
+    mockedSearch.mockResolvedValue(response([]));
+    renderPalette();
+    await type("Sudan APC");
+    await settle();
+
+    const row = screen.getAllByRole("option")[0];
+    // cmdk marks every enabled row data-disabled="false"; a bare
+    // data-[disabled]: selector matched that and set pointer-events:none, so
+    // taps did nothing on phones (jsdom ignores pointer-events, hence this check).
+    expect(row.getAttribute("data-disabled")).toBe("false");
+    expect(row.className).not.toMatch(/data-\[disabled\]:/);
+    fireEvent.click(row);
+    expect(navigate).toHaveBeenCalledWith("/search/?q=Sudan+APC");
+  });
+
   it("queries cases after the debounce and lists them after the local matches", async () => {
     mockedSearch.mockResolvedValue(
       response([hit("melamchi-water-supply", "Melamchi Water Supply"), hit("melamchi-tunnel", "Melamchi Tunnel")]),
