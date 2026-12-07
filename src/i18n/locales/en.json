@@ -464,8 +464,9 @@
       "permanentAccountability": "permanent accountability",
       "record": "record",
       "description": "Jawafdehi runs entirely on volunteer effort. Whether you are a technology enthusiast, a working professional, a legal expert, or a student, if you believe corruption should not be forgotten, there is a place for you here.",
-      "github": "Find us on GitHub",
-      "email": "Email us",
+      "questions": "Questions?",
+      "whatsapp": "WhatsApp",
+      "emailLabel": "Email",
       "eyebrow": "Volunteer",
       "apply": "Apply to volunteer"
     },
