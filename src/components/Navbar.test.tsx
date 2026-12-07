@@ -126,7 +126,8 @@ describe("Navbar — the Jawafdehi MCP entry", () => {
     fireEvent.click(screen.getByRole("button", { name: /nav\.menu/ }));
     const sheet = await screen.findByRole("dialog");
     const href = (h: string) => within(sheet).getAllByRole("link").filter((el) => el.getAttribute("href") === h);
-    for (const h of ["/", "/volunteer/", "/blog/", "/updates/"]) expect(href(h)).toHaveLength(1);
+    for (const h of ["/", "/volunteer/", "/updates/"]) expect(href(h)).toHaveLength(1);
+    expect(href("/blog/")).toHaveLength(0);
     expect(href("/donate/")[0].className).toContain("bg-accent");
     expect(href("/ai/")[0].className).toContain("bg-primary");
   });
