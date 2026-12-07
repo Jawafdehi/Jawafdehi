@@ -412,17 +412,31 @@ export function AppSearchCommand({ open, onOpenChange }: Readonly<AppSearchComma
     },
     [isDynamicSearchEnabled, searchItems, searchTerms],
   );
-  // Local matches first, then live case hits, deduped by path.
+  // A typed query leads with "Search archive": the same unified /search page
+  // the homepage search submits to (cases, people, court cases, documents), so
+  // Enter searches the whole site. Then local matches, then live case hits,
+  // deduped by path.
+  const trimmedSearchValue = searchValue.trim();
+  const archiveSearchLabel = t("archiveSearch.submit");
   const visibleSearchItems = useMemo(() => {
-    if (caseItems.length === 0) return localSearchItems;
     const seen = new Set(localSearchItems.map((item) => item.to));
     const extra = caseItems.filter((item) => {
       if (seen.has(item.to)) return false;
       seen.add(item.to);
       return true;
     });
-    return [...localSearchItems, ...extra];
-  }, [caseItems, localSearchItems]);
+    if (!trimmedSearchValue) return [...localSearchItems, ...extra];
+    const archiveItem: SearchItem = {
+      title: `${archiveSearchLabel}: “${trimmedSearchValue}”`,
+      description: "",
+      to: `/search/?${new URLSearchParams({ q: trimmedSearchValue })}`,
+      keywords: [],
+      icon: Search,
+      group: "pages",
+      lines: [],
+    };
+    return [archiveItem, ...localSearchItems, ...extra];
+  }, [archiveSearchLabel, caseItems, localSearchItems, trimmedSearchValue]);
 
   const navigateTo = (item: SearchItem) => {
     onOpenChange(false);

@@ -8,9 +8,12 @@
 export const OVERLAY_SURFACE =
   "rounded-2xl border border-border/70 bg-popover text-popover-foreground shadow-[0_18px_40px_-24px_rgba(14,31,59,0.35)]";
 
-/** A row in a menu or list inside that panel. */
+/** A row in a menu or list inside that panel. Disabled is read from
+ *  aria-disabled="true" (Radix and cmdk both set it), never from bare
+ *  [data-disabled]: cmdk puts data-disabled="false" on EVERY enabled row, and
+ *  the bare selector made every search-palette row ignore taps and clicks. */
 export const MENU_ITEM =
-  "relative flex cursor-default select-none items-center gap-2 rounded-xl px-3 py-2 text-[15px] text-primary/85 outline-none transition-colors focus:bg-muted focus:text-primary data-[disabled]:pointer-events-none data-[disabled]:opacity-50";
+  "relative flex cursor-default select-none items-center gap-2 rounded-xl px-3 py-2 text-[15px] text-primary/85 outline-none transition-colors focus:bg-muted focus:text-primary aria-disabled:pointer-events-none aria-disabled:opacity-50";
 
 /** A menu's small section label. */
 export const MENU_LABEL = "px-3 pb-1 pt-2 text-xs font-normal text-muted-foreground";

@@ -105,7 +105,7 @@ const CommandItem = React.forwardRef<
     ref={ref}
     className={cn(
       MENU_ITEM,
-      "data-[disabled=true]:pointer-events-none data-[selected='true']:bg-muted data-[selected=true]:text-primary data-[disabled=true]:opacity-50",
+      "data-[selected=true]:bg-muted data-[selected=true]:text-primary",
       className,
     )}
     {...props}

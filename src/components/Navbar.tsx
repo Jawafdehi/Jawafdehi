@@ -25,6 +25,8 @@ import { opensOnDarkHero } from "@/lib/dark-hero";
 import { cn } from "@/lib/utils";
 import { RESEARCH_URL } from "@/lib/external-links";
 
+const NEW_TAB = { target: "_blank", rel: "noopener noreferrer" };
+
 type NavItem = {
   key: string;
   label: string;
@@ -37,7 +39,7 @@ type NavItem = {
 
 const mobileNavLinkClass = ({ isActive }: { isActive: boolean }) =>
   cn(
-    "rounded-2xl px-4 py-3 text-[15px] font-normal transition-colors duration-200",
+    "flex items-center gap-1.5 rounded-2xl px-4 py-3 text-[15px] transition-colors duration-200",
     isActive
       ? "bg-muted text-primary"
       : "text-primary/70 hover:bg-muted/60 hover:text-primary",
@@ -487,71 +489,30 @@ export function Navbar() {
                 </SheetHeader>
 
                 <nav className="mt-8 flex flex-col gap-2">
-                  {homeNavItem ? (
-                    <NavLink
-                      to={homeNavItem.to}
-                      end={homeNavItem.exact}
-                      className={mobileNavLinkClass}
-                      onClick={() => setIsOpen(false)}
-                    >
-                      {homeNavItem.label}
-                    </NavLink>
-                  ) : null}
-                  {/* Same order as the desktop row: Archive first, About last. */}
-                  {archiveNavItems.map((item) =>
-                    item.external ? (
-                      <a
-                        key={item.key}
-                        href={item.to}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={cn(mobileNavLinkClass({ isActive: false }), "inline-flex items-center gap-1.5")}
-                        onClick={() => setIsOpen(false)}
-                      >
-                        {item.label}
-                        <ArrowUpRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                      </a>
-                    ) : (
-                      <NavLink
-                        key={item.key}
-                        to={item.to}
-                        end={item.exact}
-                        className={mobileNavLinkClass}
-                        onClick={() => setIsOpen(false)}
-                      >
-                        {item.label}
-                      </NavLink>
-                    ),
-                  )}
-                  {secondaryNavItems.map((item) => (
-                    <NavLink
-                      key={item.key}
-                      to={item.to}
-                      end={item.exact}
-                      className={mobileNavLinkClass}
-                      onClick={() => setIsOpen(false)}
-                    >
-                      {item.label}
-                    </NavLink>
-                  ))}
-                  {aboutNavItems.map((item) => (
-                    <NavLink
-                      key={item.key}
-                      to={item.to}
-                      end={item.exact}
-                      className={mobileNavLinkClass}
-                      onClick={() => setIsOpen(false)}
-                    >
-                      {item.label}
-                    </NavLink>
-                  ))}
+                  {homeNavItem ? mobileLink(homeNavItem, () => setIsOpen(false)) : null}
+                  {/* Same order and groups as the desktop row: Archive after
+                      Home, About last, each a collapsed disclosure. */}
+                  <MobileNavGroup
+                    label={t("nav.archive", "Archive")}
+                    items={archiveNavItems}
+                    active={activeKey === "archive"}
+                    onNavigate={() => setIsOpen(false)}
+                  />
+                  {secondaryNavItems.map((item) => mobileLink(item, () => setIsOpen(false)))}
+                  <MobileNavGroup
+                    label={t("nav.about")}
+                    items={aboutNavItems}
+                    active={activeKey === "about"}
+                    onNavigate={() => setIsOpen(false)}
+                  />
                 </nav>
 
                 <div className="mt-8 grid gap-3">
+                  {/* Highlighted as in the bar: crimson Donate, navy AI. */}
                   <Button
                     asChild
+                    variant="accent"
                     size="navSheet"
-                    className="bg-accent font-semibold text-accent-foreground hover:bg-accent/90"
                     onClick={() => setIsOpen(false)}
                   >
                     <Link to="/donate/">
@@ -595,3 +556,58 @@ export function Navbar() {
     </>
   );
 }
+
+// One desktop menu group (Archive, About) in the mobile sheet: a disclosure
+// button over the same item list the bar's mega menu shows. Collapsed on every
+// opening of the sheet (its content unmounts when closed). Disclosure pattern:
+// aria-expanded on the button; the list is rendered only while open.
+function MobileNavGroup({
+  label,
+  items,
+  active,
+  onNavigate,
+}: Readonly<{
+  label: string;
+  items: NavItem[];
+  active: boolean;
+  onNavigate: () => void;
+}>) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className={mobileNavLinkClass({ isActive: active })}
+      >
+        {label}
+        <ChevronDown
+          aria-hidden="true"
+          className={cn("h-3.5 w-3.5 opacity-60", open && "rotate-180")}
+        />
+      </button>
+      {open ? (
+      <div className="ml-4 border-l pl-3">
+        {items.map((item) => mobileLink(item, onNavigate))}
+      </div>
+      ) : null}
+    </>
+  );
+}
+
+// A link in the mobile sheet. NavLink leaves an absolute URL (Research) as a
+// plain <a>, opened in a new tab like the bar's.
+const mobileLink = (item: NavItem, onClick: () => void) => (
+  <NavLink
+    key={item.key}
+    to={item.to}
+    end={item.exact}
+    {...(item.external && NEW_TAB)}
+    className={mobileNavLinkClass}
+    onClick={onClick}
+  >
+    {item.label}
+    {item.external ? <ArrowUpRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> : null}
+  </NavLink>
+);
