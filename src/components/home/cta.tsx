@@ -39,7 +39,7 @@ export function Cta({ className }: Readonly<CtaProps>) {
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
           <a
-            href="mailto:report@jawafdehi.org"
+            href="mailto:inquiry@jawafdehi.org"
             className="inline-flex h-12 items-center gap-2 rounded-full bg-surface/80 px-6 text-[15px] text-primary ring-1 ring-border/70 transition-[transform,background-color] duration-150 ease-out hover:bg-primary/[0.08] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:active:scale-100"
           >
             <Mail className="h-4 w-4" aria-hidden="true" />

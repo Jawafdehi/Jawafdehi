@@ -2,15 +2,17 @@ import { lazy, Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { readVerification } from "@/components/volunteer-apply/verification";
-import { Cta } from "@/components/home/cta";
 import { Seo } from "@/components/Seo";
 import { pageCard } from "@/utils/page-cards";
 import { ShaderBackdrop } from "@/components/brand-shaders/shader-backdrop";
-import { ArrowLink } from "@/components/ui/arrow-link";
 import { LightHero } from "@/components/ui/light-hero";
 import { Panel } from "@/components/ui/panel";
-import { BriefcaseBusiness, GraduationCap, Laptop, Mail, Scale, type IconComponent } from "@/components/icons";
+import { BriefcaseBusiness, GraduationCap, Laptop, Scale, type IconComponent } from "@/components/icons";
+import { JAWAFDEHI_EMAIL } from "@/config/constants";
 import { SITE_URL } from "@/utils/seo";
+
+const WHATSAPP_URL = "https://wa.me/9779768630501";
+const WHATSAPP_DISPLAY = "+977 976-8630501";
 
 type VolunteerProfile = {
   icon: IconComponent;
@@ -19,6 +21,11 @@ type VolunteerProfile = {
 };
 
 const getProfiles = (): VolunteerProfile[] => [
+  {
+    icon: GraduationCap,
+    titleKey: "volunteer.profiles.students.title",
+    descKey: "volunteer.profiles.students.desc",
+  },
   {
     icon: Laptop,
     titleKey: "volunteer.profiles.technologyEnthusiasts.title",
@@ -33,11 +40,6 @@ const getProfiles = (): VolunteerProfile[] => [
     icon: Scale,
     titleKey: "volunteer.profiles.legalProfessionals.title",
     descKey: "volunteer.profiles.legalProfessionals.desc",
-  },
-  {
-    icon: GraduationCap,
-    titleKey: "volunteer.profiles.students.title",
-    descKey: "volunteer.profiles.students.desc",
   },
 ];
 
@@ -75,6 +77,8 @@ const Volunteer = () => {
       <main id="main-content" className="flex-1">
         <LightHero
           id="volunteer-hero"
+          // Static SVG (CSS-animated inside the file), so it costs the initial JS nothing.
+          art={<img src="/volunteer-community.svg" alt="" className="h-full w-full object-contain" />}
           eyebrow={t("volunteer.hero.eyebrow")}
           title={
             <>
@@ -85,25 +89,34 @@ const Volunteer = () => {
           }
           description={t("volunteer.hero.description")}
           actions={
-            <>
-              <button
-                type="button"
-                onClick={startApplication}
-                className="inline-flex h-12 items-center gap-2 rounded-full bg-primary-surface px-6 text-[15px] text-primary-foreground transition-[transform,background-color] duration-150 ease-out hover:bg-primary-surface/90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:active:scale-100"
-              >
-                {t("volunteer.hero.apply")}
-              </button>
-              <ArrowLink href="https://github.com/Jawafdehi">{t("volunteer.hero.github")}</ArrowLink>
-              <a
-                href="mailto:report@jawafdehi.org"
-                className="inline-flex h-12 items-center gap-2 rounded-full bg-muted px-5 text-[15px] text-primary transition-colors hover:bg-primary/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <Mail className="h-4 w-4" aria-hidden="true" />
-                {t("volunteer.hero.email")}
-              </a>
-            </>
+            <button
+              type="button"
+              onClick={startApplication}
+              className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-full bg-primary-surface px-8 text-lg text-primary-foreground transition-[transform,background-color] duration-150 ease-out hover:bg-primary-surface/90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:active:scale-100 sm:w-auto"
+            >
+              {t("volunteer.hero.apply")}
+            </button>
           }
-        />
+        >
+          <p className="mt-6 text-base leading-7 text-muted-foreground">
+            <span className="font-medium text-primary">{t("volunteer.hero.questions")}</span>{" "}
+            <a
+              href={WHATSAPP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-sm text-primary underline underline-offset-4 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              WhatsApp {WHATSAPP_DISPLAY}
+            </a>
+            <span aria-hidden="true"> · </span>
+            <a
+              href={`mailto:${JAWAFDEHI_EMAIL}`}
+              className="rounded-sm text-primary underline underline-offset-4 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              {JAWAFDEHI_EMAIL}
+            </a>
+          </p>
+        </LightHero>
 
         {/* Who we're looking for: four grey panels, the icon in a white disc. */}
         <section id="who-we-need" aria-labelledby="who-we-need-title" className="pt-8 md:pt-12">
@@ -155,8 +168,6 @@ const Volunteer = () => {
             </div>
           </div>
         </section>
-
-        <Cta />
       </main>
       {verifying ? (
         <Suspense fallback={null}>

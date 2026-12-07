@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 420">
+<!-- /volunteer hero: rows of people holding hands. Each figure bobs a moment after its neighbour; still under reduced motion. -->
+<style>@media (prefers-reduced-motion:no-preference){.b{animation:b 4.2s ease-in-out infinite}}@keyframes b{50%{transform:translateY(-6px)}}</style>
+<g opacity="0.16" stroke-linecap="round"><path d="M69.8 129.2Q92 138.8 114.2 129.2M131.8 129.2Q154 138.8 176.2 129.2M193.8 129.2Q216 138.8 238.2 129.2M255.8 129.2Q278 138.8 300.2 129.2M317.8 129.2Q340 138.8 362.2 129.2" fill="none" stroke="#0E1F3B" stroke-width="4"/>
+<g class="b" style="animation-delay:0s"><g transform="translate(61 150) scale(0.8)" fill="#0E1F3B"><circle cy="-52" r="11"/><rect x="-13" y="-38" width="26" height="38" rx="13"/></g></g>
+<g class="b" style="animation-delay:0.35s"><g transform="translate(123 150) scale(0.8)" fill="#0E1F3B"><circle cy="-52" r="11"/><rect x="-13" y="-38" width="26" height="38" rx="13"/><path d="M9-32 20-56" stroke="#0E1F3B" stroke-width="6"/></g></g>
+<g class="b" style="animation-delay:0.7s"><g transform="translate(185 150) scale(0.8)" fill="#0E1F3B"><circle cy="-52" r="11"/><rect x="-13" y="-38" width="26" height="38" rx="13"/></g></g>
+<g class="b" style="animation-delay:1.05s"><g transform="translate(247 150) scale(0.8)" fill="#0E1F3B"><circle cy="-52" r="11"/><rect x="-13" y="-38" width="26" height="38" rx="13"/></g></g>
+<g class="b" style="animation-delay:1.4s"><g transform="translate(309 150) scale(0.8)" fill="#B5242C"><circle cy="-52" r="11"/><rect x="-13" y="-38" width="26" height="38" rx="13"/></g></g>
+<g class="b" style="animation-delay:1.75s"><g transform="translate(371 150) scale(0.8)" fill="#0E1F3B"><circle cy="-52" r="11"/><rect x="-13" y="-38" width="26" height="38" rx="13"/></g></g>
+</g>
+<g opacity="0.24" stroke-linecap="round"><path d="M46 234Q70 246 94 234M116 234Q140 246 164 234M186 234Q210 246 234 234M256 234Q280 246 304 234M326 234Q350 246 374 234" fill="none" stroke="#0E1F3B" stroke-width="5"/>
+<g class="b" style="animation-delay:2.1s"><g transform="translate(35 260) scale(1)" fill="#0E1F3B"><circle cy="-52" r="11"/><rect x="-13" y="-38" width="26" height="38" rx="13"/></g></g>
+<g class="b" style="animation-delay:2.45s"><g transform="translate(105 260) scale(1)" fill="#0E1F3B"><circle cy="-52" r="11"/><rect x="-13" y="-38" width="26" height="38" rx="13"/></g></g>
+<g class="b" style="animation-delay:2.8s"><g transform="translate(175 260) scale(1)" fill="#B5242C"><circle cy="-52" r="11"/><rect x="-13" y="-38" width="26" height="38" rx="13"/></g></g>
+<g class="b" style="animation-delay:3.15s"><g transform="translate(245 260) scale(1)" fill="#0E1F3B"><circle cy="-52" r="11"/><rect x="-13" y="-38" width="26" height="38" rx="13"/></g></g>
+<g class="b" style="animation-delay:3.5s"><g transform="translate(315 260) scale(1)" fill="#0E1F3B"><circle cy="-52" r="11"/><rect x="-13" y="-38" width="26" height="38" rx="13"/><path d="M9-32 20-56" stroke="#0E1F3B" stroke-width="6"/></g></g>
+<g class="b" style="animation-delay:3.85s"><g transform="translate(385 260) scale(1)" fill="#0E1F3B"><circle cy="-52" r="11"/><rect x="-13" y="-38" width="26" height="38" rx="13"/></g></g>
+</g>
+<g opacity="0.32" stroke-linecap="round"><path d="M75.2 348.8Q102 363.2 128.8 348.8M155.2 348.8Q182 363.2 208.8 348.8M235.2 348.8Q262 363.2 288.8 348.8M315.2 348.8Q342 363.2 368.8 348.8" fill="none" stroke="#0E1F3B" stroke-width="6"/>
+<g class="b" style="animation-delay:3.5s"><g transform="translate(62 380) scale(1.2)" fill="#0E1F3B"><circle cy="-52" r="11"/><rect x="-13" y="-38" width="26" height="38" rx="13"/></g></g>
+<g class="b" style="animation-delay:3.85s"><g transform="translate(142 380) scale(1.2)" fill="#0E1F3B"><circle cy="-52" r="11"/><rect x="-13" y="-38" width="26" height="38" rx="13"/><path d="M9-32 20-56" stroke="#0E1F3B" stroke-width="6"/></g></g>
+<g class="b" style="animation-delay:4.2s"><g transform="translate(222 380) scale(1.2)" fill="#0E1F3B"><circle cy="-52" r="11"/><rect x="-13" y="-38" width="26" height="38" rx="13"/></g></g>
+<g class="b" style="animation-delay:4.55s"><g transform="translate(302 380) scale(1.2)" fill="#B5242C"><circle cy="-52" r="11"/><rect x="-13" y="-38" width="26" height="38" rx="13"/></g></g>
+<g class="b" style="animation-delay:4.9s"><g transform="translate(382 380) scale(1.2)" fill="#0E1F3B"><circle cy="-52" r="11"/><rect x="-13" y="-38" width="26" height="38" rx="13"/></g></g>
+</g>
+</svg>
