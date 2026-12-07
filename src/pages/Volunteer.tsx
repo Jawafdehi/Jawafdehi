@@ -22,6 +22,11 @@ type VolunteerProfile = {
 
 const getProfiles = (): VolunteerProfile[] => [
   {
+    icon: GraduationCap,
+    titleKey: "volunteer.profiles.students.title",
+    descKey: "volunteer.profiles.students.desc",
+  },
+  {
     icon: Laptop,
     titleKey: "volunteer.profiles.technologyEnthusiasts.title",
     descKey: "volunteer.profiles.technologyEnthusiasts.desc",
@@ -35,11 +40,6 @@ const getProfiles = (): VolunteerProfile[] => [
     icon: Scale,
     titleKey: "volunteer.profiles.legalProfessionals.title",
     descKey: "volunteer.profiles.legalProfessionals.desc",
-  },
-  {
-    icon: GraduationCap,
-    titleKey: "volunteer.profiles.students.title",
-    descKey: "volunteer.profiles.students.desc",
   },
 ];
 
