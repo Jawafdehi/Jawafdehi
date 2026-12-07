@@ -149,9 +149,9 @@
   },
   "searchCommand": {
     "title": "Search Jawafdehi",
-    "description": "Search pages and tools across Jawafdehi.",
+    "description": "Search cases, people, documents and pages across Jawafdehi.",
     "open": "Open site search",
-    "placeholder": "Search pages and tools...",
+    "placeholder": "Search cases, people, documents and pages...",
     "noResults": "No matching pages found.",
     "pages": "Pages",
     "line": "Line {{line}}",

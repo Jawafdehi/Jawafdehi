@@ -118,6 +118,23 @@ async function settle(ms = 300) {
 }
 
 describe("AppSearchCommand: live case search", () => {
+  it("leads with a whole-archive search that Enter opens, like the homepage search", async () => {
+    mockedSearch.mockResolvedValue(response([hit("sudan-apc", "Sudan APC procurement")]));
+    renderPalette();
+
+    await type("Sudan APC");
+    // Before the case answer lands there is still somewhere to go, never "no results".
+    expect(screen.queryByText("searchCommand.noResults")).toBeNull();
+    await settle();
+    await screen.findByText("Sudan APC procurement");
+
+    const options = screen.getAllByRole("option");
+    expect(options[0].textContent).toContain("archiveSearch.submit");
+    expect(options[0].textContent).toContain("Sudan APC");
+    fireEvent.keyDown(screen.getByPlaceholderText("searchCommand.placeholder"), { key: "Enter" });
+    expect(navigate).toHaveBeenCalledWith("/search/?q=Sudan+APC");
+  });
+
   it("queries cases after the debounce and lists them after the local matches", async () => {
     mockedSearch.mockResolvedValue(
       response([hit("melamchi-water-supply", "Melamchi Water Supply"), hit("melamchi-tunnel", "Melamchi Tunnel")]),
@@ -135,11 +152,12 @@ describe("AppSearchCommand: live case search", () => {
 
     await screen.findByText("Melamchi Tunnel");
     const titles = screen.getAllByRole("option").map((option) => option.textContent ?? "");
-    expect(titles).toHaveLength(3);
-    expect(titles[0]).toContain("About Melamchi"); // local first
-    expect(titles[1]).toContain("Melamchi Water Supply");
-    expect(titles[2]).toContain("Melamchi Tunnel");
-    expect(titles[1]).toContain("Melamchi Water Supply summary");
+    expect(titles).toHaveLength(4);
+    expect(titles[0]).toContain("archiveSearch.submit"); // whole-archive search first
+    expect(titles[1]).toContain("About Melamchi"); // then local
+    expect(titles[2]).toContain("Melamchi Water Supply");
+    expect(titles[3]).toContain("Melamchi Tunnel");
+    expect(titles[2]).toContain("Melamchi Water Supply summary");
   });
 
   it("does not query for a one-character term", async () => {
@@ -205,7 +223,7 @@ describe("AppSearchCommand: live case search", () => {
 
     await screen.findByText("Melamchi Tunnel");
     expect(screen.queryByText("Melamchi Water Supply (again)")).toBeNull();
-    expect(screen.getAllByRole("option")).toHaveLength(3);
+    expect(screen.getAllByRole("option")).toHaveLength(4); // + the archive-search row
 
     fireEvent.click(screen.getByText("Melamchi Water Supply"));
     expect(navigate).toHaveBeenLastCalledWith("/case/melamchi-water-supply/");
@@ -221,8 +239,8 @@ describe("AppSearchCommand: live case search", () => {
 
     expect(mockedSearch).toHaveBeenCalledTimes(1);
     const options = await screen.findAllByRole("option");
-    expect(options).toHaveLength(1);
-    expect(options[0].textContent).toContain("About Melamchi");
+    expect(options).toHaveLength(2); // the archive-search row + the local page
+    expect(options[1].textContent).toContain("About Melamchi");
   });
 
   it("leaves nothing in the query cache when rendered on the server", () => {
