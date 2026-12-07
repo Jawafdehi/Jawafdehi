@@ -30,7 +30,7 @@ function Person({ x, y, s, accent, waving }: { x: number; y: number; s: number; 
 
 export function CommunityArt() {
   return (
-    <svg viewBox="0 0 440 420" preserveAspectRatio="xMidYMid slice" className="h-full w-full" aria-hidden="true">
+    <svg viewBox="0 0 440 420" preserveAspectRatio="xMidYMid meet" className="h-full w-full" aria-hidden="true">
       {ROWS.map((row, r) => {
         const xs = Array.from({ length: row.count }, (_, i) => row.x0 + i * row.step + row.step / 2);
         return (
