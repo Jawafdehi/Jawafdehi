@@ -6,6 +6,7 @@ import { Seo } from "@/components/Seo";
 import { pageCard } from "@/utils/page-cards";
 import { ShaderBackdrop } from "@/components/brand-shaders/shader-backdrop";
 import { LightHero } from "@/components/ui/light-hero";
+import { CommunityArt } from "@/components/volunteer/community-art";
 import { Panel } from "@/components/ui/panel";
 import { BriefcaseBusiness, GraduationCap, Laptop, Scale, type IconComponent } from "@/components/icons";
 import { JAWAFDEHI_EMAIL } from "@/config/constants";
@@ -77,6 +78,7 @@ const Volunteer = () => {
       <main id="main-content" className="flex-1">
         <LightHero
           id="volunteer-hero"
+          art={<CommunityArt />}
           eyebrow={t("volunteer.hero.eyebrow")}
           title={
             <>

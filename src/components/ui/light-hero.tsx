@@ -17,6 +17,7 @@ export function LightHero({
   actions,
   children,
   shader = true,
+  art,
   tight = false,
 }: Readonly<{
   id: string;
@@ -28,6 +29,8 @@ export function LightHero({
   children?: ReactNode;
   /** The diamond field behind the title; off on the plain reading pages. */
   shader?: boolean;
+  /** Art to show in the field's place (same box and fade), e.g. /volunteer's people. */
+  art?: ReactNode;
   /**
    * Less room under the words, for a page whose content (a form) follows
    * straight on: the hero's full bottom padding left a gap that read as the
@@ -37,14 +40,14 @@ export function LightHero({
 }>) {
   return (
     <section aria-labelledby={id} className="relative isolate overflow-hidden">
-      {shader ? (
+      {shader || art ? (
         <div
           aria-hidden="true"
           // Phones: the empty top-right beside the short title, clear of the
           // line and the actions under it. md up: the right two thirds.
           className="light-hero-field absolute right-0 top-0 -z-10 h-3/5 w-3/4 md:inset-y-0 md:h-auto md:w-2/3"
         >
-          <ShaderBackdrop design="diamondLight" />
+          {art ?? <ShaderBackdrop design="diamondLight" />}
         </div>
       ) : null}
       <div className={cn("layout-container pt-16 md:pt-24", tight ? "pb-8 md:pb-10" : "pb-16 md:pb-24")}>
