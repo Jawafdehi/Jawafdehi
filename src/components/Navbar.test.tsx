@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 // Passthrough i18n so assertions key off the translation key, not the copy.
@@ -70,15 +70,22 @@ describe("Navbar — the Open House entry", () => {
     });
   });
 
-  it("appears in the mobile navigation sheet", async () => {
+  it("appears in the mobile navigation sheet, inside the collapsed About group", async () => {
     renderNavbar();
 
     fireEvent.click(screen.getByRole("button", { name: /nav\.menu/ }));
+    const sheet = await screen.findByRole("dialog");
+    const hasLink = () => within(sheet).queryAllByRole("link").some((el) => el.getAttribute("href") === "/openhouse/");
+    const about = within(sheet).getByRole("button", { name: /nav\.about/ });
 
-    await waitFor(() => {
-      const links = screen.getAllByRole("link");
-      expect(links.some((el) => el.getAttribute("href") === "/openhouse/")).toBe(true);
-    });
+    // Collapsed by default, like the bar.
+    expect(about.getAttribute("aria-expanded")).toBe("false");
+    expect(hasLink()).toBe(false);
+    fireEvent.click(about);
+    expect(about.getAttribute("aria-expanded")).toBe("true");
+    expect(hasLink()).toBe(true);
+    fireEvent.click(about);
+    expect(hasLink()).toBe(false);
   });
 });
 
@@ -101,15 +108,27 @@ describe("Navbar — the Jawafdehi MCP entry", () => {
     });
   });
 
-  it("appears in the mobile navigation sheet", async () => {
+  it("appears in the mobile navigation sheet, inside the Archive group", async () => {
     renderNavbar();
 
     fireEvent.click(screen.getByRole("button", { name: /nav\.menu/ }));
+    const sheet = await screen.findByRole("dialog");
+    const mcpLink = () =>
+      within(sheet).queryAllByRole("link").find((el) => el.getAttribute("href") === "/ai/" && el.textContent?.includes("Jawafdehi MCP"));
+    expect(mcpLink()).toBeUndefined();
+    fireEvent.click(within(sheet).getByRole("button", { name: /Archive/ }));
+    expect(mcpLink()).toBeTruthy();
+  });
 
-    await waitFor(() => {
-      const links = screen.getAllByRole("link");
-      expect(links.some((el) => el.getAttribute("href") === "/ai/")).toBe(true);
-    });
+  it("keeps top-level links, Donate and AI visible in the mobile sheet, highlighted like the bar", async () => {
+    renderNavbar();
+
+    fireEvent.click(screen.getByRole("button", { name: /nav\.menu/ }));
+    const sheet = await screen.findByRole("dialog");
+    const href = (h: string) => within(sheet).getAllByRole("link").filter((el) => el.getAttribute("href") === h);
+    for (const h of ["/", "/volunteer/", "/blog/", "/updates/"]) expect(href(h)).toHaveLength(1);
+    expect(href("/donate/")[0].className).toContain("bg-accent");
+    expect(href("/ai/")[0].className).toContain("bg-primary");
   });
 
   // The menu entry and the active-state path check were two lists of the same
