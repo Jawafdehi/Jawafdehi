@@ -6,7 +6,6 @@ import { Seo } from "@/components/Seo";
 import { pageCard } from "@/utils/page-cards";
 import { ShaderBackdrop } from "@/components/brand-shaders/shader-backdrop";
 import { LightHero } from "@/components/ui/light-hero";
-import { CommunityArt } from "@/components/volunteer/community-art";
 import { Panel } from "@/components/ui/panel";
 import { BriefcaseBusiness, GraduationCap, Laptop, Scale, type IconComponent } from "@/components/icons";
 import { JAWAFDEHI_EMAIL } from "@/config/constants";
@@ -78,7 +77,8 @@ const Volunteer = () => {
       <main id="main-content" className="flex-1">
         <LightHero
           id="volunteer-hero"
-          art={<CommunityArt />}
+          // Static SVG (CSS-animated inside the file), so it costs the initial JS nothing.
+          art={<img src="/volunteer-community.svg" alt="" className="h-full w-full object-contain" />}
           eyebrow={t("volunteer.hero.eyebrow")}
           title={
             <>
@@ -106,14 +106,14 @@ const Volunteer = () => {
               rel="noopener noreferrer"
               className="rounded-sm text-primary underline underline-offset-4 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
-              {t("volunteer.hero.whatsapp")}: {WHATSAPP_DISPLAY}
+              WhatsApp {WHATSAPP_DISPLAY}
             </a>
             <span aria-hidden="true"> · </span>
             <a
               href={`mailto:${JAWAFDEHI_EMAIL}`}
               className="rounded-sm text-primary underline underline-offset-4 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
-              {t("volunteer.hero.emailLabel")}: {JAWAFDEHI_EMAIL}
+              {JAWAFDEHI_EMAIL}
             </a>
           </p>
         </LightHero>

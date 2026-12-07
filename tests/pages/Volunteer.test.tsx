@@ -40,7 +40,7 @@ describe("Volunteer landing page", () => {
 
   it("has the new strings in both languages", () => {
     for (const locale of [en, ne]) {
-      for (const k of ["apply", "questions", "whatsapp", "emailLabel"] as const) {
+      for (const k of ["apply", "questions"] as const) {
         expect(locale.volunteer.hero[k]).toBeTruthy();
       }
     }
