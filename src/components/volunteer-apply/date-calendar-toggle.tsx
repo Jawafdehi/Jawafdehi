@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { useCopy } from "@/components/volunteer-apply/shared";
+import { useCopy, INPUT_SHAPE, INVALID_RING } from "@/components/volunteer-apply/shared";
 import { cn } from "@/lib/utils";
 import { adStringToBSString } from "@/utils/bs-calendar";
 import BSDatePicker from "@/components/admin/BSDatePicker";
-import ADDatePicker from "@/components/admin/ADDatePicker";
+import { Input } from "@/components/ui/input";
 import "./date-calendar-toggle.css";
 
 export type CalendarMode = "bs" | "ad";
@@ -125,13 +125,17 @@ export function DateCalendarToggle({
           />
         </div>
       ) : (
-        <ADDatePicker
+        <Input
           id={id}
+          type="date"
           value={value}
-          onChange={handleADChange}
+          onChange={(e) => handleADChange(e.target.value)}
           disabled={disabled}
-          fromYear={minAD ? Number(minAD.slice(0, 4)) : undefined}
-          toYear={maxAD ? Number(maxAD.slice(0, 4)) : undefined}
+          min={minAD}
+          max={maxAD}
+          aria-invalid={ariaInvalid}
+          aria-required={ariaRequired}
+          className={cn(INPUT_SHAPE, ariaInvalid && INVALID_RING)}
         />
       )}
     </div>
