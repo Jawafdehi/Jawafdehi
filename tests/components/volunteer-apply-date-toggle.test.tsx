@@ -3,7 +3,8 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { DateCalendarToggle } from "@/components/volunteer-apply/date-calendar-toggle";
 import { LangCtx } from "@/components/volunteer-apply/shared";
 import { COPY } from "@/components/volunteer-apply/copy";
-import { adStringToBSString, bsStringToADString } from "@/utils/bs-calendar";
+import { adStringToBSString } from "@/utils/bs-calendar";
+import { bsStringToADString } from "@/utils/bs-to-ad";
 
 // Mock the lazy-loaded pickers
 vi.mock("@/components/admin/BSDatePicker", () => ({

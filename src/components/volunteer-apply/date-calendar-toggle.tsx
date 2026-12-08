@@ -1,13 +1,10 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useCopy } from "@/components/volunteer-apply/shared";
 import { cn } from "@/lib/utils";
 import { adStringToBSString } from "@/utils/bs-calendar";
+import BSDatePicker from "@/components/admin/BSDatePicker";
+import ADDatePicker from "@/components/admin/ADDatePicker";
 import "./date-calendar-toggle.css";
-
-// Lazy-load the BS picker to keep the initial bundle small. The AD picker uses
-// the already-bundled shadcn Calendar.
-const BSDatePicker = lazy(() => import("@/components/admin/BSDatePicker"));
-const ADDatePicker = lazy(() => import("@/components/admin/ADDatePicker"));
 
 export type CalendarMode = "bs" | "ad";
 
@@ -28,13 +25,6 @@ interface DateCalendarToggleProps {
   className?: string;
 }
 
-function LoadingPlaceholder() {
-  return (
-    <div className="flex h-12 w-full items-center justify-center rounded-full border border-border bg-background px-5 text-muted-foreground">
-      <span className="animate-pulse">…</span>
-    </div>
-  );
-}
 
 export function DateCalendarToggle({
   value,
@@ -118,34 +108,32 @@ export function DateCalendarToggle({
       </div>
 
       {/* Date picker */}
-      <Suspense fallback={<LoadingPlaceholder />}>
-        {mode === "bs" ? (
-          <div
-            aria-invalid={ariaInvalid}
-            aria-required={ariaRequired}
-            className={cn(
-              "volunteer-bs-picker",
-              ariaInvalid && "volunteer-bs-picker-invalid"
-            )}
-          >
-            <BSDatePicker
-              id={id}
-              value={bsValue}
-              onChange={handleBSChange}
-              disabled={disabled}
-            />
-          </div>
-        ) : (
-          <ADDatePicker
+      {mode === "bs" ? (
+        <div
+          aria-invalid={ariaInvalid}
+          aria-required={ariaRequired}
+          className={cn(
+            "volunteer-bs-picker",
+            ariaInvalid && "volunteer-bs-picker-invalid"
+          )}
+        >
+          <BSDatePicker
             id={id}
-            value={value}
-            onChange={handleADChange}
+            value={bsValue}
+            onChange={handleBSChange}
             disabled={disabled}
-            fromYear={minAD ? Number(minAD.slice(0, 4)) : undefined}
-            toYear={maxAD ? Number(maxAD.slice(0, 4)) : undefined}
           />
-        )}
-      </Suspense>
+        </div>
+      ) : (
+        <ADDatePicker
+          id={id}
+          value={value}
+          onChange={handleADChange}
+          disabled={disabled}
+          fromYear={minAD ? Number(minAD.slice(0, 4)) : undefined}
+          toYear={maxAD ? Number(maxAD.slice(0, 4)) : undefined}
+        />
+      )}
     </div>
   );
 }
