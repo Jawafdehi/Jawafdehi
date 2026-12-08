@@ -403,7 +403,17 @@ const DIR = arg("dir", "dist/client");
 //
 // 693_300 leaves ~970 bytes over the measured branch, matching the headroom the
 // entries above leave.
-const MAX_INITIAL_JS_GZIP = 693_300;
+//
+// 2026-12-08: 693_300 → 693_400 for the volunteer form BS/AD calendar toggle
+// (PR #594). The toggle adds BSDatePicker to the VolunteerApply route; since
+// BSDatePicker is also used by AdminApp, Vite emits it as a shared chunk. The
+// ONLY cost to the initial payload is the chunk reference in __vite__mapDeps —
+// ~40 bytes for the filename string. The picker itself and the bikram-sambat
+// library are fully deferred. Not deferrable: a lazy BSDatePicker inside
+// VolunteerApply would still create the same shared chunk (or duplicate code).
+// CI run 48071017111 on 391ecceb shows 677.1 KB, ~50 bytes over the old line.
+// 693_400 leaves ~50 bytes headroom, tight but sufficient for a chunk-ref cost.
+const MAX_INITIAL_JS_GZIP = 693_400;
 const GOAL_INITIAL_JS_GZIP = 350_000;
 
 // Packages that must not be in the initial payload, with a marker string that
