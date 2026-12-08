@@ -39,6 +39,7 @@ import {
   type UploadReceipt,
 } from "@/components/volunteer-apply/api";
 import { CODE_OF_CONDUCT_URL, DECLARATIONS } from "@/components/volunteer-apply/agreement-text";
+import { DateCalendarToggle, type CalendarMode } from "@/components/volunteer-apply/date-calendar-toggle";
 
 const DevPanel = import.meta.env.DEV ? lazy(() => import("@/components/volunteer-apply/dev-panel")) : null;
 
@@ -1191,7 +1192,16 @@ const VolunteerApply = () => {
               {text("fullName", { autoComplete: "name" })}
             </Field>
             <Field label={c.dob} htmlFor="dob" error={errors.dob} required>
-              {text("dob", { type: "date", max: todayISO(), min: "1900-01-01", autoComplete: "bday" })}
+              <DateCalendarToggle
+                id="dob"
+                value={form.dob}
+                onChange={(v) => set("dob", v)}
+                defaultMode="bs"
+                minAD="1900-01-01"
+                maxAD={todayISO()}
+                aria-invalid={errors.dob ? true : undefined}
+                aria-required
+              />
             </Field>
             <Field label={c.nationality} htmlFor="nationality" error={errors.nationality} required>
               {text("nationality")}
@@ -1274,7 +1284,16 @@ const VolunteerApply = () => {
               {text("idNumber", { autoComplete: "off", spellCheck: false })}
             </Field>
             <Field label={c.issueDate} htmlFor="idIssueDate" error={errors.idIssueDate} required>
-              {text("idIssueDate", { type: "date", max: todayISO(), min: "1950-01-01" })}
+              <DateCalendarToggle
+                id="idIssueDate"
+                value={form.idIssueDate}
+                onChange={(v) => set("idIssueDate", v)}
+                defaultMode={form.idType === "citizenship" ? "bs" : "ad"}
+                minAD="1950-01-01"
+                maxAD={todayISO()}
+                aria-invalid={errors.idIssueDate ? true : undefined}
+                aria-required
+              />
             </Field>
             {form.idType === "citizenship" ? (
               <Field label={c.issueDistrict} htmlFor="idDistrict" error={errors.idDistrict} required>
