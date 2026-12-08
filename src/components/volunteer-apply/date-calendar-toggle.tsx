@@ -50,18 +50,29 @@ export function DateCalendarToggle({
     setMode(defaultMode);
   }, [defaultMode]);
 
-  const handleBSChange = useCallback(
-    ({ adDate }: { bsDate: string; adDate: string }) => {
-      onChange(adDate);
-    },
-    [onChange]
-  );
-
+  // Validate AD date against bounds before updating
   const handleADChange = useCallback(
     (adDate: string) => {
+      // Allow clearing the field
+      if (!adDate) {
+        onChange(adDate);
+        return;
+      }
+      // Reject out-of-range dates
+      if ((minAD && adDate < minAD) || (maxAD && adDate > maxAD)) {
+        return;
+      }
       onChange(adDate);
     },
-    [onChange]
+    [onChange, minAD, maxAD]
+  );
+
+  // BS picker emits both bsDate and adDate; validate the AD date
+  const handleBSChange = useCallback(
+    ({ adDate }: { bsDate: string; adDate: string }) => {
+      handleADChange(adDate);
+    },
+    [handleADChange]
   );
 
   const toggleId = id ? `${id}-toggle` : undefined;

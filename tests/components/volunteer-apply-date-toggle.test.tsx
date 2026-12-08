@@ -31,24 +31,15 @@ vi.mock("@/components/admin/BSDatePicker", () => ({
   ),
 }));
 
+// Note: ADDatePicker is no longer used - native Input is used in AD mode.
+// We mock it anyway in case it's imported elsewhere, but tests now use
+// the native date input selector.
 vi.mock("@/components/admin/ADDatePicker", () => ({
-  default: ({
-    value,
-    onChange,
-    id,
-  }: {
-    value: string;
-    onChange: (v: string) => void;
-    id?: string;
-  }) => (
-    <input
-      data-testid="ad-picker"
-      id={id}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-    />
-  ),
+  default: () => null,
 }));
+
+// Helper to find the native date input (AD mode) - query by input type
+const getADPicker = () => document.querySelector('input[type="date"]') as HTMLInputElement;
 
 const renderWithContext = (ui: React.ReactNode, lang: "en" | "ne" = "en") =>
   render(
@@ -83,7 +74,7 @@ describe("DateCalendarToggle", () => {
         />
       );
       await waitFor(() => {
-        expect(screen.getByTestId("ad-picker")).toBeTruthy();
+        expect(getADPicker()).toBeTruthy();
       });
       const adButton = screen.getByRole("radio", { name: "A.D." });
       expect(adButton.getAttribute("aria-checked")).toBe("true");
@@ -105,7 +96,7 @@ describe("DateCalendarToggle", () => {
       fireEvent.click(adButton);
 
       await waitFor(() => {
-        expect(screen.getByTestId("ad-picker")).toBeTruthy();
+        expect(getADPicker()).toBeTruthy();
       });
     });
 
@@ -118,7 +109,7 @@ describe("DateCalendarToggle", () => {
         />
       );
       await waitFor(() => {
-        expect(screen.getByTestId("ad-picker")).toBeTruthy();
+        expect(getADPicker()).toBeTruthy();
       });
 
       const bsButton = screen.getByRole("radio", { name: "B.S." });
@@ -162,10 +153,10 @@ describe("DateCalendarToggle", () => {
         />
       );
       await waitFor(() => {
-        expect(screen.getByTestId("ad-picker")).toBeTruthy();
+        expect(getADPicker()).toBeTruthy();
       });
 
-      const picker = screen.getByTestId("ad-picker");
+      const picker = getADPicker();
       fireEvent.change(picker, { target: { value: "2024-04-27" } });
 
       expect(onChange).toHaveBeenCalledWith("2024-04-27");
@@ -205,6 +196,103 @@ describe("DateCalendarToggle", () => {
 
       const container = screen.getByTestId("bs-picker").closest(".volunteer-bs-picker");
       expect(container?.classList.contains("volunteer-bs-picker-invalid")).toBe(true);
+    });
+
+    it("rejects dates before minAD in AD mode", async () => {
+      const onChange = vi.fn();
+      renderWithContext(
+        <DateCalendarToggle
+          value=""
+          onChange={onChange}
+          defaultMode="ad"
+          minAD="2024-01-01"
+        />
+      );
+      await waitFor(() => {
+        expect(getADPicker()).toBeTruthy();
+      });
+
+      const picker = getADPicker();
+      fireEvent.change(picker, { target: { value: "2023-12-31" } });
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it("rejects dates after maxAD in AD mode", async () => {
+      const onChange = vi.fn();
+      renderWithContext(
+        <DateCalendarToggle
+          value=""
+          onChange={onChange}
+          defaultMode="ad"
+          maxAD="2024-12-31"
+        />
+      );
+      await waitFor(() => {
+        expect(getADPicker()).toBeTruthy();
+      });
+
+      const picker = getADPicker();
+      fireEvent.change(picker, { target: { value: "2025-01-01" } });
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it("accepts dates within bounds", async () => {
+      const onChange = vi.fn();
+      renderWithContext(
+        <DateCalendarToggle
+          value=""
+          onChange={onChange}
+          defaultMode="ad"
+          minAD="2024-01-01"
+          maxAD="2024-12-31"
+        />
+      );
+      await waitFor(() => {
+        expect(getADPicker()).toBeTruthy();
+      });
+
+      const picker = getADPicker();
+      fireEvent.change(picker, { target: { value: "2024-06-15" } });
+      expect(onChange).toHaveBeenCalledWith("2024-06-15");
+    });
+
+    it("rejects out-of-range dates from BS picker", async () => {
+      const onChange = vi.fn();
+      renderWithContext(
+        <DateCalendarToggle
+          value=""
+          onChange={onChange}
+          defaultMode="bs"
+          maxAD="2024-04-26" // One day before 2081-01-15 BS
+        />
+      );
+      await waitFor(() => {
+        expect(screen.getByTestId("bs-picker")).toBeTruthy();
+      });
+
+      const picker = screen.getByTestId("bs-picker");
+      // Pick 2081-01-15 BS = 2024-04-27 AD, which is after maxAD
+      fireEvent.change(picker, { target: { value: "2081-01-15" } });
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it("allows clearing the date field", async () => {
+      const onChange = vi.fn();
+      renderWithContext(
+        <DateCalendarToggle
+          value="2024-06-15"
+          onChange={onChange}
+          defaultMode="ad"
+          minAD="2024-01-01"
+        />
+      );
+      await waitFor(() => {
+        expect(getADPicker()).toBeTruthy();
+      });
+
+      const picker = getADPicker();
+      fireEvent.change(picker, { target: { value: "" } });
+      expect(onChange).toHaveBeenCalledWith("");
     });
   });
 
@@ -249,7 +337,7 @@ describe("DateCalendarToggle", () => {
       );
 
       await waitFor(() => {
-        expect(screen.getByTestId("ad-picker")).toBeTruthy();
+        expect(getADPicker()).toBeTruthy();
       });
     });
   });
