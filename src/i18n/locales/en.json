@@ -8,6 +8,7 @@
     "about": "About",
     "team": "Our Team",
     "products": "Our Products",
+    "engineering": "Engineering",
     "ourProcess": "Our Process",
     "volunteer": "Volunteer",
     "weeklySeries": "Weekly Series",
@@ -23,13 +24,16 @@
     "materials": "Documents & other materials",
     "courtCases": "Court cases",
     "research": "Research",
+    "researchNrn": "Non Resident Nepalese",
+    "researchCiaa": "CIAA",
     "faq": "FAQ",
     "mcp": "Jawafdehi MCP",
     "desc": {
       "search": "Every case, person and document in one search.",
       "materials": "Reports, charge sheets and notices, by series.",
       "courtcases": "Corruption cases through the Special Court.",
-      "research": "What the prosecution record tells us.",
+      "researchNrn": "Research on Non-Resident Nepalis.",
+      "researchCiaa": "What the CIAA prosecution record tells us.",
       "mcp": "The archive inside your AI assistant.",
       "about": "Who we are and why the archive exists.",
       "openhouse": "Come meet the team and see the work.",
@@ -37,6 +41,7 @@
       "commitment": "The promises we hold ourselves to.",
       "team": "The people who build and keep the archive.",
       "products": "Open tools built on the archive.",
+      "engineering": "How we build Jawafdehi, in the open.",
       "faq": "Short answers to common questions."
     }
   },
@@ -181,6 +186,7 @@
       "about": "Learn about Jawafdehi and its mission.",
       "team": "Meet the people behind Jawafdehi.",
       "products": "Explore Jawafdehi tools and products.",
+      "engineering": "How Jawafdehi is built: the stack, how we work and how to get involved.",
       "weeklySeries": "The weekly corruption series is on pause; watch past presentations on YouTube.",
       "openHouse": "Join a small, informal online session with the Jawafdehi team.",
       "updates": "Read recent platform updates.",
@@ -203,6 +209,7 @@
     "hintClose": "to close"
   },
   "footer": {
+    "github": "GitHub",
     "title": "Jawafdehi",
     "subtitle": "Nepal",
     "description": "Nepal's permanent public archive of CIAA corruption cases — every filing, every document, forever.",

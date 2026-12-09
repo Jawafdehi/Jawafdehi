@@ -7,6 +7,7 @@ import { FaXTwitter, FaTiktok } from "react-icons/fa6";
 import { SiLinktree } from "react-icons/si";
 
 import { JAWAFDEHI_SOCIALS } from "@/config/constants";
+import { ENGINEERING_PAGES, engineeringHref, pickLocale } from "@/content/engineering/pages";
 import { API_BASE_URL } from "@/services/http";
 import { cn } from "@/lib/utils";
 import { ShaderBackdrop } from "@/components/brand-shaders/shader-backdrop";
@@ -76,7 +77,7 @@ function FooterLinkGroup({ title, links }: Readonly<{ title: string; links: Foot
 }
 
 export const Footer = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const siteVariant = currentSiteVariant();
 
   const platformLinks: FooterLink[] = [
@@ -97,6 +98,16 @@ export const Footer = () => {
     { label: t("nav.blog"), to: "/blog/" },
     { label: t("nav.updates"), to: "/updates/" },
     { label: t("footer.feedback"), to: "/feedback/" },
+  ];
+
+  // Fed by the Engineering registry, so a page added to the section appears
+  // here too; the code on GitHub closes the column.
+  const engineeringLinks: FooterLink[] = [
+    ...ENGINEERING_PAGES.map((page) => ({
+      label: pickLocale(page.navLabel, i18n.resolvedLanguage ?? i18n.language),
+      to: engineeringHref(page),
+    })),
+    { label: t("footer.github", "GitHub"), to: "https://github.com/Jawafdehi", external: true },
   ];
 
   const resourceLinks: FooterLink[] = [
@@ -200,9 +211,10 @@ export const Footer = () => {
             </section>
           </div>
 
-          <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:gap-x-10">
+          <div className="grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-4 lg:gap-x-8">
             <FooterLinkGroup title={t("footer.platform")} links={platformLinks} />
             <FooterLinkGroup title={t("nav.about")} links={aboutLinks} />
+            <FooterLinkGroup title={t("nav.engineering", "Engineering")} links={engineeringLinks} />
             <FooterLinkGroup title={t("footer.resources")} links={resourceLinks} />
           </div>
         </div>

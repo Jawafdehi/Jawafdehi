@@ -34,6 +34,7 @@ import OurProcess from "./pages/OurProcess";
 import OurTeam from "./pages/OurTeam";
 import Volunteer from "./pages/Volunteer";
 import OurProducts from "./pages/OurProducts";
+import EngineeringPage from "./pages/EngineeringPage";
 // Pre-rendered, so it must stay eager — see the split policy above.
 import Ai from "./pages/Ai";
 import { McpRedirect } from "@/components/McpRedirect";
@@ -170,6 +171,8 @@ export const ROUTE_ELEMENTS: Record<RoutePath, ReactElement> = {
   "/volunteer/apply": <VolunteerApply />,
   "/donate": <Donate />,
   "/products": <OurProducts />,
+  // Engineering section: one row per page in src/content/engineering/pages.ts.
+  "/engineering": <EngineeringPage slug="overview" />,
   "/ai": <Ai />,
   // Moved to /ai; the edge answers /mcp with a 302 (worker.ts).
   "/mcp": <McpRedirect />,

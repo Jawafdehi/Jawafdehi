@@ -235,6 +235,15 @@ export const SITE_ROUTES = [
     sitemapTitle: "Products — Jawafdehi",
   },
   {
+    path: "/engineering",
+    chrome: "app",
+    titleKey: "nav.engineering",
+    descriptionKey: "searchCommand.descriptions.engineering",
+    keywords: ["engineering", "open source", "github", "code", "developers", "stack"],
+    icon: "FileType",
+    sitemapTitle: "Engineering — Jawafdehi",
+  },
+  {
     path: "/ai",
     chrome: "app",
     titleKey: "mcp.meta.title",
