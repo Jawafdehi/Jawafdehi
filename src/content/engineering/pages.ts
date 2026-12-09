@@ -2,15 +2,15 @@
 // section's sidebar and the footer's Engineering column list them.
 //
 // To add a page (e.g. "AI Engineering"):
-//   1. Write its body as markdown in this folder, e.g. ai-engineering.md
-//      (GitHub-flavoured: headings from ##, tables, lists, links).
-//   2. Add an entry below with its path, titles and description.
+//   1. Write its article as markdown in this folder, named for its slug:
+//      ai-engineering.md, and optionally ai-engineering.ne.md in Nepali
+//      (GitHub-flavoured: headings from ##, tables, lists, links). Without a
+//      Nepali file the English one is shown. ./bodies.tsx finds them by name.
+//   2. Add an entry below with its slug, path, titles and description.
 //   3. Register the path in src/routes.tsx
 //        "/engineering/ai-engineering": <EngineeringPage slug="ai-engineering" />,
 //      and in src/data/site-routes.ts (copy the /engineering row).
 // src/content/engineering/pages.test.ts fails if step 3 is missed.
-import overview from "./overview.md?raw";
-
 type Localized = { en: string; ne: string };
 
 export type EngineeringPage = {
@@ -23,8 +23,6 @@ export type EngineeringPage = {
   navLabel: Localized;
   /** One line under the heading, also the meta description. */
   description: Localized;
-  /** Markdown. A Nepali body is optional; without one the English is shown. */
-  body: { en: string; ne?: string };
 };
 
 export const ENGINEERING_PAGES: readonly EngineeringPage[] = [
@@ -37,7 +35,6 @@ export const ENGINEERING_PAGES: readonly EngineeringPage[] = [
       en: "How we build Nepal's permanent corruption case archive: the stack, how we work, the hard problems and how to get involved.",
       ne: "नेपालको भ्रष्टाचार मुद्दाको स्थायी अभिलेख हामी कसरी बनाउँछौँ: प्रविधि, काम गर्ने तरिका, कठिन समस्या र सहभागी हुने उपाय।",
     },
-    body: { en: overview },
   },
 ];
 

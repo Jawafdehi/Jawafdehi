@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { SITE_ROUTES } from "@/data/site-routes";
 
+import { hasEngineeringBody } from "./bodies";
 import { ENGINEERING_PAGES, getEngineeringPage, pickLocale } from "./pages";
 
 const ROUTES_TSX = readFileSync(resolve(process.cwd(), "src/routes.tsx"), "utf8");
@@ -23,13 +24,13 @@ describe("the Engineering registry", () => {
     for (const p of ENGINEERING_PAGES) expect(p.path).toMatch(/^\/engineering(\/[a-z0-9-]+)?$/);
   });
 
-  it("gives every page a non-empty English body", () => {
-    for (const p of ENGINEERING_PAGES) expect(p.body.en.trim().length).toBeGreaterThan(0);
+  it("gives every page an English article, <slug>.md", () => {
+    for (const p of ENGINEERING_PAGES) expect(hasEngineeringBody(p.slug, "en")).toBe(true);
   });
 
-  it("falls back to English when there is no Nepali body", () => {
+  it("picks the Nepali title, and falls back to English for a missing translation", () => {
     const page = getEngineeringPage("overview");
-    expect(pickLocale(page.body, "ne")).toBe(page.body.en);
     expect(pickLocale(page.title, "ne")).toBe(page.title.ne);
+    expect(pickLocale({ en: "x" }, "ne")).toBe("x");
   });
 });
