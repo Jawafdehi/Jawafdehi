@@ -43,6 +43,16 @@ export const ENGINEERING_PAGES: readonly EngineeringPage[] = [
       ne: "नेपालको भ्रष्टाचार मुद्दाको स्थायी अभिलेख हामी कसरी बनाउँछौँ: प्रविधि, काम गर्ने तरिका, कठिन समस्या र सहभागी हुने उपाय।",
     },
   },
+  {
+    slug: "ai-safety",
+    path: "/engineering/ai-safety",
+    title: { en: "AI Safety", ne: "एआई सुरक्षा" },
+    navLabel: { en: "AI Safety", ne: "एआई सुरक्षा" },
+    description: {
+      en: "How we keep Jawafdehi Chat accurate and safe when it talks about real people's cases: what is in place today, and what we are building next.",
+      ne: "वास्तविक व्यक्तिका मुद्दाबारे बोल्दा जवाफदेही च्याटलाई कसरी सही र सुरक्षित राख्छौँ: अहिले के छ, र अब के बनाउँदैछौँ।",
+    },
+  },
 ];
 
 export function getEngineeringPage(slug: string): EngineeringPage {

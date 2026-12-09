@@ -244,6 +244,15 @@ export const SITE_ROUTES = [
     sitemapTitle: "Engineering — Jawafdehi",
   },
   {
+    path: "/engineering/ai-safety",
+    chrome: "app",
+    titleKey: "nav.aiSafety",
+    descriptionKey: "searchCommand.descriptions.aiSafety",
+    keywords: ["ai safety", "ai", "chat", "evals", "citations", "prompt injection", "engineering"],
+    icon: "ShieldCheck",
+    sitemapTitle: "AI Safety — Jawafdehi",
+  },
+  {
     path: "/ai",
     chrome: "app",
     titleKey: "mcp.meta.title",

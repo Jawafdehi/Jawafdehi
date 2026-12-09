@@ -60,6 +60,15 @@ describe("EngineeringPage in the pre-render", () => {
       const html = renderToString(page());
       expect(html).toContain("What we build");
       expect(html).toContain("Infrastructure on a nonprofit budget");
+
+      const aiSafety = renderToString(
+        <MemoryRouter initialEntries={["/engineering/ai-safety/"]}>
+          <EngineeringPage slug="ai-safety" />
+        </MemoryRouter>,
+      );
+      for (const h of ["The risk we care about most", "What is in place today", "What we are building next"]) {
+        expect(aiSafety).toContain(h);
+      }
     } finally {
       registerEagerEngineeringBodies({});
     }
