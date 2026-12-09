@@ -91,6 +91,17 @@
       "layout": "top"
     },
     {
+      "slug": "engineering",
+      "path": "engineering",
+      "html": "scripts/social-cards/engineering.html",
+      "title": [
+        "",
+        "Engineering @ Jawafdehi",
+        ""
+      ],
+      "sub": "How we build Nepal’s permanent corruption case archive."
+    },
+    {
       "slug": "likhit",
       "path": "likhit",
       "title": [

@@ -413,7 +413,23 @@ const DIR = arg("dir", "dist/client");
 // VolunteerApply would still create the same shared chunk (or duplicate code).
 // CI run 48071017111 on 391ecceb shows 677.1 KB, ~50 bytes over the old line.
 // 693_400 leaves ~50 bytes headroom, tight but sufficient for a chunk-ref cost.
-const MAX_INITIAL_JS_GZIP = 693_400;
+//
+// 2026-12-09: 693_400 → 696_000 for the Research menu and the Engineering
+// section (PR #595). Measured locally, same machine and `bunx vite build` for
+// both sides: main (b7cdd9c) builds to 693,322 bytes gzip, 78 under the line,
+// and the branch to 694,998, so the change costs 1,676 bytes. That is the
+// floor for what it adds to every page: a third nav group (Research, two
+// links), an Engineering footer column, the Engineering page shell and its
+// registry (src/content/engineering/pages.ts), two SITE_ROUTES/ROUTE_ELEMENTS
+// rows, and the new nav strings in en.json / ne.json. The article text is NOT
+// in it: it loads as a lazy chunk on the client and eagerly on the server
+// (src/content/engineering/bodies.tsx, the legal-pages pattern), which took the
+// first CI run on this branch from 4.1 KB over to 1.6 KB over. Later
+// Engineering articles add only a chunk reference each.
+//
+// 696_000 leaves ~1,000 bytes over the measured branch, matching the headroom
+// most entries above leave.
+const MAX_INITIAL_JS_GZIP = 696_000;
 const GOAL_INITIAL_JS_GZIP = 350_000;
 
 // Packages that must not be in the initial payload, with a marker string that

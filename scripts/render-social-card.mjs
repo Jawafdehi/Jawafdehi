@@ -14,6 +14,10 @@
 //     node scripts/render-social-card.mjs            # every card
 //     node scripts/render-social-card.mjs team mcp   # just these
 //
+// A card with an "html" field is drawn from that file instead of the template
+// below: a designed card (e.g. scripts/social-cards/engineering.html). It is
+// served from the same origin, so /font/... and /assets/... resolve to public/.
+//
 // Re-run after editing a card's copy, and for "team" whenever the team changes
 // (its photos come from src/data/team.ts). Needs Playwright's Chromium
 // (`bunx playwright install chromium`, or point CHROMIUM_PATH at one). No dev
@@ -259,7 +263,7 @@ await page.route(`${ORIGIN}/**`, (route) => {
   });
 });
 for (const card of wanted) {
-  current = html(card);
+  current = card.html ? readFileSync(card.html, "utf8") : html(card);
   await page.goto(`${ORIGIN}/`, { waitUntil: "load" });
   await page.evaluate(() => document.fonts.ready);
   if (!(await page.evaluate(() => document.fonts.check("400 68px Inter")))) {

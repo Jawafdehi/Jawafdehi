@@ -23,9 +23,12 @@ import {
 } from "@/components/ui/sheet";
 import { opensOnDarkHero } from "@/lib/dark-hero";
 import { cn } from "@/lib/utils";
-import { RESEARCH_URL } from "@/lib/external-links";
+import { NRN_RESEARCH_URL, RESEARCH_URL } from "@/lib/external-links";
 
 const NEW_TAB = { target: "_blank", rel: "noopener noreferrer" };
+
+/** The bar's dropdown groups, each opening a mega-menu panel. */
+type MenuGroup = "archive" | "research" | "about";
 
 type NavItem = {
   key: string;
@@ -71,12 +74,13 @@ export function Navbar() {
   // The open mega-menu group, if any. Hover opens it after a short intent
   // delay and leaving the header closes it after a grace period, so a pointer
   // crossing the bar on its way somewhere does not flash the panel.
-  const [menu, setMenu] = useState<"archive" | "about" | null>(null);
+  const [menu, setMenu] = useState<MenuGroup | null>(null);
   const archiveOpen = menu === "archive";
+  const researchOpen = menu === "research";
   const aboutOpen = menu === "about";
   const menuTimer = useRef<number | undefined>(undefined);
   const triggerRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const schedule = useCallback((next: "archive" | "about" | null, delay: number) => {
+  const schedule = useCallback((next: MenuGroup | null, delay: number) => {
     window.clearTimeout(menuTimer.current);
     menuTimer.current = window.setTimeout(() => setMenu(next), delay);
   }, []);
@@ -97,9 +101,17 @@ export function Navbar() {
     () => [
       { key: "search", label: t("nav.searchArchive", "Search archive"), to: "/search/", exact: true },
       { key: "materials", label: t("nav.materials", "Documents & other materials"), to: "/materials/" },
-      // Research lives on its own site now; the in-app report page is gone.
-      { key: "research", label: t("nav.research", "Research"), to: RESEARCH_URL, external: true },
       { key: "mcp", label: t("nav.mcp", "Jawafdehi MCP"), to: "/ai/" },
+    ],
+    [t],
+  );
+
+  // Research is its own top-level group: each study lives on a site of its own,
+  // so every entry here is external and opens in a new tab.
+  const researchNavItems = useMemo<NavItem[]>(
+    () => [
+      { key: "researchNrn", label: t("nav.researchNrn", "Non Resident Nepalese"), to: NRN_RESEARCH_URL, external: true },
+      { key: "researchCiaa", label: t("nav.researchCiaa", "CIAA"), to: RESEARCH_URL, external: true },
     ],
     [t],
   );
@@ -116,6 +128,7 @@ export function Navbar() {
       { key: "commitment", label: t("nav.ourCommitment"), to: "/commitment/" },
       { key: "team", label: t("nav.team"), to: "/team/" },
       { key: "products", label: t("nav.products"), to: "/products/" },
+      { key: "engineering", label: t("nav.engineering", "Engineering"), to: "/engineering/" },
       { key: "faq", label: t("nav.faq"), to: "/faq/" },
     ],
     [t],
@@ -142,8 +155,7 @@ export function Navbar() {
       archiveNavItems.some((item) => sameAs(item.to)) ||
       path.startsWith("/case/") ||
       path.startsWith("/material/") ||
-      path.startsWith("/courtcase/") ||
-      path.startsWith("/research/")
+      path.startsWith("/courtcase/")
     ) {
       return "archive";
     }
@@ -195,7 +207,7 @@ export function Navbar() {
 
   useEffect(() => () => window.clearTimeout(menuTimer.current), []);
 
-  const triggerProps = (group: "archive" | "about") => ({
+  const triggerProps = (group: MenuGroup) => ({
     ref: (el: HTMLButtonElement | null) => {
       triggerRefs.current[group] = el;
     },
@@ -217,6 +229,11 @@ export function Navbar() {
       }
     },
   });
+  const menuGroups: Record<MenuGroup, { label: string; items: NavItem[] }> = {
+    archive: { label: t("nav.archive", "Archive"), items: archiveNavItems },
+    research: { label: t("nav.research", "Research"), items: researchNavItems },
+    about: { label: t("nav.about"), items: aboutNavItems },
+  };
   // Moving onto a plain link in the bar closes any open panel.
   const closeOnEnter = () => schedule(null, 0);
 
@@ -348,6 +365,25 @@ export function Navbar() {
                 className={cn(
                   "h-3.5 w-3.5 opacity-60 transition-transform duration-200",
                   archiveOpen && "rotate-180",
+                )}
+              />
+            </button>
+
+            <button
+              {...triggerProps("research")}
+              className={cn(
+                cn(NAV_ITEM_CLASS, "gap-1"),
+                researchOpen && NAV_ACTIVE_CLASS,
+                overDarkHero && "text-primary-foreground/75 hover:text-primary-foreground",
+                overDarkHero && researchOpen && NAV_ACTIVE_ON_DARK_CLASS,
+              )}
+            >
+              {t("nav.research", "Research")}
+              <ChevronDown
+                aria-hidden="true"
+                className={cn(
+                  "h-3.5 w-3.5 opacity-60 transition-transform duration-200",
+                  researchOpen && "rotate-180",
                 )}
               />
             </button>
@@ -497,6 +533,12 @@ export function Navbar() {
                     active={activeKey === "archive"}
                     onNavigate={() => setIsOpen(false)}
                   />
+                  <MobileNavGroup
+                    label={t("nav.research", "Research")}
+                    items={researchNavItems}
+                    active={false}
+                    onNavigate={() => setIsOpen(false)}
+                  />
                   {secondaryNavItems.map((item) => mobileLink(item, () => setIsOpen(false)))}
                   <MobileNavGroup
                     label={t("nav.about")}
@@ -543,8 +585,8 @@ export function Navbar() {
             <MegaMenuPanel
               key={menu}
               id={`nav-menu-${menu}`}
-              label={menu === "archive" ? t("nav.archive", "Archive") : t("nav.about")}
-              items={menu === "archive" ? archiveNavItems : aboutNavItems}
+              label={menuGroups[menu].label}
+              items={menuGroups[menu].items}
               activePath={location.pathname}
               onNavigate={() => setMenu(null)}
             />
@@ -556,7 +598,7 @@ export function Navbar() {
   );
 }
 
-// One desktop menu group (Archive, About) in the mobile sheet: a disclosure
+// One desktop menu group (Archive, Research, About) in the mobile sheet: a disclosure
 // button over the same item list the bar's mega menu shows. Collapsed on every
 // opening of the sheet (its content unmounts when closed). Disclosure pattern:
 // aria-expanded on the button; the list is rendered only while open.

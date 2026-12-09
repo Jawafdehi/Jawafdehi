@@ -8,6 +8,8 @@ import { QueryClient, QueryClientProvider, dehydrate } from '@tanstack/react-que
 import App from './App';
 import { registerEagerLegalBodies } from './pages/legal/bodies';
 import { EAGER_LEGAL_BODIES } from './pages/legal/eager-bodies';
+import { registerEagerEngineeringBodies } from './content/engineering/bodies';
+import { EAGER_ENGINEERING_BODIES } from './content/engineering/eager-bodies';
 import { ThemeProvider } from './components/ThemeProvider';
 import './i18n/config';
 import { getCaseById, getSourceDocumentStats, getStatistics } from './services/jds-api';
@@ -36,6 +38,8 @@ export { setEdgeSecret, setPrerenderToken } from './services/prerender-auth';
 // The legal texts are lazy on the client but must render synchronously here,
 // or /privacy and /terms would pre-render empty (src/pages/legal/bodies.ts).
 registerEagerLegalBodies(EAGER_LEGAL_BODIES);
+// Likewise the Engineering articles (src/content/engineering/bodies.tsx).
+registerEagerEngineeringBodies(EAGER_ENGINEERING_BODIES);
 
 /**
  * Upper bound on every API request this bundle makes, in ms.

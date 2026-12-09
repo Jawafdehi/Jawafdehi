@@ -156,3 +156,44 @@ describe("Navbar — the Jawafdehi MCP entry", () => {
     expect(classes).toContain(activeClass);
   });
 });
+
+describe("Navbar — the Research group", () => {
+  // Research is a top-level group of its own; each study is an external site.
+  const RESEARCH_LINKS = [
+    ["https://nrn.jawafdehi.org", "Non Resident Nepalese"],
+    ["https://research.jawafdehi.org", "CIAA"],
+  ] as const;
+
+  it("lists NRN and CIAA in the desktop Research dropdown, opened in a new tab", async () => {
+    renderNavbar();
+
+    fireEvent.keyDown(screen.getByRole("button", { name: /Research/ }), { key: "Enter" });
+
+    await waitFor(() => {
+      for (const [href, label] of RESEARCH_LINKS) {
+        const link = screen.getAllByRole("link").find((el) => el.getAttribute("href") === href);
+        expect(link?.textContent).toContain(label);
+        expect(link?.getAttribute("target")).toBe("_blank");
+      }
+    });
+  });
+
+  it("is no longer inside the Archive dropdown", async () => {
+    renderNavbar();
+
+    fireEvent.keyDown(screen.getByRole("button", { name: /Archive/ }), { key: "Enter" });
+    await screen.findByRole("list", { name: /Archive/ });
+    expect(screen.queryAllByRole("link").some((el) => el.getAttribute("href")?.includes("research.jawafdehi.org"))).toBe(false);
+  });
+
+  it("appears in the mobile navigation sheet as a collapsed group", async () => {
+    renderNavbar();
+
+    fireEvent.click(screen.getByRole("button", { name: /nav\.menu/ }));
+    const sheet = await screen.findByRole("dialog");
+    const hrefs = () => within(sheet).queryAllByRole("link").map((el) => el.getAttribute("href"));
+    expect(hrefs()).not.toContain("https://nrn.jawafdehi.org");
+    fireEvent.click(within(sheet).getByRole("button", { name: /Research/ }));
+    for (const [href] of RESEARCH_LINKS) expect(hrefs()).toContain(href);
+  });
+});

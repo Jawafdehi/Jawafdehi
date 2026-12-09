@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<!-- Share card for /engineering/, drawn by scripts/render-social-card.mjs
+     (page-cards.json "engineering" points here). Served from public/, so
+     fonts and the logo load from the site's own paths. 1200x630. -->
+<html lang="en"><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Inter;src:url(/font/Inter/Inter-latin-wght.woff2) format("woff2");font-weight:100 900}
+@font-face{font-family:"Vesper Libre";src:url(/font/Vesper_Libre/VesperLibre-Bold.woff2) format("woff2");font-weight:700}
+@font-face{font-family:"Vesper Libre";src:url(/font/Vesper_Libre/VesperLibre-Medium.woff2) format("woff2");font-weight:500}
+@font-face{font-family:"Noto Sans Devanagari";src:url(/font/Noto_Sans_Devanagari/NotoSansDevanagari-wght.woff2) format("woff2");font-weight:100 900}
+@font-face{font-family:"IBM Plex Mono";src:url(/font/IBM_Plex_Mono/IBMPlexMono-500.woff2) format("woff2");font-weight:500}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1200px;height:630px}
+body{background:#0E1F3B;color:#FFFDFA;font-family:Inter,"Noto Sans Devanagari",sans-serif;position:relative;overflow:hidden}
+.code{position:absolute;right:-30px;top:70px;width:470px;display:flex;flex-direction:column;gap:18px;-webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 60%);opacity:.5}
+.code i{display:block;height:12px;border-radius:6px;background:rgba(255,253,250,.14)}
+.code i.r{background:rgba(240,76,84,.55)}
+.wrap{position:absolute;inset:0;padding:64px 72px;display:flex;flex-direction:column}
+.logo{height:46px;width:auto;align-self:flex-start}
+.badge{margin-top:auto;align-self:flex-start;font-family:"IBM Plex Mono";font-weight:500;font-size:20px;letter-spacing:.14em;text-transform:uppercase;background:#B5242C;padding:10px 20px;border-radius:999px}
+h1{margin-top:22px;font-family:"Vesper Libre";font-weight:700;font-size:96px;line-height:1;letter-spacing:-.03em}
+h1 span{color:#F04C54}
+.ne{margin-top:14px;font-family:"Vesper Libre","Noto Sans Devanagari";font-weight:500;font-size:40px;line-height:1.3;color:rgba(255,253,250,.82)}
+.foot{margin-top:30px;padding-top:22px;border-top:1px solid rgba(255,253,250,.2);display:flex;justify-content:space-between;align-items:center;font-size:24px;color:rgba(255,253,250,.82)}
+.url{font-family:"IBM Plex Mono";font-weight:500;color:#FFFDFA}
+</style></head><body>
+<div class="code"><i style="width:62%"></i><i style="width:84%;margin-left:60px"></i><i class="r" style="width:40%;margin-left:60px"></i><i style="width:72%;margin-left:120px"></i><i style="width:55%;margin-left:120px"></i><i style="width:78%;margin-left:60px"></i><i style="width:30%"></i></div>
+<div class="wrap">
+  <img class="logo" src="/assets/logo-dark.svg" alt="">
+  <div class="badge">New on jawafdehi.org</div>
+  <h1>Engineering <span>@</span> Jawafdehi</h1>
+  <div class="ne" lang="ne">जवाफदेहीमा इन्जिनियरिङ</div>
+  <div class="foot"><span>How we build Nepal's permanent corruption case archive</span><span class="url">jawafdehi.org/engineering</span></div>
+</div>
+</body></html>
