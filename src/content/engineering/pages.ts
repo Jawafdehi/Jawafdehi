@@ -11,6 +11,10 @@
 //        "/engineering/ai-engineering": <EngineeringPage slug="ai-engineering" />,
 //      and in src/data/site-routes.ts (copy the /engineering row).
 // src/content/engineering/pages.test.ts fails if step 3 is missed.
+// Optional: a share card (step 4) — add it to src/data/page-cards.json, draw it
+// with scripts/render-social-card.mjs, and name it in "card" below.
+import type { PageCardSlug } from "@/utils/page-cards";
+
 type Localized = { en: string; ne: string };
 
 export type EngineeringPage = {
@@ -23,12 +27,15 @@ export type EngineeringPage = {
   navLabel: Localized;
   /** One line under the heading, also the meta description. */
   description: Localized;
+  /** Its share card in src/data/page-cards.json; without one, the site default. */
+  card?: PageCardSlug;
 };
 
 export const ENGINEERING_PAGES: readonly EngineeringPage[] = [
   {
     slug: "overview",
     path: "/engineering",
+    card: "engineering",
     title: { en: "Engineering @ Jawafdehi", ne: "जवाफदेहीमा इन्जिनियरिङ" },
     navLabel: { en: "Overview", ne: "परिचय" },
     description: {

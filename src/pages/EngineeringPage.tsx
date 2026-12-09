@@ -12,6 +12,7 @@ import {
   pickLocale,
 } from "@/content/engineering/pages";
 import { cn } from "@/lib/utils";
+import { pageCard } from "@/utils/page-cards";
 import { SITE_URL } from "@/utils/seo";
 
 const sideLinkClass = ({ isActive }: { isActive: boolean }) =>
@@ -48,6 +49,7 @@ const EngineeringPage = ({ slug }: Readonly<{ slug: string }>) => {
         title={`${page.title.en} — Jawafdehi`}
         description={page.description.en}
         canonicalUrl={`${SITE_URL}${href}`}
+        {...(page.card && pageCard(page.card))}
       />
 
       <main id="main-content" className="flex-1">
