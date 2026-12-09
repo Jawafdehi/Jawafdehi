@@ -173,6 +173,7 @@ export const ROUTE_ELEMENTS: Record<RoutePath, ReactElement> = {
   "/products": <OurProducts />,
   // Engineering section: one row per page in src/content/engineering/pages.ts.
   "/engineering": <EngineeringPage slug="overview" />,
+  "/engineering/ai-safety": <EngineeringPage slug="ai-safety" />,
   "/ai": <Ai />,
   // Moved to /ai; the edge answers /mcp with a 302 (worker.ts).
   "/mcp": <McpRedirect />,
