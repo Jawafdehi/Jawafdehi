@@ -61,7 +61,7 @@ const EngineeringPage = ({ slug }: Readonly<{ slug: string }>) => {
         <div className="layout-container grid gap-10 pb-20 md:pb-28 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-14">
           {/* The section's pages. Fed by the registry, so a page added there
               shows up here (and in the footer) with no change to this file. */}
-          <nav aria-label={t("nav.engineering", "Engineering")} className="lg:sticky lg:top-24 lg:self-start">
+          <nav aria-label={t("nav.engineering", "Engineering")} className="min-w-0 lg:sticky lg:top-24 lg:self-start">
             <p className="px-3 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
               {t("nav.engineering", "Engineering")}
             </p>
@@ -76,7 +76,10 @@ const EngineeringPage = ({ slug }: Readonly<{ slug: string }>) => {
             </ul>
           </nav>
 
-          <article className="max-w-3xl" data-engineering-body={page.slug} lang={lang}>
+          {/* min-w-0 on both grid items: without it a 32rem table (or the
+              sidebar's scrolling list) sets the column's minimum width and
+              pushes the page wider than a phone, instead of scrolling in place. */}
+          <article className="min-w-0 max-w-3xl" data-engineering-body={page.slug} lang={lang}>
             <Suspense
               fallback={
                 prerendered ? <div className="contents" dangerouslySetInnerHTML={{ __html: prerendered }} /> : null
