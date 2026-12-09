@@ -10,7 +10,7 @@ import { ArrowUpRight } from "@/components/icons";
 import { MegaMenuArt, type MegaMenuArtTone, type MegaMenuShape } from "@/components/nav/mega-menu-art";
 import { cn } from "@/lib/utils";
 
-/** `external`: a site of ours off this one (research.jawafdehi.org), opened in a new tab. */
+/** `external`: a site of ours off this one (research.jawafdehi.org, nrn.jawafdehi.org), opened in a new tab. */
 export type MegaMenuItem = { key: string; label: string; to: string; external?: boolean };
 
 /** Each page's field: a shape that suits it, in the archive's blue or ember. */
@@ -18,7 +18,8 @@ const ART: Record<string, { shape: MegaMenuShape; tone: MegaMenuArtTone }> = {
   search: { shape: "warp", tone: "lattice" },
   materials: { shape: "dots", tone: "lattice" },
   courtcases: { shape: "ripple", tone: "ember" },
-  research: { shape: "wave", tone: "lattice" },
+  researchNrn: { shape: "sphere", tone: "ember" },
+  researchCiaa: { shape: "wave", tone: "lattice" },
   mcp: { shape: "swirl", tone: "ember" },
   about: { shape: "sphere", tone: "lattice" },
   openhouse: { shape: "ripple", tone: "ember" },
@@ -26,6 +27,7 @@ const ART: Record<string, { shape: MegaMenuShape; tone: MegaMenuArtTone }> = {
   commitment: { shape: "warp", tone: "ember" },
   team: { shape: "dots", tone: "lattice" },
   products: { shape: "swirl", tone: "lattice" },
+  engineering: { shape: "ripple", tone: "lattice" },
   faq: { shape: "simplex", tone: "ember" },
 };
 const FALLBACK_ART = { shape: "warp", tone: "lattice" } as const;
