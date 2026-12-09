@@ -94,6 +94,12 @@ async function typeCode(page: Page, code: string) {
   }, code);
 }
 
+/** Date fields open in B.S. (a picker, not an <input>); switch one to A.D. and type the date. */
+async function fillDateAD(page: Page, id: string, isoDate: string) {
+  await page.locator(`#${id}-toggle`).getByRole("radio", { name: "A.D." }).click();
+  await page.locator(`#${id}`).fill(isoDate);
+}
+
 test("full sign-up: email code, encrypted ID upload, sign, submit, mails", async ({ page, request }) => {
   test.skip(!KEY_PATH, "VOLUNTEER_HR_TEST_PRIVATE_KEY not set");
   const email = unique();
@@ -111,7 +117,7 @@ test("full sign-up: email code, encrypted ID upload, sign, submit, mails", async
   await expect(page.locator("#email")).toHaveValue(email);
   await expect(page.locator("#email")).toHaveAttribute("readonly", "");
   await page.locator("#fullName").fill("Sita Sharma");
-  await page.locator("#dob").fill("1998-04-12");
+  await fillDateAD(page, "dob", "1998-04-12");
   await page.getByRole("radio", { name: "Female" }).click();
   await page.locator("#phone").fill("9841234567");
   await page.locator("#currentAddress").fill("Pulchowk, Lalitpur");
@@ -119,7 +125,7 @@ test("full sign-up: email code, encrypted ID upload, sign, submit, mails", async
 
   // Step 2: identity + the ID file, encrypted in the browser before upload.
   await page.locator("#idNumber").fill("27-01-75-01234");
-  await page.locator("#idIssueDate").fill("2016-05-01");
+  await fillDateAD(page, "idIssueDate", "2016-05-01");
   await page.locator("#idDistrict").fill("Lalitpur");
   const upload = page.waitForResponse((r) => r.url().includes("/api/volunteers/documents/"));
   const request_ = page.waitForRequest((r) => r.url().includes("/api/volunteers/documents/"));
@@ -223,7 +229,7 @@ test("wrong file type and oversized files are refused before upload", async ({ p
   await typeCode(page, await latestCode(request, email));
   await expect(page).toHaveURL(/\/volunteer\/apply\/?$/);
   await page.locator("#fullName").fill("Sita Sharma");
-  await page.locator("#dob").fill("1998-04-12");
+  await fillDateAD(page, "dob", "1998-04-12");
   await page.getByRole("radio", { name: "Female" }).click();
   await page.locator("#phone").fill("9841234567");
   await page.locator("#currentAddress").fill("Lalitpur");
