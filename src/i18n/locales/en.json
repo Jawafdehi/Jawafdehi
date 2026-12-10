@@ -854,6 +854,7 @@
     "contact": "Contact Us",
     "contactDesc": "You can also reach us via email or WhatsApp for any inquiries or to provide additional information.",
     "whatsappLabel": "WhatsApp",
+    "emailLabel": "Email",
     "inReviewBanner": "This case is currently under review by Jawafdehi. Information may be incomplete or subject to revision.",
     "embezzledAmount": "Embezzled / Irregular Amount",
     "courtCases": "Related Court Cases",
@@ -1169,6 +1170,7 @@
       "channelsTitle": "Other ways to reach us",
       "channelsDescription": "If you would rather not use the form, any of these reaches the same team.",
       "whatsappLabel": "WhatsApp",
+      "emailLabel": "Email",
       "socialTitle": "Our social accounts",
       "socialDescription": "These are the only accounts we run. A social message is public or semi-public — do not put case details in one; ask us to move to email or WhatsApp instead.",
       "templatesDescription": "A structured template for a longer case write-up. Send the completed file by email or WhatsApp.",
@@ -2798,7 +2800,8 @@
     "error": "Something went wrong on our side. Please try again in a moment.",
     "notFoundTitle": "Profile not found",
     "seeTeam": "Meet the team",
-    "browseCases": "Browse the cases"
+    "browseCases": "Browse the cases",
+    "emailLabel": "Email {{name}}"
   },
   "pressKit": {
     "meta": {
