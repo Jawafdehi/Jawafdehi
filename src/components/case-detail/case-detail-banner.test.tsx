@@ -17,6 +17,14 @@ vi.mock("react-i18next", () => ({
 
 const SHORT_DESC = "A concise one-line summary of what this case is about.";
 
+const TEST_BANNER = {
+  src: "https://cdn.jawafdehi.org/case-images/test-banner.webp",
+  srcset: "https://cdn.jawafdehi.org/case-images/test-banner-400.webp 400w",
+  width: 1400,
+  height: 788,
+  alt: "Test case banner",
+};
+
 const makeCase = (overrides: Partial<CaseDetail> = {}): CaseDetail => ({
   id: 7,
   slug: "test-case",
@@ -72,15 +80,23 @@ describe("CaseDetailBanner short_description deck (#6)", () => {
     expect(screen.getByTestId("case-byline-published").compareDocumentPosition(screen.getByTestId("case-byline-authors"))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
-  it("keeps the hero and the record in the same page-width container", () => {
+  it("omits the hero image when the case has no photo", () => {
     renderBanner(makeCase());
+
+    expect(screen.queryByTestId("case-detail-hero")).toBeNull();
+    expect(screen.queryByTestId("case-detail-hero-image")).toBeNull();
+    expect(screen.getByTestId("case-detail-metadata").className).toContain("layout-container");
+  });
+
+  it("keeps the hero and the record in the same page-width container when a photo exists", () => {
+    renderBanner(makeCase({ banner: TEST_BANNER }));
 
     expect(screen.getByTestId("case-detail-hero").closest(".layout-container")).not.toBeNull();
     expect(screen.getByTestId("case-detail-metadata").className).toContain("layout-container");
   });
 
   it("keeps the banner as its own full-width section, above the title", () => {
-    const { container } = renderBanner(makeCase());
+    const { container } = renderBanner(makeCase({ banner: TEST_BANNER }));
     const heroImage = screen.getByTestId("case-detail-hero-image");
     const title = screen.getByRole("heading", { name: "Test case title" });
 

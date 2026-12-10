@@ -6,7 +6,6 @@ import type { ReactNode } from "react";
 import { ArrowUpRight, Share2 } from "@/components/icons";
 import { CaseTagBadge, CaseTypeBadge } from "@/components/CaseBadge";
 import { Button } from "@/components/ui/button";
-import { CASE_PLACEHOLDER_DARK_CLASS } from "@/lib/case-images";
 import { useCaseImage } from "@/lib/use-case-image";
 import { cn } from "@/lib/utils";
 import { entityPath } from "@/lib/entity-links";
@@ -171,30 +170,29 @@ export function CaseDetailBanner({
       {/* The case's banner as its own section at the top, at the page's full
           width and never cropped (caseworkers upload portraits and scanned
           documents as well as 16:9 cards); then the trail, the case's type and
-          tags as pills, the title, its one-line deck and the actions. */}
-      <div className="layout-container pt-6 md:pt-8 lg:pl-24 min-[1536px]:pl-8" data-testid="case-detail-hero">
-        <img
-          src={imageSrc}
-          srcSet={srcSet}
-          sizes="(min-width: 1400px) 1400px, 100vw"
-          alt={isPlaceholder ? "" : title}
-          loading="eager"
-          {...{ fetchpriority: "high" }}
-          decoding="async"
-          onError={advanceImage}
-          width={1400}
-          height={788}
-          className={cn(
-            "block h-auto w-full rounded-[24px] border border-border/70 object-contain",
-            // No picture of its own: the stand-in is a shallow band, not a
-            // full banner's height of placeholder.
-            isPlaceholder && cn(CASE_PLACEHOLDER_DARK_CLASS, "aspect-[21/9] py-8 sm:aspect-[24/7]"),
-          )}
-          data-testid="case-detail-hero-image"
-        />
-      </div>
+          tags as pills, the title, its one-line deck and the actions.
+          When no photo exists, the banner is omitted entirely and the content
+          below moves up — no placeholder illustration, no empty box. */}
+      {!isPlaceholder && (
+        <div className="layout-container pt-6 md:pt-8 lg:pl-24 min-[1536px]:pl-8" data-testid="case-detail-hero">
+          <img
+            src={imageSrc}
+            srcSet={srcSet}
+            sizes="(min-width: 1400px) 1400px, 100vw"
+            alt={title}
+            loading="eager"
+            {...{ fetchpriority: "high" }}
+            decoding="async"
+            onError={advanceImage}
+            width={1400}
+            height={788}
+            className="block h-auto w-full rounded-[24px] border border-border/70 object-contain"
+            data-testid="case-detail-hero-image"
+          />
+        </div>
+      )}
 
-      <div className="layout-container pt-8 md:pt-10 lg:pl-24 min-[1536px]:pl-8">
+      <div className={cn("layout-container lg:pl-24 min-[1536px]:pl-8", isPlaceholder ? "pt-6 md:pt-8" : "pt-8 md:pt-10")}>
         <PageBreadcrumb
           items={[
             { label: homeLabel || t("nav.home"), to: "/" },
