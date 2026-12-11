@@ -82,6 +82,15 @@ describe("MATERIAL_SERIES registry", () => {
     }
   });
 
+  it("keeps every Nepali description within Google's Dataset length (50-5000 chars)", () => {
+    // /materials/ emits each series as a schema.org Dataset whose description is
+    // description.ne; Search Console flags anything under 50 characters.
+    for (const series of MATERIAL_SERIES) {
+      expect([...series.description.ne].length).toBeGreaterThanOrEqual(50);
+      expect([...series.description.ne].length).toBeLessThanOrEqual(5000);
+    }
+  });
+
   it("covers exactly the flagship publications the landing page curates", () => {
     expect([...new Set(MATERIAL_SERIES.map((series) => series.source))].sort()).toEqual([
       "ag",
