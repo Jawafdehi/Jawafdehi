@@ -372,6 +372,11 @@ export const SITE_ROUTES = [
   // the API on any series or member-case change), and listed in the sitemap
   // from the API's `series` section like the cases.
   { path: "/series/:slug", chrome: "app" },
+  // Case hubs: published cases by office kind, charge or district
+  // (lib/browse-hubs.ts). Rendered at the edge like the /search listings, and
+  // listed in dist/sitemap-site.xml by scripts/sitemap.ts.
+  { path: "/browse", chrome: "app" },
+  { path: "/browse/:kind/:id", chrome: "app" },
   // The materials landing page. It carried no page
   // metadata until 2026-08-11, so it was filtered out of
   // PRE_RENDERED_STATIC_ROUTES below and never pre-rendered: a crawl or a share

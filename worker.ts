@@ -57,7 +57,8 @@ import {
   routeTail,
   verifyPurgeSignature,
 } from './worker/edge-cache';
-import { renderEdgeHome, renderEdgeListing, renderEdgePage } from './worker/edge-render';
+import { renderEdgeHome, renderEdgeHub, renderEdgeListing, renderEdgePage } from './worker/edge-render';
+import { hubPath, parseBrowsePath } from './src/lib/browse-hubs';
 import { crawlableListing, listingPath } from './src/lib/crawlable-listing';
 import {
   API_ORIGIN,
@@ -1167,6 +1168,36 @@ async function handleListingRender(url: URL, env: Env, ctx?: WorkerContext): Pro
   return edgeMarker(outcome.kind === 'timeout' ? 504 : 503, outcome.kind === 'timeout' ? 'timeout' : 'error', reason);
 }
 
+// Render a case hub (/browse/…, lib/browse-hubs.ts) for EdgePages. Cached like
+// a listing: an hour at the edge, then stale-while-revalidate, which is how a
+// newly published case reaches its hubs (there is no single record to purge).
+// A hub the API has too few cases for is a real 404.
+async function handleHubRender(url: URL, env: Env, ctx?: WorkerContext): Promise<Response> {
+  const outcome = await renderEdgeHub(edgeBundle, `${url.pathname}${url.search}`, {
+    apiTimeoutMs: positiveInt(env.EDGE_SSR_API_TIMEOUT_MS, DEFAULT_EDGE_API_TIMEOUT_MS),
+    deadlineMs: positiveInt(env.EDGE_SSR_DEADLINE_MS, DEFAULT_EDGE_DEADLINE_MS),
+    token: edgeApiTokenNoWait(env, ctx?.waitUntil ? (p) => ctx.waitUntil?.(p) : undefined),
+    edgeSecret: env.EDGE_SSR_API_SECRET?.trim() || null,
+  });
+  if (outcome.kind === 'ok') {
+    return new Response(outcome.html, {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': CACHE_CONTROL_BROWSER,
+        'Cloudflare-CDN-Cache-Control': EDGE_CDN_CACHE_CONTROL,
+        // Purged with the listings: both are archive-wide views.
+        'Cache-Tag': 'listing',
+        'X-Edge-SSR': 'render',
+      },
+    });
+  }
+  if (outcome.kind === 'not_found') return edgeMarker(404, 'not-found');
+  const reason = 'reason' in outcome ? outcome.reason : outcome.kind;
+  console.warn('[edge-ssr] hub not rendered', url.pathname + url.search, reason);
+  return edgeMarker(outcome.kind === 'timeout' ? 504 : 503, outcome.kind === 'timeout' ? 'timeout' : 'error', reason);
+}
+
 // Render the homepage for EdgePages. A 200 is cached for five minutes at the
 // edge (HOME_CDN_CACHE_CONTROL): nothing purges `/` when a case is published,
 // so the short TTL is the freshness mechanism. Anything else is a no-store
@@ -1217,6 +1248,10 @@ async function handleEdgePageRequest(request: Request, env: Env, ctx?: WorkerCon
   // normalised listingPath, so the cache keys one copy per (type, page).
   const listing = crawlableListing(url.pathname, url.search);
   if (listing) return handleListingRender(url, env, ctx);
+
+  // A case hub. The inner request carries the canonical hubPath, so the cache
+  // keys one copy per hub page.
+  if (parseBrowsePath(url.pathname, url.search)) return handleHubRender(url, env, ctx);
 
   const matched = matchRoute(url.pathname);
   const kind = edgeKindForRoute(matched?.path);
@@ -1839,6 +1874,63 @@ export default {
           if (marker) response.headers.set('X-Edge-SSR', marker);
         }
         return response;
+      }
+    }
+
+    // Case hubs (/browse/…), rendered at the edge. Nothing under /browse is a
+    // static asset. An id the hubs do not know is a 404 here, not the SPA shell
+    // at 200; a slashless hub 301s to its slashed canonical. Any query string
+    // but ?page= is dropped from the render (its canonical says the same).
+    if (normalizePath(path) === '/browse' || path.startsWith('/browse/')) {
+      const hub = parseBrowsePath(path, url.search);
+      const isRead = request.method === 'GET' || request.method === 'HEAD';
+      if (!hub && isRead) {
+        const notFound = await notFoundShellResponse(request, env);
+        if (notFound) return notFound;
+      }
+      if (hub && isRead && !path.endsWith('/')) {
+        return new Response(null, {
+          status: 301,
+          headers: { Location: hubPath(hub), 'Cache-Control': 'public, max-age=86400', ...secHeaders },
+        });
+      }
+      if (hub && isRead && edgeSsrEnabled(env)) {
+        const inner = new Request(new URL(hubPath(hub), url.origin).toString(), {
+          method: request.method,
+          headers: { Accept: 'text/html' },
+          redirect: 'manual',
+        });
+        let res: Response | null = null;
+        try {
+          res = ctx?.exports?.EdgePages
+            ? await ctx.exports.EdgePages.fetch(inner)
+            : await handleEdgePageRequest(inner, env, ctx);
+        } catch (err) {
+          console.warn('[edge-ssr] hub call failed', String((err as Error)?.message ?? err));
+        }
+        if (res?.status === 200) {
+          const response = new Response(res.body, res);
+          for (const name of EDGE_INTERNAL_HEADERS) response.headers.delete(name);
+          for (const [key, value] of Object.entries(secHeaders)) response.headers.set(key, value);
+          return response;
+        }
+        if (res?.status === 404 && res.headers.get('X-Edge-SSR') === 'not-found') {
+          const notFound = await notFoundShellResponse(request, env);
+          if (notFound) return notFound;
+        }
+        // Failed: the shell as an uncached 503, as for a listing. The reader's
+        // browser still loads the hub itself.
+        const shellHtml = await fetchIndexHtml(request, env);
+        if (shellHtml) {
+          const response = new Response(stripHomepageUrlClaims(shellHtml), {
+            status: 503,
+            headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': '120' },
+          });
+          for (const [key, value] of Object.entries(secHeaders)) response.headers.set(key, value);
+          const marker = res?.headers.get('X-Edge-SSR');
+          if (marker) response.headers.set('X-Edge-SSR', marker);
+          return response;
+        }
       }
     }
 

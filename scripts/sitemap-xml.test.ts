@@ -8,6 +8,7 @@ import type { ArticleListItem } from "./cms-types";
 import {
   KEY_PAGES,
   articleLastmod,
+  hubUrls,
   newsUrls,
   sitePageUrls,
   urlsetXml,
@@ -147,5 +148,24 @@ describe("urlsetXml", () => {
 
   it("escapes every XML special character", () => {
     expect(xmlEscape(`a&b<c>d"e'f`)).toBe("a&amp;b&lt;c&gt;d&quot;e&apos;f");
+  });
+});
+
+describe("hubUrls", () => {
+  it("lists /browse/ and each hub's first page at its canonical URL, at 0.7", () => {
+    expect(
+      hubUrls([
+        { kind: "office", id: "land-revenue" },
+        { kind: "district", id: "kathmandu" },
+      ]),
+    ).toEqual([
+      { path: "/browse/", priority: "0.7" },
+      { path: "/browse/office/land-revenue/", priority: "0.7" },
+      { path: "/browse/district/kathmandu/", priority: "0.7" },
+    ]);
+  });
+
+  it("lists nothing when there are no hubs", () => {
+    expect(hubUrls([])).toEqual([]);
   });
 });

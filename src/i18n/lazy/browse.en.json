@@ -1,0 +1,36 @@
+{
+  "kicker": "Case lists",
+  "index": {
+    "title": "Cases by office, charge and district",
+    "description": "Published cases, grouped by office, charge and district. Each list links to every case in its group.",
+    "office": "By office",
+    "charge": "By charge",
+    "district": "By district",
+    "count": "{{n}} cases"
+  },
+  "title": {
+    "office": "Cases linked to a {{label}}",
+    "charge": "{{label}} cases",
+    "district": "Cases in {{label}} district"
+  },
+  "count": {
+    "office": "{{n}} published cases are linked to a {{label}}.",
+    "charge": "{{n}} published cases concern {{label}}.",
+    "district": "{{n}} published cases concern {{label}} district."
+  },
+  "dateRange": "They were registered in court between {{from}} and {{to}}.",
+  "topDistricts": "Districts with the most cases:",
+  "topCharges": "Most frequent charges:",
+  "officeRule": "A case is listed here when one of the organisations linked to it is a {{label}}, so not every case is against staff of such an office.",
+  "listHeading": "All cases",
+  "pageTitle": "{{title}} (page {{page}})",
+  "allHubs": "All lists by office, charge and district",
+  "notFound": {
+    "title": "List not found",
+    "line": "There is no list by this name with at least 3 published cases."
+  },
+  "failed": {
+    "title": "The list did not load",
+    "line": "Please try again in a moment."
+  }
+}

@@ -231,6 +231,30 @@ export async function renderEdgeListing(
   return { kind: 'ok', html: injectIntoTemplate(bundle.template, checked.result), tails: [] };
 }
 
+// A link a hub page exists to provide: a case, or another hub (the index).
+const HUB_LINK_RE = /href="\/(case|browse)\//;
+
+/**
+ * Render a case hub page (/browse/…, lib/browse-hubs.ts).
+ *
+ * The record-page checks hold, and a 404 from the hub's own queries (a hub
+ * with too few cases, or a page past the last) is a real 404. A hub that
+ * rendered no case or hub link has failed, as for a listing.
+ */
+export async function renderEdgeHub(
+  bundle: EdgeBundle,
+  path: string,
+  config: EdgeRenderConfig,
+): Promise<EdgeRenderOutcome> {
+  const checked = await renderChecked(bundle, path, config);
+  if (checked.kind === 'gone') return { kind: 'not_found' };
+  if (checked.kind !== 'rendered') return checked;
+  if (!HUB_LINK_RE.test(checked.result.html)) {
+    return { kind: 'error', reason: 'hub rendered no case links' };
+  }
+  return { kind: 'ok', html: injectIntoTemplate(bundle.template, checked.result), tails: [] };
+}
+
 /**
  * Render the homepage (`/`).
  *

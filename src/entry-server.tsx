@@ -24,6 +24,8 @@ import { getAllPages } from './services/datalake-api';
 import { http } from './services/http';
 import { documentSourcesQuery } from './lib/document-sources';
 import { seriesQuery } from './queries/series';
+import { parseBrowsePath } from './lib/browse-hubs';
+import { hubIndexQuery, hubListQuery, hubSummaryQuery } from './queries/browse';
 import { reportPrefetch } from './lib/ssr-prefetch';
 import { apiErrorStatus, isApiJsonGone } from './lib/case-withdrawn';
 import type { PrefetchReport } from './lib/ssr-prefetch';
@@ -238,6 +240,25 @@ async function prefetch(
         queryFn: () => searchArchive(params),
         ...transientRetry,
       });
+      return;
+    }
+  }
+
+  // A case hub (/browse/…, lib/browse-hubs.ts), rendered at the edge. Same
+  // keys as pages/BrowseHub.tsx (queries/browse.ts). A hub the API has too
+  // few cases for fails its summary with a 404, so the edge answers a 404.
+  {
+    const parsed = new URL(url, 'https://jawafdehi.org');
+    const hub = parseBrowsePath(parsed.pathname, parsed.search);
+    if (hub === 'index') {
+      await queryClient.prefetchQuery({ ...hubIndexQuery(), ...transientRetry });
+      return;
+    }
+    if (hub) {
+      await Promise.all([
+        queryClient.prefetchQuery({ ...hubSummaryQuery(hub), ...transientRetry }),
+        queryClient.prefetchQuery({ ...hubListQuery(hub), ...transientRetry }),
+      ]);
       return;
     }
   }

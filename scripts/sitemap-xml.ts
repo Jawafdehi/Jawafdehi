@@ -24,6 +24,7 @@ import {
 import { WHATS_NEW, whatsNewPostPath, type WhatsNewEntry } from '../src/data/whats-new.ts';
 import { articlePath } from '../src/lib/article-path.ts';
 import { crawlableListing, listingPath } from '../src/lib/crawlable-listing.ts';
+import { hubPath, type HubKind } from '../src/lib/browse-hubs.ts';
 import type { ArticleListItem } from './cms-types.ts';
 
 export const SITE_ORIGIN = 'https://jawafdehi.org';
@@ -85,6 +86,21 @@ export function sitePageUrls(routes: readonly StaticSiteRoute[] = PRE_RENDERED_S
   return [
     ...key.map((path) => ({ path, priority: KEY_PAGE_PRIORITY })),
     ...pages.filter((p) => !keySet.has(p)).map((path) => ({ path, priority: OTHER_PAGE_PRIORITY })),
+  ];
+}
+
+/** Case hub pages (/browse/…): an index then each hub, after the key pages. */
+export const HUB_PRIORITY = '0.7';
+
+/**
+ * The hub pages' URLs: /browse/ and the first page of every listed hub. Later
+ * ?page= pages are reached from each hub's own pager links, not the sitemap.
+ */
+export function hubUrls(hubs: readonly { kind: HubKind; id: string }[]): SitemapUrl[] {
+  if (hubs.length === 0) return [];
+  return [
+    { path: hubPath('index'), priority: HUB_PRIORITY },
+    ...hubs.map((h) => ({ path: hubPath({ ...h, page: 1 }), priority: HUB_PRIORITY })),
   ];
 }
 
