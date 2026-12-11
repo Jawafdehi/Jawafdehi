@@ -4,7 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { ArrowRight } from "@/components/icons";
 
-import { entityRelatedCasesQuery } from "@/queries/related-cases";
+import { entityRelatedCasesQuery, ENTITY_RELATED_CASES_PAGE_SIZE } from "@/queries/related-cases";
+import { PaginationControls } from "@/components/ui/pagination";
+import { entityCasesPagePath } from "@/lib/entity-cases-page";
 import { Badge } from "@/components/ui/badge";
 import { CaseTagBadge } from "@/components/CaseBadge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -18,9 +20,9 @@ import { caseInvolvement, orderCasesForEntity } from "@/utils/entity-involvement
 import type { Case } from "@/types/jds";
 import { casePath } from "@/lib/case-links";
 
-// One page holds the lot: the corpus is small (the busiest entity has ~20
-// cases) and the list scrolls inside its column, so nothing is left behind a
-// "+N more" line short of an entity with over fifty citations.
+// Fifty a page. Past that (Kathmandu district cites ~670 cases) the list is
+// paged by plain links, `/entity/<tail>/?page=N`, so a crawler can reach every
+// case, not only the first fifty (lib/entity-cases-page.ts).
 //
 // Role, verdict and appeal for each card come from caseInvolvement() — shared
 // with the page's search snippet, so the two can never say different things.
@@ -34,12 +36,14 @@ import { casePath } from "@/lib/case-links";
 export function EntityRelatedCases({
   entityIri,
   className,
-}: Readonly<{ entityIri: string; className?: string }>) {
+  page = 1,
+  tail,
+}: Readonly<{ entityIri: string; className?: string; page?: number; tail?: string }>) {
   const { t, i18n } = useTranslation();
   const language = i18n.language === "ne" ? "ne" : "en";
 
   const { data, isLoading, isError } = useQuery({
-    ...entityRelatedCasesQuery(entityIri),
+    ...entityRelatedCasesQuery(entityIri, page),
     enabled: entityIri.length > 0,
     retry: false,
     staleTime: 5 * 60 * 1000,
@@ -55,8 +59,15 @@ export function EntityRelatedCases({
     );
   }
 
-  // Nothing to say on error; an empty result keeps the heading and says so.
-  if (isError || !data) return null;
+  // Nothing to say on error; an empty result keeps the heading and says so. A
+  // page past the end (the API 404s it) is no page: keep it out of the index.
+  if (isError || !data) {
+    return isError && page > 1 ? (
+      <Helmet>
+        <meta name="robots" content="noindex, follow" />
+      </Helmet>
+    ) : null;
+  }
 
   // accused/alleged first, then newest first — see orderCasesForEntity.
   const cases = orderCasesForEntity(data.results, entityIri);
@@ -190,7 +201,16 @@ export function EntityRelatedCases({
         })}
       </ul>
 
-      {remaining > 0 ? (
+      {tail && data.count > ENTITY_RELATED_CASES_PAGE_SIZE ? (
+        <PaginationControls
+          className="mt-4 shrink-0"
+          page={page}
+          pageSize={ENTITY_RELATED_CASES_PAGE_SIZE}
+          totalItems={data.count}
+          hrefFor={(target) => entityCasesPagePath(tail, target)}
+          onPageChange={() => {}}
+        />
+      ) : remaining > 0 ? (
         <p className="mt-4 shrink-0 text-sm text-muted-foreground">
           {t("entityDetail.moreCases", { count: remaining })}
         </p>

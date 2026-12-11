@@ -31,6 +31,7 @@ import { useIsLoggedIn } from "@/hooks/use-is-logged-in";
 import { CaseTimelineSection } from "@/components/case-detail/case-timeline-section";
 import { MobileShareExpander } from "@/components/case-detail/mobile-share-expander";
 import { CourtCasesSection } from "@/components/case-detail/court-cases-section";
+import { CaseRelatedCases } from "@/components/case-detail/case-related-cases";
 import { EvidenceSection } from "@/components/case-detail/evidence-section";
 import { InvolvedPartiesSection } from "@/components/case-detail/involved-parties-section";
 import { KeyAllegationsSection } from "@/components/case-detail/key-allegations-section";
@@ -828,6 +829,10 @@ const CaseDetail = () => {
                         title={t("caseDetail.notes")}
                       />
                     </Reveal>
+
+                    {/* Not in a <Reveal>: it must be in the server HTML as
+                        links, whatever the reader's scroll position. */}
+                    <CaseRelatedCases item={caseData} />
                   </div>
                 </div>
               </div>

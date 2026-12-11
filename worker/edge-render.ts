@@ -232,7 +232,7 @@ export async function renderEdgeListing(
 }
 
 /**
- * Render the homepage (`/`).
+ * Render the homepage (`/`), or /new-cases/, which is served the same way.
  *
  * The record-page checks hold (no failed or missing prefetch, a real title):
  * a homepage whose stats or featured cases did not load is a skeleton, and
@@ -242,8 +242,12 @@ export async function renderEdgeListing(
  * featured-case list can legitimately be short, and a clean prefetch already
  * proves it loaded.
  */
-export async function renderEdgeHome(bundle: EdgeBundle, config: EdgeRenderConfig): Promise<EdgeRenderOutcome> {
-  const checked = await renderChecked(bundle, '/', config);
+export async function renderEdgeHome(
+  bundle: EdgeBundle,
+  config: EdgeRenderConfig,
+  path = '/',
+): Promise<EdgeRenderOutcome> {
+  const checked = await renderChecked(bundle, path, config);
   if (checked.kind === 'not_found' || checked.kind === 'gone') {
     return { kind: 'error', reason: 'an API query for the homepage answered 404/410' };
   }

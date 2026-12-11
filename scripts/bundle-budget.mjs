@@ -429,7 +429,19 @@ const DIR = arg("dir", "dist/client");
 //
 // 696_000 leaves ~1,000 bytes over the measured branch, matching the headroom
 // most entries above leave.
-const MAX_INITIAL_JS_GZIP = 696_000;
+//
+// 2026-12-11: 696_000 → 699_200 for the crawl path (SEO action 1). Measured
+// locally, same machine and `vite build` for both sides: main (17e85ff7)
+// builds to 679.3 KB gzip and the branch to 681.8 KB, ~2,560 bytes. It is the
+// floor for links a crawler must find in the server HTML of eager routes: the
+// home page's 76 district links (names in both scripts, packed as
+// "slug|en|ne" strings), the case page's related-cases block and its search
+// planner (lib/case-related.ts), and entity-page pagination. None of it can be
+// lazy: the build pre-renders / with renderToString, which renders a lazy()
+// boundary as its fallback, so the links would vanish from the fallback copy.
+//
+// 699_200 leaves ~1,000 bytes over the measured branch, as the entries above do.
+const MAX_INITIAL_JS_GZIP = 699_200;
 const GOAL_INITIAL_JS_GZIP = 350_000;
 
 // Packages that must not be in the initial payload, with a marker string that

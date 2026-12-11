@@ -11,22 +11,19 @@ import { LightHero } from "@/components/ui/light-hero";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   casesInWeek,
-  cutoffFor,
   feedUrls,
   formatCount,
   formatWeekAD,
   formatWeekBS,
   nepalToday,
   planWeeks,
-  recentWeeks,
   uniqueById,
   weeksAgo,
-  weeksToFetch,
   WEEKS_PER_STEP,
   type WeekRange,
   type WeekSlice,
 } from "@/lib/new-cases";
-import { newCasesWeekPagesQuery, newCasesWeekQuery, olderCasesQuery } from "@/queries/new-cases";
+import { initialNewCasesQueries, newCasesWeekPagesQuery } from "@/queries/new-cases";
 import type { Case } from "@/types/jds";
 import { SITE_NAME, SITE_URL } from "@/utils/seo";
 
@@ -43,16 +40,17 @@ const NewCases = () => {
   const lang = i18n.language === "ne" ? "ne" : "en";
   const [weeks, setWeeks] = useState(WEEKS_PER_STEP);
 
-  // Pre-rendered at build time, but the list itself is fetched in the browser,
-  // so "today" is the reader's today, not the build's.
+  // Rendered at the edge (worker.ts) with the first weeks already fetched, so
+  // a crawler gets real case links; the edge keeps it five minutes. "Today" is
+  // the date in Nepal at render time.
   const today = nepalToday();
-  // One spare week, in case the current week is empty and hidden.
-  const fetched = recentWeeks(today, weeksToFetch(weeks));
-  // Every week asks for its own count and first rows at once, and draws as soon
-  // as its answer lands: no week waits for another, nor for the whole window.
-  // "Show older weeks" adds weeks; the ones already loaded come from the cache.
-  const weekQueries = useQueries({ queries: fetched.map((week) => newCasesWeekQuery(week)) });
-  const older = useQuery(olderCasesQuery(cutoffFor(today, weeksToFetch(weeks))));
+  // One spare week, in case the current week is empty and hidden. Every week
+  // asks for its own count and first rows at once, and draws as soon as its
+  // answer lands. "Show older weeks" adds weeks; loaded ones come from cache.
+  const initial = initialNewCasesQueries(today, weeks);
+  const fetched = initial.fetched;
+  const weekQueries = useQueries({ queries: initial.weeks });
+  const older = useQuery(initial.older);
 
   // Past weeks never wait for the current one: until its count is known (or if
   // it fails) the current week holds its place, and only an answer of zero

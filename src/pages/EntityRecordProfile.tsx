@@ -1,6 +1,6 @@
 import { PageBreadcrumb } from "@/components/ui/page-breadcrumb";
 import type { ReactNode } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, useLocation, Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { AlertTriangle, ArrowUpRight } from "@/components/icons";
@@ -15,6 +15,7 @@ import { ShareButton } from "@/components/ShareButton";
 import { EntityAvatar } from "@/components/EntityAvatar";
 import { EntityRelatedCases } from "@/components/EntityRelatedCases";
 import { entityRelatedCasesQuery } from "@/queries/related-cases";
+import { entityCasesPage, entityCasesPagePath } from "@/lib/entity-cases-page";
 import { entityJsonLd, entityMeta } from "@/utils/entity-meta";
 import NotFound from "./NotFound";
 
@@ -217,6 +218,7 @@ function RelationFact({ label, refObj }: Readonly<{ label: string; refObj?: Json
 
 export default function EntityRecordProfile() {
   const params = useParams();
+  const location = useLocation();
   const { t, i18n } = useTranslation();
   const currentLang = (i18n.language || "ne").startsWith("en") ? "en" : "ne";
   // Trailing slash stripped so the key matches whichever form the visitor
@@ -339,13 +341,16 @@ export default function EntityRecordProfile() {
   // both read one cache entry — prefetched at the edge, so the snippet and the
   // structured data are in the server-rendered head, not added after hydration.
   const recordIri = data?.["@id"] ?? "";
+  // Which page of the case list (`?page=N`, lib/entity-cases-page.ts). Each
+  // page names itself canonical, as Google's pagination guidance asks.
+  const casesPage = entityCasesPage(location.search);
   const { data: related } = useQuery({
-    ...entityRelatedCasesQuery(recordIri),
+    ...entityRelatedCasesQuery(recordIri, casesPage),
     enabled: recordIri.length > 0,
     retry: false,
     staleTime: 5 * 60 * 1000,
   });
-  const canonicalUrl = `${SITE_URL}/entity/${tail}/`;
+  const canonicalUrl = `${SITE_URL}${entityCasesPagePath(tail, casesPage)}`;
   const kindLabel = t(`entityDetail.${kind}`);
   const meta = entityMeta({
     names: name,
@@ -543,7 +548,7 @@ export default function EntityRecordProfile() {
                   first sits and capped to the viewport, so it never runs below
                   the fold; the heading stays and only the list scrolls. */}
               <div className="min-w-0 lg:sticky lg:top-28 lg:flex lg:max-h-[calc(100vh-9rem)] lg:flex-col">
-                {data["@id"] ? <EntityRelatedCases entityIri={data["@id"]} className="lg:min-h-0" /> : null}
+                {data["@id"] ? <EntityRelatedCases entityIri={data["@id"]} className="lg:min-h-0" page={casesPage} tail={tail} /> : null}
               </div>
             </div>
           </article>

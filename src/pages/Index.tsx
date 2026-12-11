@@ -19,6 +19,7 @@ import {
 import { formatBigo, formatCompactCount, formatCount } from "@/utils/number";
 import { useMemo } from "react";
 import { FeaturedCaseGrid } from "@/components/home/featured-case-grid";
+import { BrowseCases } from "@/components/home/browse-cases";
 import { useTranslation } from "react-i18next";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_NAME_NEPALI, SITE_URL } from "@/utils/seo";
 
@@ -180,6 +181,8 @@ const Index = () => {
             </Reveal>
           </div>
         </section>
+
+        <BrowseCases />
 
         {/* Partners after the report band: the white strip keeps the band's
             navy from running into the footer's. */}
