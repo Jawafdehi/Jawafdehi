@@ -138,8 +138,8 @@ export const MATERIAL_SERIES: readonly MaterialSeries[] = [
     tint: 7,
     name: { ne: "कानुन पत्रिका", en: "Kanun Patrika" },
     description: {
-      ne: "नेपाल कानुन पत्रिकाका पूर्ण अंकहरूको संग्रह।",
-      en: "Full issues of the Nepal Kanun Patrika law journal.",
+      ne: "सर्वोच्च अदालतका नजिर प्रकाशित गर्ने नेपाल कानुन पत्रिकाका पूर्ण अंकहरूको संग्रह।",
+      en: "Full issues of the Nepal Kanun Patrika, the law journal that publishes Supreme Court precedents.",
     },
     typeLabel: { ne: "पत्रिकाका अंक", en: "Journal issues" },
   },
