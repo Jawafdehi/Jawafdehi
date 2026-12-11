@@ -11,6 +11,7 @@ import { PaginationControls } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import "@/i18n/lazy/browse";
 import {
+  HUB_MIN_CASES,
   HUB_PAGE_SIZE,
   facetLabel,
   hubIntroFacts,
@@ -185,11 +186,17 @@ function FactRow({ heading, children }: Readonly<{ heading: string; children: Re
 
 function HubChip({ kind, name, count }: Readonly<{ kind: "district" | "charge"; name: string; count: number }>) {
   const { i18n } = useTranslation();
-  const id = kind === "district" ? name.toLowerCase() : name;
-  return (
-    <Link className={`${chip} hover:bg-primary/[0.08]`} to={hubPath({ kind, id, page: 1 })}>
-      {facetLabel(kind, name, i18n.language)} · {formatCount(count, undefined, i18n.language)}
+  const text = `${facetLabel(kind, name, i18n.language)} · ${formatCount(count, undefined, i18n.language)}`;
+  const path = hubPath({ kind, id: kind === "district" ? name.toLowerCase() : name, page: 1 });
+  // Link only to a hub that exists: a known id, and HUB_MIN_CASES here means at
+  // least that many there (the other hub holds every case with this value).
+  const live = count >= HUB_MIN_CASES && parseBrowsePath(path, "") !== null;
+  return live ? (
+    <Link className={`${chip} hover:bg-primary/[0.08]`} to={path}>
+      {text}
     </Link>
+  ) : (
+    <span className={chip}>{text}</span>
   );
 }
 

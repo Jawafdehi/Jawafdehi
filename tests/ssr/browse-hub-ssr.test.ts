@@ -50,7 +50,7 @@ function hit(slug: string, date: string | null) {
 const COUNT = 60;
 const facets = {
   entity_type: [], case_type: [], status: [], court: [], court_type: [], province: [], material_type: [],
-  tags: [{ name: "bribery", count: 41 }, { name: "forged-documents", count: 7 }, { name: "land-administration", count: 30 }],
+  tags: [{ name: "bribery", count: 41 }, { name: "forged-documents", count: 2 }, { name: "land-administration", count: 30 }],
   district: [{ name: "Kathmandu", count: 22 }, { name: "Rupandehi", count: 9 }, { name: "Bara", count: 4 }, { name: "Parsa", count: 2 }],
 };
 
@@ -101,6 +101,9 @@ describe("SSR of a case hub", () => {
     expect(html).toContain('href="/browse/district/kathmandu/"');
     expect(html).toContain('href="/browse/charge/bribery/"');
     expect(html).not.toContain("/browse/charge/land-administration/");
+    // Below the floor here means no hub to link to: shown, not linked.
+    expect(html).toContain("कीर्ते कागजात · २");
+    expect(html).not.toContain('href="/browse/charge/forged-documents/"');
     // The site's caveat, as on a case page.
     expect(html).toContain("हामी न्यायिक निकाय होइनौं");
   });

@@ -102,10 +102,13 @@ describe('case hubs at the edge', () => {
     expect(res.headers.get('X-Robots-Tag')).toBe('noindex');
   });
 
-  it('serves the shell as an uncached 503 when a hub renders no case links', async () => {
-    vi.spyOn(bundle, 'render').mockResolvedValue(hubRender('<main><p>Loading…</p></main>') as never);
+  it.each([
+    ['/browse/office/survey/', '<main><p>Loading…</p></main><footer><a href="/browse/">x</a></footer>'],
+    ['/browse/', '<main></main><footer><a href="/browse/">x</a></footer>'],
+  ])('serves the shell as an uncached 503 when %s renders none of its links', async (path, html) => {
+    vi.spyOn(bundle, 'render').mockResolvedValue(hubRender(html) as never);
     const env = makeEnv();
-    const res = await worker.fetch(new Request('https://jawafdehi.org/browse/office/survey/'), env, makeCtx(env).ctx);
+    const res = await worker.fetch(new Request(`https://jawafdehi.org${path}`), env, makeCtx(env).ctx);
     expect(res.status).toBe(503);
     expect(res.headers.get('Cache-Control')).toBe('no-store');
     // The shell must not claim to be the homepage.
