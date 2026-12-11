@@ -22,9 +22,20 @@ export interface RelatedGroup {
   case_type?: string[];
 }
 
-/** Cases taken from each group. Three groups, so at most twelve, cut to ten. */
-export const RELATED_PER_GROUP = 4;
+/** Links in the block, shared out over the groups by {@link sliceSizes}. */
 export const RELATED_LIMIT = 10;
+
+/**
+ * How many links each of `groups` groups gets: an even share of the limit,
+ * the remainder to the last (the broadest). Three groups get 3, 3, 4: every
+ * slot is used, so no group's slice is cut off by the limit, which would leave
+ * the cases at the end of each slice linked by fewer pages.
+ */
+export function sliceSizes(groups: number, limit = RELATED_LIMIT): number[] {
+  if (groups <= 0) return [];
+  const share = Math.floor(limit / groups);
+  return Array.from({ length: groups }, (_, i) => (i === groups - 1 ? limit - share * (groups - 1) : share));
+}
 
 /** The search facets a group's size is read from. */
 export interface RelatedFacets {
@@ -79,7 +90,7 @@ export function hash32(text: string): number {
 }
 
 /** Which page (1-based, `perPage` rows each) of a `count`-case group this case links to. */
-export function relatedPage(slug: string, group: RelatedGroup, count: number, perPage = RELATED_PER_GROUP): number {
+export function relatedPage(slug: string, group: RelatedGroup, count: number, perPage: number): number {
   const pages = Math.max(1, Math.ceil(count / perPage));
   return (hash32(`${slug}|${JSON.stringify(group)}`) % pages) + 1;
 }

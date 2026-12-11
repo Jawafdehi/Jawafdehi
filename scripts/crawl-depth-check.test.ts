@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { anchorHrefs, caseSlug, coverage, crawl, followable, sameOrigin, sitemapLocs } from "./crawl-depth-check";
+import { anchorHrefs, caseSlug, coverage, crawl, followable, sameOrigin, sitemapCaseSlugs, sitemapLocs } from "./crawl-depth-check";
 
 const O = "https://preview.example";
 
@@ -49,6 +49,14 @@ describe("sitemapLocs", () => {
       "https://jawafdehi.org/case/a/",
       "https://jawafdehi.org/case/b/",
     ]);
+  });
+});
+
+describe("sitemapCaseSlugs", () => {
+  it("reads case slugs only, so an HTML fallback or an index yields none", () => {
+    expect(sitemapCaseSlugs("<loc>https://jawafdehi.org/case/a/</loc><loc>https://jawafdehi.org/case/a</loc>")).toEqual(["a"]);
+    expect(sitemapCaseSlugs("<!doctype html><html></html>")).toEqual([]);
+    expect(sitemapCaseSlugs("<sitemapindex><sitemap><loc>https://jawafdehi.org/sitemap-case.xml</loc></sitemap></sitemapindex>")).toEqual([]);
   });
 });
 

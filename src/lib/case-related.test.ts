@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { groupCount, hash32, mergeRelated, relatedGroups, relatedPage } from "./case-related";
+import { groupCount, hash32, mergeRelated, relatedGroups, relatedPage, sliceSizes } from "./case-related";
 
 describe("relatedGroups", () => {
   const kailali = { nes_id: "https://jawafdehi.org/entity/location/district/kailali-np0771", display_name: "Kailali" };
@@ -32,16 +32,16 @@ describe("groupCount", () => {
 describe("relatedPage", () => {
   it("is stable and inside the group", () => {
     const group = { tags: ["bribery"] };
-    const page = relatedPage("dinesh-prasad-aryal-bribe-071-cr-0145", group, 966);
-    expect(page).toBe(relatedPage("dinesh-prasad-aryal-bribe-071-cr-0145", group, 966));
+    const page = relatedPage("dinesh-prasad-aryal-bribe-071-cr-0145", group, 966, 4);
+    expect(page).toBe(relatedPage("dinesh-prasad-aryal-bribe-071-cr-0145", group, 966, 4));
     expect(page).toBeGreaterThanOrEqual(1);
     expect(page).toBeLessThanOrEqual(Math.ceil(966 / 4));
-    expect(relatedPage("x", group, 0)).toBe(1);
+    expect(relatedPage("x", group, 0, 4)).toBe(1);
   });
 
   it("spreads cases across the group's pages", () => {
     const group = { tags: ["forged-documents"] };
-    const pages = new Set(Array.from({ length: 400 }, (_, i) => relatedPage(`case-${i}`, group, 400)));
+    const pages = new Set(Array.from({ length: 400 }, (_, i) => relatedPage(`case-${i}`, group, 400, 4)));
     // 100 pages, 400 cases: a uniform spread hits most of them.
     expect(pages.size).toBeGreaterThan(80);
   });
@@ -49,6 +49,16 @@ describe("relatedPage", () => {
   it("hash32 is FNV-1a", () => {
     expect(hash32("")).toBe(0x811c9dc5);
     expect(hash32("a")).toBe(0xe40c292c);
+  });
+});
+
+describe("sliceSizes", () => {
+  it("shares every slot out, the remainder to the last group", () => {
+    expect(sliceSizes(3)).toEqual([3, 3, 4]);
+    expect(sliceSizes(2)).toEqual([5, 5]);
+    expect(sliceSizes(1)).toEqual([10]);
+    expect(sliceSizes(0)).toEqual([]);
+    for (const n of [1, 2, 3]) expect(sliceSizes(n).reduce((a, b) => a + b)).toBe(10);
   });
 });
 

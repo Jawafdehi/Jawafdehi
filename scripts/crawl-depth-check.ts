@@ -63,6 +63,18 @@ export function sitemapLocs(xml: string): string[] {
   return [...xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map((m) => m[1].replace(/&amp;/g, "&"));
 }
 
+/** The case slugs a case sitemap lists, deduped. Empty for anything else. */
+export function sitemapCaseSlugs(xml: string): string[] {
+  return [...new Set(sitemapLocs(xml).flatMap((loc) => {
+    try {
+      const slug = caseSlug(loc);
+      return slug ? [slug] : [];
+    } catch {
+      return [];
+    }
+  }))];
+}
+
 export interface CrawlResult {
   /** Case slug → clicks from the start page. */
   caseDepth: Map<string, number>;
@@ -158,7 +170,9 @@ async function main(): Promise<void> {
   // The sitemap names production URLs; compare by slug, so a preview works too.
   const sitemap = await fetchText(`${base}/sitemap-case.xml`);
   if (!sitemap) throw new Error(`could not read ${base}/sitemap-case.xml`);
-  const expected = [...new Set(sitemapLocs(sitemap).map(caseSlug).filter((s): s is string => Boolean(s)))];
+  const expected = sitemapCaseSlugs(sitemap);
+  // Fail closed: an HTML fallback or an empty sitemap must not read as 100%.
+  if (expected.length === 0) throw new Error(`no case URLs found in ${base}/sitemap-case.xml`);
 
   const started = Date.now();
   const result = await crawl(`${base}/`, depth, (url) => fetchText(url), concurrency, (d, n, c) =>

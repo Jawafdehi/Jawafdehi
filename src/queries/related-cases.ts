@@ -1,9 +1,9 @@
 import {
   groupCount,
   mergeRelated,
-  RELATED_PER_GROUP,
   relatedGroups,
   relatedPage,
+  sliceSizes,
   type RelatedFacets,
 } from "@/lib/case-related";
 import { getCasesCitingCourtCase, getCasesCitingEntity } from "@/services/jds-api";
@@ -76,13 +76,14 @@ export function caseRelatedCasesQuery(item: Pick<Case, "slug" | "tags" | "offenc
       const groups = relatedGroups(item);
       if (!slug || groups.length === 0) return [];
       const facets = await caseFacets();
+      const sizes = sliceSizes(groups.length);
       const slices = await Promise.all(
-        groups.map((group) =>
+        groups.map((group, i) =>
           searchArchive({
             type: "case",
             sort: "title",
-            page_size: RELATED_PER_GROUP,
-            page: relatedPage(slug, group, groupCount(group, facets)),
+            page_size: sizes[i],
+            page: relatedPage(slug, group, groupCount(group, facets), sizes[i]),
             ...group,
           }).then((page) =>
             page.results.flatMap((hit) => {
