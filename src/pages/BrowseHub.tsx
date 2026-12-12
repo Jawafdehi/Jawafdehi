@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router-dom";
 
 import { CaseCard } from "@/components/CaseCard";
+import { NepalDistrictMap } from "@/components/browse/NepalDistrictMap";
 import { Seo } from "@/components/Seo";
 import { CaseDisclaimerBanner } from "@/components/case-detail/case-disclaimer-banner";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -235,6 +236,7 @@ function BrowseIndex() {
               <h2 id={`browse-${kind}`} className="text-xl text-primary">
                 {t(`browse.index.${kind}`)}
               </h2>
+              {kind === "district" ? <NepalDistrictMap facets={data.facets?.district ?? []} /> : null}
               <ul className="mt-4 flex flex-wrap gap-2">
                 {rows.map((h) => (
                   <li key={h.id}>

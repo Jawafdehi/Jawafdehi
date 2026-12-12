@@ -32,5 +32,12 @@
   "failed": {
     "title": "The list did not load",
     "line": "Please try again in a moment."
+  },
+  "map": {
+    "label": "Map of Nepal's 77 districts, shaded by the number of published cases linked to each",
+    "legend": "Published cases linked to the district",
+    "none": "No cases",
+    "valley": "Kathmandu valley",
+    "note": "A case can be linked to more than one district, so the district figures add up to more than the number of cases. Each shade holds about the same number of districts, so the steps are not equal in size."
   }
 }

@@ -317,6 +317,17 @@ All colors MUST be HSL.
     --chart-4: 249 48% 44%;            /* #4a3aa7 */
     --chart-5: 41 100% 46%;            /* #eda100 */
 
+    /* District map (/browse/) — a one-hue sequential ramp, five classes, light
+       to dark. Validated as an ordinal ramp (monotone L, adjacent ΔL ≥ 0.06,
+       lightest step ≥ 2:1 on white); re-run the dataviz validator if changed.
+       --map-0 is "no cases", deliberately off the ramp. */
+    --map-0: 215 20% 92%;
+    --map-1: 211 82% 74%;              /* #84b9f3 */
+    --map-2: 211 81% 62%;              /* #519ced */
+    --map-3: 212 75% 51%;              /* #257de0 */
+    --map-4: 213 75% 43%;              /* #1b64be */
+    --map-5: 215 80% 27%;              /* #0e3d7e */
+
     /* Categorical tones.
        These encode *category*, not severity — source types, rule categories,
        signal provenance. Each is dark enough to pass AA as text on light
@@ -489,6 +500,15 @@ All colors MUST be HSL.
     --chart-3: 159 73% 45%;
     --chart-4: 249 55% 57%;
     --chart-5: 41 95% 45%;
+
+    /* District map, dark: the anchor flips, so few cases sit near the surface
+       and many cases glow. Validated against the dark surface. */
+    --map-0: 215 22% 17%;
+    --map-1: 214 76% 38%;              /* #1757ac */
+    --map-2: 213 71% 47%;              /* #2370cd */
+    --map-3: 211 84% 56%;              /* #338ced */
+    --map-4: 211 83% 68%;              /* #6aabf1 */
+    --map-5: 212 83% 84%;              /* #b6d5f8 */
 
     /* Raised surfaces + elevation, dark. Surfaces step LIGHTER as they rise
        (the dark inverse of white-on-paper); shadows go black — the navy-alpha
