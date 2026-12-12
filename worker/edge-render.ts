@@ -251,7 +251,8 @@ export async function renderEdgeHub(
   const checked = await renderChecked(bundle, path, config);
   if (checked.kind === 'gone') return { kind: 'not_found' };
   if (checked.kind !== 'rendered') return checked;
-  const isIndex = /^\/browse\/?(?:[?#]|$)/.test(path);
+  // The index and the district map list hubs; a hub page lists cases.
+  const isIndex = /^\/browse(?:\/district)?\/?(?:[?#]|$)/.test(path);
   if (!(isIndex ? HUB_HUB_LINK_RE : HUB_CASE_LINK_RE).test(checked.result.html)) {
     return { kind: 'error', reason: isIndex ? 'hub index rendered no hub links' : 'hub rendered no case links' };
   }

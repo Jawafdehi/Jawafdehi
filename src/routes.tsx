@@ -153,6 +153,7 @@ export const ROUTE_ELEMENTS: Record<RoutePath, ReactElement> = {
   "/courtcase/*": <CourtCaseProfile />,
   "/series/:slug": <SeriesDetail />,
   "/browse": <BrowseHub />,
+  "/browse/district": <BrowseHub />,
   "/browse/:kind/:id": <BrowseHub />,
   "/feedback": <Feedback />,
   "/report": <ReportCase />,

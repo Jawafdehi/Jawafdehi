@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 import NEPAL from "@/data/nepal-districts.json";
@@ -55,5 +55,24 @@ describe("NepalDistrictMap", () => {
     expect(screen.getByRole("img", { name: /Humla/ })).toBeTruthy();
     // Districts with no cases get the "no cases" legend entry.
     expect(screen.getByText("browse.map.none")).toBeTruthy();
+  });
+
+  it("selects a district on a plain click, and leaves a modified click to the link", () => {
+    const onSelect = vi.fn();
+    render(
+      <MemoryRouter>
+        <NepalDistrictMap facets={facets} selected="Lalitpur" onSelect={onSelect} />
+      </MemoryRouter>,
+    );
+    const ktm = screen.getByRole("link", { name: /Kathmandu/ });
+    expect(fireEvent.click(ktm)).toBe(false); // default prevented: no navigation
+    expect(onSelect).toHaveBeenCalledWith("Kathmandu");
+    onSelect.mockClear();
+    expect(fireEvent.click(ktm, { ctrlKey: true })).toBe(true); // new tab: the link's own job
+    expect(onSelect).not.toHaveBeenCalled();
+    // A district too small for a list can still be selected.
+    fireEvent.click(screen.getByRole("img", { name: /Humla/ }));
+    expect(onSelect).toHaveBeenCalledWith("Humla");
+    expect(screen.getByRole("link", { name: /Lalitpur/ }).getAttribute("aria-current")).toBe("true");
   });
 });

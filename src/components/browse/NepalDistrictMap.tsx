@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FocusEvent, type PointerEvent } from "react";
+import { useMemo, useRef, useState, type FocusEvent, type MouseEvent, type PointerEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -44,7 +44,22 @@ interface Active {
   y: number;
 }
 
-export function NepalDistrictMap({ facets }: Readonly<{ facets: readonly FacetCount[] }>) {
+interface MapProps {
+  facets: readonly FacetCount[];
+  /** The district (API name) to keep outlined, e.g. the one the page's panel shows. */
+  selected?: string | null;
+  /**
+   * Called instead of following a district's link on a plain click, so the
+   * map page can open its panel. The links stay real: a crawler, a new-tab
+   * click or a copied link still reaches the district's case list.
+   */
+  onSelect?: (name: string) => void;
+}
+
+/** A plain left click with no modifier: the one a page may take over. */
+const plainClick = (e: MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+
+export function NepalDistrictMap({ facets, selected = null, onSelect }: Readonly<MapProps>) {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
   const navigate = useNavigate();
@@ -96,13 +111,21 @@ export function NepalDistrictMap({ facets }: Readonly<{ facets: readonly FacetCo
     </g>
   );
 
-  const outline = (paths: Readonly<Record<string, string>>) =>
-    active && paths[active.name] ? (
-      <path
-        d={paths[active.name]}
-        className="pointer-events-none fill-none stroke-foreground [stroke-width:2] [vector-effect:non-scaling-stroke]"
-      />
-    ) : null;
+  const select = (name: string) => (e: MouseEvent) => {
+    if (!onSelect || !plainClick(e)) return;
+    e.preventDefault();
+    onSelect(name);
+  };
+
+  /** The selected district (thick) and the hovered one (thin), on top of the rest. */
+  const outline = (paths: Readonly<Record<string, string>>) => (
+    <g className="pointer-events-none fill-none stroke-foreground [vector-effect:non-scaling-stroke]">
+      {selected && paths[selected] ? <path d={paths[selected]} className="[stroke-width:3]" /> : null}
+      {active && active.name !== selected && paths[active.name] ? (
+        <path d={paths[active.name]} className="[stroke-width:2]" />
+      ) : null}
+    </g>
+  );
 
   return (
     <figure className="mt-4">
@@ -117,7 +140,9 @@ export function NepalDistrictMap({ facets }: Readonly<{ facets: readonly FacetCo
                 key={name}
                 to={to(name)}
                 aria-label={label(name)}
+                aria-current={name === selected ? "true" : undefined}
                 className="outline-none"
+                onClick={select(name)}
                 onPointerMove={onPointer(name)}
                 onFocus={onFocus(name)}
                 onBlur={clear}
@@ -125,7 +150,14 @@ export function NepalDistrictMap({ facets }: Readonly<{ facets: readonly FacetCo
                 {path}
               </Link>
             ) : (
-              <g key={name} role="img" aria-label={label(name)} onPointerMove={onPointer(name)}>
+              <g
+                key={name}
+                role="img"
+                aria-label={label(name)}
+                className={onSelect ? "cursor-pointer" : undefined}
+                onClick={select(name)}
+                onPointerMove={onPointer(name)}
+              >
                 {path}
               </g>
             );
@@ -150,9 +182,12 @@ export function NepalDistrictMap({ facets }: Readonly<{ facets: readonly FacetCo
                 key={name}
                 d={VALLEY_PATHS[name]}
                 fill={fill(classFor(counts.get(name) ?? 0, classes))}
-                className={`${shape} ${linked(name) ? "cursor-pointer" : ""}`}
+                className={`${shape} ${onSelect || linked(name) ? "cursor-pointer" : ""}`}
                 onPointerMove={onPointer(name)}
-                onClick={linked(name) ? () => navigate(to(name)) : undefined}
+                onClick={(e) => {
+                  if (onSelect) select(name)(e);
+                  else if (linked(name)) navigate(to(name));
+                }}
               />
             ))}
             {countLabels(VALLEY_LABELS, VALLEY_LABEL_SIZE)}
@@ -194,5 +229,26 @@ export function NepalDistrictMap({ facets }: Readonly<{ facets: readonly FacetCo
         <p className="max-w-3xl">{t("browse.map.note")}</p>
       </figcaption>
     </figure>
+  );
+}
+
+/**
+ * The map as a picture only: shaded districts, no labels, links or legend.
+ * For a card that links to the map page as a whole (the /browse/ landing).
+ */
+export function NepalDistrictMiniMap({ facets }: Readonly<{ facets: readonly FacetCount[] }>) {
+  const counts = useMemo(() => new Map(facets.map((f) => [f.name, f.count])), [facets]);
+  const classes = useMemo(() => quantileClasses(NAMES.map((n) => counts.get(n) ?? 0)), [counts]);
+  return (
+    <svg viewBox={VIEWBOX} className="h-auto w-full" aria-hidden="true">
+      {NAMES.map((name) => (
+        <path
+          key={name}
+          d={PATHS[name]}
+          fill={fill(classFor(counts.get(name) ?? 0, classes))}
+          className="stroke-[hsl(var(--background))] [stroke-width:0.5] [vector-effect:non-scaling-stroke]"
+        />
+      ))}
+    </svg>
   );
 }
