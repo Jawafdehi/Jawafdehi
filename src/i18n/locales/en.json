@@ -355,6 +355,10 @@
       "heading": "Recent blogs",
       "viewAll": "All blog posts",
       "readMore": "Read more"
+    },
+    "whatsNew": {
+      "badge": "New",
+      "text": "Corruption cases on a map of Nepal, district by district"
     }
   },
   "ourProcess": {
