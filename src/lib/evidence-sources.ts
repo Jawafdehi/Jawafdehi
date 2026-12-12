@@ -12,6 +12,7 @@ import { formatCourtName } from "@/utils/court-case-format";
 import { NEPALI_MONTHS, adStringToBSString, toNepaliNumerals } from "@/utils/bs-calendar";
 import { extractUrls } from "@/lib/linkify";
 import { withholdUnredacted } from "@/lib/material-links";
+import { youtubeId } from "@/lib/youtube-embed";
 import type { EvidenceEntry, EvidenceMaterial, SourceLink } from "@/types/jds";
 
 // ─── groups ────────────────────────────────────────────────────────────────
@@ -367,9 +368,11 @@ export function evidenceOrigin(args: {
   if (urls[0]) return { kind: "web", label: hostOf(urls[0])!, href: urls[0] };
 
   const named = description ? /Source:\s*([^\n(]+)/i.exec(description)?.[1]?.trim() : undefined;
-  const hay = `${named ?? ""} ${group === "news" || group === "social" ? title : ""}`;
+  // A news title names its outlet; a social post's title names what it is
+  // ABOUT ("Kantipur VS Rabi" on YouTube), so there only a platform counts.
+  const hay = `${named ?? ""} ${group === "news" || group === "social" ? title : ""} ${group === "social" ? description : ""}`;
   for (const [re, host] of NAME_HINTS) {
-    if (re.test(hay)) return { ...fromKnown(host), account };
+    if (re.test(hay) && (group !== "social" || KNOWN_SOURCES[host].kind === "platform")) return { ...fromKnown(host), account };
   }
   if (named) return { kind: "web", label: named };
   return null;
@@ -445,7 +448,7 @@ export function evidenceActions(material: EvidenceMaterial | null | undefined): 
     if (texts.includes(l)) continue; // a second transcript copy adds nothing
     if (isArchiveUrl(l.link) || role(l) === "PERMALINK") push("archive", l);
     else if (ext(l) === "pdf") continue; // the other PDF copy of the same document
-    else if (role(l) === "SOURCE_PAGE") push("source", l);
+    else if (role(l) === "SOURCE_PAGE" || youtubeId(l.link)) push("source", l);
     else push("file", l);
   }
   return out;
@@ -474,6 +477,24 @@ export function withheldState(
 
 // ─── the whole row ─────────────────────────────────────────────────────────
 
+/**
+ * A YouTube video source: its id, and where the case note says it is cited
+ * from ("from 20:58", mm:ss as every note writes it): [seconds, "20:58"], or
+ * [0, ""] for the start. Null for anything that isn't a YouTube video.
+ */
+export interface EvidenceVideo {
+  id: string;
+  start: number;
+  startText: string;
+}
+
+export function evidenceVideo(material: EvidenceMaterial | null | undefined, note: string): EvidenceVideo | null {
+  const id = (material?.urls ?? []).map((u) => youtubeId(u?.link ?? "")).find(Boolean);
+  const m = /\bfrom (\d+):(\d\d)\b/.exec(note);
+  const start = m ? +m[1] * 60 + +m[2] : 0;
+  return id ? { id, start, startText: start ? m![0].slice(5) : "" } : null;
+}
+
 export interface EvidenceRow {
   key: string;
   index: number;
@@ -486,6 +507,7 @@ export interface EvidenceRow {
   details: string[];
   actions: EvidenceAction[];
   withheld: WithheldState;
+  video: EvidenceVideo | null;
 }
 
 const isPlaceholder = (s: string | null | undefined) => !s || !s.trim() || s.trim() === ".";
@@ -522,17 +544,30 @@ export function buildEvidenceRow(entry: EvidenceEntry, index: number): EvidenceR
     .filter((d, i, all) => d && all.indexOf(d) === i);
 
   const actions = evidenceActions(material);
+  const video = evidenceVideo(material, note);
+  const title = split.title || rawTitle;
   return {
     key: entry.material_iri || String(index),
     index,
     materialIri: entry.material_iri,
-    title: split.title || rawTitle,
+    title,
     date,
     group,
-    origin,
-    details,
+    // A video's chip is always "YouTube · <channel>", linking to the channel
+    // when the archive knows its URL (OriginChip links http(s) only), never to
+    // the video: that is the play button.
+    origin: video
+      ? { ...fromKnown("youtube.com", material?.author?.url ?? undefined), account: material?.author?.name }
+      : origin,
+    // Drop a video's English boilerplate ("Tanka Dahal, YouTube. Reference
+    // only …", "Prime Television YouTube, 2025-05-15"): the card says it in
+    // the page's language (channel chip, reference-only tag, start time).
+    // Any other note stays.
+    details: video ? details.filter((d) => !/^(Reference only|[^.,]+,? YouTube( video|[,.]))/.test(d)) : details,
+    // The video's own link is the "watch on YouTube" button.
     actions,
     withheld: withheldState(material, actions),
+    video,
   };
 }
 

@@ -1,5 +1,5 @@
-import { Archive, ExternalLink, FileText, Files, Globe, Landmark, Lock, Scale, User } from "@/components/icons";
-import type { ComponentType } from "react";
+import { Archive, ExternalLink, FileText, Files, Globe, Landmark, Lock, Play, Scale, User } from "@/components/icons";
+import { useState, type ComponentType } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import type { PreviewDocument } from "@/components/DocumentPreviewDialog";
@@ -12,6 +12,7 @@ import {
 } from "@/lib/evidence-sources";
 import { ORIGINAL_DOCUMENT_REL } from "@/lib/original-document";
 import { cn } from "@/lib/utils";
+import { youtubeEmbedUrl, youtubePosterUrl } from "@/lib/youtube-embed";
 import { materialTail } from "@/services/datalake-api";
 import { canPreviewDocument } from "@/utils/document-preview-url";
 
@@ -110,6 +111,8 @@ export function DocumentSourceCard({ row, showGroup = false, onPreview }: Readon
   const language = i18n.language ?? "ne";
   const title = row.title || t("documentSource.fallbackTitle", { id: row.materialIri });
   const details = row.details.join(" · ");
+  const video = row.video;
+  const [playing, setPlaying] = useState(false);
 
   return (
     <li className="border-b border-border/70 last:border-b-0">
@@ -138,33 +141,75 @@ export function DocumentSourceCard({ row, showGroup = false, onPreview }: Readon
         </div>
 
         <div className="min-w-0">
-          <h3 className="text-[15.5px] leading-6 text-primary">
-            {row.materialIri ? (
-              <Link
-                to={`/material/${materialTail(row.materialIri)}`}
-                title={title}
-                className={cn("line-clamp-2 break-words rounded-sm underline-offset-4 hover:underline", FOCUS)}
+          <div className={video ? "grid grid-cols-[8rem_1fr] items-start gap-3 md:grid-cols-[11rem_1fr]" : undefined}>
+            {video ? (
+              // Until play is pressed the page loads only YouTube's thumbnail
+              // (i.ytimg.com): no iframe, no YouTube script, no cookies.
+              <button
+                type="button"
+                // A disclosure: pressing it again closes the player.
+                onClick={() => setPlaying(!playing)}
+                aria-expanded={playing}
+                aria-label={t("ai.videos.play", { title })}
+                className={cn("relative aspect-video overflow-hidden rounded-lg bg-muted", FOCUS)}
               >
-                {title}
-              </Link>
-            ) : (
-              <span className="line-clamp-2 break-words">{title}</span>
-            )}
-          </h3>
+                <img src={youtubePosterUrl(video.id)} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+                <Play
+                  aria-hidden="true"
+                  className="absolute inset-0 m-auto h-7 w-10 rounded-lg bg-[#e00] p-1.5 fill-current text-white"
+                />
+              </button>
+            ) : null}
+            <div className="min-w-0">
+              <h3 className="text-[15.5px] leading-6 text-primary">
+                {row.materialIri ? (
+                  <Link
+                    to={`/material/${materialTail(row.materialIri)}`}
+                    title={title}
+                    className={cn("line-clamp-2 break-words rounded-sm underline-offset-4 hover:underline", FOCUS)}
+                  >
+                    {title}
+                  </Link>
+                ) : (
+                  <span className="line-clamp-2 break-words">{title}</span>
+                )}
+              </h3>
 
-          {showGroup || row.origin || details ? (
-            <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] leading-5 text-muted-foreground">
-              {showGroup ? (
-                <span className="rounded-full bg-muted px-2 py-0.5 text-[11.5px] text-primary">
-                  {t(`caseSources.group.${row.group}`)}
-                </span>
+              {showGroup || row.origin || details ? (
+                <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] leading-5 text-muted-foreground">
+                  {showGroup ? (
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-[11.5px] text-primary">
+                      {t(`caseSources.group.${row.group}`)}
+                    </span>
+                  ) : null}
+                  {row.origin ? <OriginChip origin={row.origin} /> : null}
+                  {video ? (
+                    <>
+                      <span className="rounded-full border border-dashed border-border px-2 text-[12px]">
+                        {t("caseSources.video.referenceOnly")}
+                      </span>
+                      {video.startText ? <span>{t("caseSources.video.from", { time: video.startText })}</span> : null}
+                    </>
+                  ) : null}
+                  {details ? (
+                    <span className="line-clamp-2 min-w-0 break-words md:line-clamp-1" title={details}>
+                      <LinkifiedText text={details} />
+                    </span>
+                  ) : null}
+                </div>
               ) : null}
-              {row.origin ? <OriginChip origin={row.origin} /> : null}
-              {details ? (
-                <span className="line-clamp-2 min-w-0 break-words md:line-clamp-1" title={details}>
-                  <LinkifiedText text={details} />
-                </span>
-              ) : null}
+            </div>
+          </div>
+
+          {video && playing ? (
+            <div className="relative mt-2 aspect-video overflow-hidden rounded-xl bg-black">
+              <iframe
+                src={youtubeEmbedUrl(video.id, video.start)}
+                title={title}
+                className="absolute inset-0 h-full w-full"
+                allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                allowFullScreen
+              />
             </div>
           ) : null}
         </div>
@@ -174,7 +219,7 @@ export function DocumentSourceCard({ row, showGroup = false, onPreview }: Readon
             const Icon = ACTION_ICON[action.kind];
             const previewType = previewTypeOf(action);
             const className = action.kind === "archive" || action.kind === "file" ? GHOST_PILL : PILL;
-            const label = t(`caseSources.action.${action.kind}`);
+            const label = t(video && action.kind === "source" ? "weeklyMeetings.youtube.heading" : `caseSources.action.${action.kind}`);
             const hint = action.redacted ? t("caseSources.redactedCopy") : undefined;
 
             if (previewType) {

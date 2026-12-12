@@ -217,6 +217,8 @@ export interface EvidenceMaterial {
   withheld?: { pdf: boolean; transcript: boolean } | null;
   /** Court identifier ("supreme", "patanhc") for court records. */
   court?: string | null;
+  /** Who published it (a YouTube channel, a person), when the archive records one. */
+  author?: { name: string; url: string | null } | null;
 }
 
 /**

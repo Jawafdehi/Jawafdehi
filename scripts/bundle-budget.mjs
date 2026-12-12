@@ -441,7 +441,15 @@ const DIR = arg("dir", "dist/client");
 // boundary as its fallback, so the links would vanish from the fallback copy.
 //
 // 699_200 leaves ~1,000 bytes over the measured branch, as the entries above do.
-const MAX_INITIAL_JS_GZIP = 699_200;
+//
+// 2026-12-12: 699_200 → 700_200 for YouTube sources as video cards (#602,
+// approved by damo). Measured locally, same machine: main (0ce7e2cf) 698,322
+// bytes gzip, the branch 699,195 (+873). It sits on the pre-rendered case page,
+// so it can't be lazy; it was already cut to reuse existing strings and the
+// existing source-action path, and the player iframe was tried as a lazy chunk
+// (saved 49 bytes: lite-youtube keeps the embed helpers in the entry anyway).
+// CI measured it at the old limit to the byte, so it gets the usual ~1,000.
+const MAX_INITIAL_JS_GZIP = 700_200;
 const GOAL_INITIAL_JS_GZIP = 350_000;
 
 // Packages that must not be in the initial payload, with a marker string that
