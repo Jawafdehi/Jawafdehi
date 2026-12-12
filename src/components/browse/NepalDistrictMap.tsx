@@ -25,8 +25,17 @@ const VIEWBOX = NEPAL.viewBox.join(" ");
 const VALLEY_PATHS: Readonly<Record<string, string>> = NEPAL.valley;
 const VALLEY = Object.keys(VALLEY_PATHS);
 const VALLEY_BOX = pathsBBox(Object.values(VALLEY_PATHS), 2);
+type Point = readonly number[]; // [x, y]
+const LABELS = NEPAL.labels as Readonly<Record<string, Point>>;
+const VALLEY_LABELS = NEPAL.valleyLabels as Readonly<Record<string, Point>>;
+/** Count labels' font size, in each view's own units (≈11–13px on screen). */
+const LABEL_SIZE = 9.5;
+const VALLEY_LABEL_SIZE = VALLEY_BOX[2] * 0.075;
 
 const fill = (cls: MapClass | null) => `hsl(var(--map-${cls?.step ?? 0}))`;
+/** Ink on the two palest fills, white on the rest (APCA, as the dataviz rules
+ * pick it: white scores 60–98 on --map-2..5, ink 59 on --map-1 and 88 on --map-0). */
+const labelInk = (cls: MapClass | null) => (!cls || cls.step === 1 ? "fill-foreground" : "fill-white");
 const shape = "stroke-[hsl(var(--background))] [stroke-width:0.75] [vector-effect:non-scaling-stroke]";
 
 interface Active {
@@ -61,6 +70,31 @@ export function NepalDistrictMap({ facets }: Readonly<{ facets: readonly FacetCo
     at(name, r.left + r.width / 2, r.top + r.height / 2);
   };
   const clear = () => setActive(null);
+
+  /** Each district's count, printed at its label point. Decorative: every
+   * district's name and count are already in its link's aria-label. */
+  const countLabels = (points: Readonly<Record<string, Point>>, size: number, skip: readonly string[] = []) => (
+    <g aria-hidden="true" className="pointer-events-none select-none font-medium tabular-nums">
+      {Object.entries(points)
+        .filter(([name]) => !skip.includes(name))
+        .map(([name, [x, y]]) => {
+          const n = counts.get(name) ?? 0;
+          return (
+            <text
+              key={name}
+              x={x}
+              y={y}
+              fontSize={size}
+              textAnchor="middle"
+              dominantBaseline="central"
+              className={labelInk(classFor(n, classes))}
+            >
+              {formatCount(n, undefined, language)}
+            </text>
+          );
+        })}
+    </g>
+  );
 
   const outline = (paths: Readonly<Record<string, string>>) =>
     active && paths[active.name] ? (
@@ -103,6 +137,7 @@ export function NepalDistrictMap({ facets }: Readonly<{ facets: readonly FacetCo
             height={VALLEY_BOX[3]}
             className="pointer-events-none fill-none stroke-muted-foreground [stroke-dasharray:3_2] [stroke-width:1] [vector-effect:non-scaling-stroke]"
           />
+          <g className="hidden sm:inline">{countLabels(LABELS, LABEL_SIZE, VALLEY)}</g>
           {outline(PATHS)}
         </svg>
 
@@ -120,6 +155,7 @@ export function NepalDistrictMap({ facets }: Readonly<{ facets: readonly FacetCo
                 onClick={linked(name) ? () => navigate(to(name)) : undefined}
               />
             ))}
+            {countLabels(VALLEY_LABELS, VALLEY_LABEL_SIZE)}
             {outline(VALLEY_PATHS)}
           </svg>
           <p className="px-0.5 pt-0.5 text-[11px] leading-4 text-muted-foreground">{t("browse.map.valley")}</p>

@@ -158,7 +158,38 @@ rings.forEach((ring, i) => {
   rings[i] = ring.filter((_, j) => !drop[j]);
 });
 
-/** District i's outline as an SVG path, simplified to `tolerance` px. */
+/** Distance from p to the nearest edge of a closed ring, negative outside. */
+function signedEdgeDistance(p, ring) {
+  let inside = false;
+  let min = Infinity;
+  for (let a = 0, b = ring.length - 1; a < ring.length; b = a++) {
+    const [ax, ay] = ring[a];
+    const [bx, by] = ring[b];
+    if (ay > p[1] !== by > p[1] && p[0] < ((bx - ax) * (p[1] - ay)) / (by - ay) + ax) inside = !inside;
+    min = Math.min(min, segDistance(p, ring[a], ring[b]));
+  }
+  return inside ? min : -min;
+}
+
+/**
+ * Where to print a district's count: the interior point farthest from every
+ * edge (the "pole of inaccessibility"), found by a 1px grid search. A centroid
+ * would land outside crescent-shaped districts such as Sindhupalchowk.
+ */
+function labelPoint(ring) {
+  const xs = ring.map((p) => p[0]);
+  const ys = ring.map((p) => p[1]);
+  let best = [ring[0], -Infinity];
+  for (let x = Math.min(...xs); x <= Math.max(...xs); x += 1) {
+    for (let y = Math.min(...ys); y <= Math.max(...ys); y += 1) {
+      const d = signedEdgeDistance([x, y], ring);
+      if (d > best[1]) best = [[x, y], d];
+    }
+  }
+  return best[0].map((v) => Number(v.toFixed(1)));
+}
+
+/** District i's outline as an SVG path (and its label point), simplified to `tolerance` px. */
 function outline(i, tolerance, precision) {
   const ring = rings[i];
   const n = ring.length;
@@ -192,19 +223,27 @@ function outline(i, tolerance, precision) {
     out.push(...simple.slice(0, -1)); // the next run starts with this one's end
   });
   const fmt = (v) => Number(v.toFixed(precision));
-  return `M${out.map(([x, y]) => `${fmt(x)} ${fmt(y)}`).join("L")}Z`;
+  return { d: `M${out.map(([x, y]) => `${fmt(x)} ${fmt(y)}`).join("L")}Z`, label: labelPoint(out) };
 }
 
 const nameOf = (i) => RENAME[geo.features[i].properties.DISTRICT] ?? titleCase(geo.features[i].properties.DISTRICT);
 const districts = {};
 const valley = {};
+const labels = {}; // [x, y] per district: where its count is printed
+const valleyLabels = {};
 rings.forEach((_, i) => {
   const name = nameOf(i);
   if (districts[name]) throw new Error(`duplicate district ${name}`);
-  districts[name] = outline(i, TOLERANCE, PRECISION);
+  const main = outline(i, TOLERANCE, PRECISION);
+  districts[name] = main.d;
+  labels[name] = main.label;
   // The Kathmandu-valley inset magnifies these three about 8x, so they get a
   // finer outline of their own; the main map keeps the coarse one.
-  if (VALLEY.includes(name)) valley[name] = outline(i, VALLEY_TOLERANCE, VALLEY_PRECISION);
+  if (VALLEY.includes(name)) {
+    const fine = outline(i, VALLEY_TOLERANCE, VALLEY_PRECISION);
+    valley[name] = fine.d;
+    valleyLabels[name] = fine.label;
+  }
 });
 if (Object.keys(valley).length !== VALLEY.length) throw new Error("valley districts missing");
 
@@ -213,7 +252,9 @@ const data = {
   generatedBy: "scripts/build-nepal-districts.mjs",
   viewBox: [0, 0, WIDTH, HEIGHT],
   districts: Object.fromEntries(Object.entries(districts).sort(([a], [b]) => a.localeCompare(b))),
+  labels: Object.fromEntries(Object.entries(labels).sort(([a], [b]) => a.localeCompare(b))),
   valley,
+  valleyLabels,
 };
 writeFileSync(OUT, `${JSON.stringify(data, null, 1)}\n`);
 console.log(`${OUT}: ${Object.keys(districts).length} districts, ${JSON.stringify(data).length} bytes`);
