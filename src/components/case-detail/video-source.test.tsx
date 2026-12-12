@@ -56,6 +56,8 @@ describe("youtube helpers", () => {
     expect(youtubeId("https://youtu.be/NnrG40fNCOQ?si=x")).toBe("NnrG40fNCOQ");
     expect(youtubeId("https://m.youtube.com/shorts/YmGWm03IgPI")).toBe("YmGWm03IgPI");
     expect(youtubeId("https://www.youtube.com/watch?v=ujGcljSn_ww")).toBe("ujGcljSn_ww");
+    expect(youtubeId("https://www.youtube.com/watch?si=abc&v=ujGcljSn_ww")).toBe("ujGcljSn_ww");
+    expect(youtubeId("https://www.youtube.com/watch?v=ujGcljSn_wwXYZ")).toBeNull();
     expect(youtubeId("https://www.youtube.com/@TechTanka")).toBeNull();
     expect(youtubeId("javascript://youtube.com/watch?v=ujGcljSn_ww")).toBeNull();
     expect(youtubeId("https://evil.com/watch?v=ujGcljSn_ww")).toBeNull();
@@ -88,6 +90,27 @@ describe("evidenceVideo / buildEvidenceRow", () => {
   it("links the chip to the channel when the API knows its URL", () => {
     const row = buildEvidenceRow(tanka({ author: { name: "Tanka Dahal", url: "https://www.youtube.com/@TechTanka" } }), 0);
     expect(row.origin?.href).toBe("https://www.youtube.com/@TechTanka");
+  });
+
+  it("drops only the boilerplate: a real note on a video stays", () => {
+    const row = buildEvidenceRow(tanka(), 0);
+    expect(row.details).toEqual([]);
+    const noted = buildEvidenceRow({ ...tanka(), additional_details: "Interview with the CIB spokesperson at 12:00." }, 0);
+    expect(noted.details).toEqual(["Interview with the CIB spokesperson at 12:00."]);
+    const prime = buildEvidenceRow(
+      {
+        material_iri: "https://jawafdehi.org/material/social_media/p",
+        additional_details: "Prime Television YouTube, 2025-05-15",
+        material: {
+          display_name: "x",
+          material_type: "social_media",
+          urls: [{ link: "https://youtu.be/NnrG40fNCOQ", role: "RAW" }],
+          description: "Prime Television YouTube video published on 2025-05-15 covering the TERAMOCS case.",
+        },
+      },
+      0,
+    );
+    expect(prime.details).toEqual([]);
   });
 
   it("shows no channel name rather than guessing when the API has no author", () => {

@@ -141,7 +141,7 @@ export function DocumentSourceCard({ row, showGroup = false, onPreview }: Readon
         </div>
 
         <div className="min-w-0">
-          <div className={video ? "grid grid-cols-[8.25rem_minmax(0,1fr)] items-start gap-3 md:grid-cols-[11rem_minmax(0,1fr)]" : undefined}>
+          <div className={video ? "grid grid-cols-[8rem_1fr] items-start gap-3 md:grid-cols-[11rem_1fr]" : undefined}>
             {video ? (
               // Until play is pressed the page loads only YouTube's thumbnail
               // (i.ytimg.com): no iframe, no YouTube script, no cookies.

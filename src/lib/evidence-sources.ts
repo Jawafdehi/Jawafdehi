@@ -559,10 +559,11 @@ export function buildEvidenceRow(entry: EvidenceEntry, index: number): EvidenceR
     origin: video
       ? { ...fromKnown("youtube.com", material?.author?.url ?? undefined), account: material?.author?.name }
       : origin,
-    // A video's description and note are the English "Tanka Dahal, YouTube.
-    // Reference only …" boilerplate; the card says all of it (channel, the
-    // reference-only tag, the start time) in the page's language.
-    details: video ? [] : details,
+    // Drop a video's English boilerplate ("Tanka Dahal, YouTube. Reference
+    // only …", "Prime Television YouTube, 2025-05-15"): the card says it in
+    // the page's language (channel chip, reference-only tag, start time).
+    // Any other note stays.
+    details: video ? details.filter((d) => !/^[^.]+YouTube\b|^Reference only/.test(d)) : details,
     // The video's own link is the "watch on YouTube" button.
     actions,
     withheld: withheldState(material, actions),
