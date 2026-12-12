@@ -156,7 +156,7 @@ export function DocumentSourceCard({ row, showGroup = false, onPreview }: Readon
                 <img src={youtubePosterUrl(video.id)} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
                 <Play
                   aria-hidden="true"
-                  className="absolute inset-0 m-auto h-7 w-10 rounded-lg bg-[#e00] fill-current p-1.5 text-white"
+                  className="absolute inset-0 m-auto h-7 w-10 rounded-lg bg-[#e00] p-1.5 fill-current text-white"
                 />
               </button>
             ) : null}
@@ -175,7 +175,7 @@ export function DocumentSourceCard({ row, showGroup = false, onPreview }: Readon
                 )}
               </h3>
 
-              {showGroup || row.origin || details || video ? (
+              {showGroup || row.origin || details ? (
                 <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] leading-5 text-muted-foreground">
                   {showGroup ? (
                     <span className="rounded-full bg-muted px-2 py-0.5 text-[11.5px] text-primary">

@@ -563,7 +563,7 @@ export function buildEvidenceRow(entry: EvidenceEntry, index: number): EvidenceR
     // only …", "Prime Television YouTube, 2025-05-15"): the card says it in
     // the page's language (channel chip, reference-only tag, start time).
     // Any other note stays.
-    details: video ? details.filter((d) => !/^[^.]+YouTube\b|^Reference only/.test(d)) : details,
+    details: video ? details.filter((d) => !/^(Reference only|[^.,]+,? YouTube( video|[,.]))/.test(d)) : details,
     // The video's own link is the "watch on YouTube" button.
     actions,
     withheld: withheldState(material, actions),

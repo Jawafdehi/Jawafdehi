@@ -95,8 +95,9 @@ describe("evidenceVideo / buildEvidenceRow", () => {
   it("drops only the boilerplate: a real note on a video stays", () => {
     const row = buildEvidenceRow(tanka(), 0);
     expect(row.details).toEqual([]);
-    const noted = buildEvidenceRow({ ...tanka(), additional_details: "Interview with the CIB spokesperson at 12:00." }, 0);
-    expect(noted.details).toEqual(["Interview with the CIB spokesperson at 12:00."]);
+    for (const note of ["Interview with the CIB spokesperson at 12:00.", "Interview on YouTube with the CIB spokesperson."]) {
+      expect(buildEvidenceRow({ ...tanka(), additional_details: note }, 0).details).toEqual([note]);
+    }
     const prime = buildEvidenceRow(
       {
         material_iri: "https://jawafdehi.org/material/social_media/p",
