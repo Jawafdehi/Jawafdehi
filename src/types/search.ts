@@ -60,6 +60,10 @@ export interface ArchiveSearchParams {
   // API at index time (cases.search_index.case_origin / case_stage).
   case_origin?: string[];
   case_stage?: string[];
+  // Cases-only SCOPE (never a facet): the kind of field office a case is linked
+  // to, derived by the API from its bound organizations' names. The /browse
+  // office hubs send it; an API that predates it ignores it.
+  office_type?: string[];
   // Case-list lifecycle facet. API param is `status`; OpenSearch field is `case_status`.
   status?: string[];
   // Court-case location facets. They are meaningful only for court records, so
@@ -227,6 +231,14 @@ export interface SearchResultExtra {
   case_subject?: string;
   court_name?: string;
   claimed_amount_npr?: number;
+  // Case-only: the court registration date (AD), served for every case hit.
+  proceedings_started_on?: string | null;
+  // Case-only: the office kinds the case is linked to (the office_type scope).
+  // Absent on an API that predates the scope, which is how a hub tells that
+  // the scope was silently ignored.
+  office_type?: string[];
+  // Subject geography: the districts a record is about (title-case API names).
+  district?: string[];
   // Entity-only: the record's picture (schema.org image/logo), once the indexer
   // carries it. Until then the card fetches the record for persons and
   // organisations — see EntityResultCard.

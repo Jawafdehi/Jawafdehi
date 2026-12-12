@@ -16,7 +16,8 @@ import { fileURLToPath } from 'url';
 import { buildAuthHeaders } from './build-auth.ts';
 import { fetchWithRetry } from './build-fetch.ts';
 import type { ArticleListItem, WagtailListResponse } from './cms-types.ts';
-import { newsUrls, sitePageUrls, urlsetXml, type SitemapUrl } from './sitemap-xml.ts';
+import { hubUrls, newsUrls, sitePageUrls, urlsetXml, type SitemapUrl } from './sitemap-xml.ts';
+import { OFFICES, hubFilter, listedHubs, scopeApplied, type FacetCount } from '../src/lib/browse-hubs.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
@@ -64,6 +65,35 @@ async function fetchAllArticles(): Promise<ArticleListItem[]> {
   return all;
 }
 
+interface SearchSlice {
+  count: number;
+  facets?: { tags?: FacetCount[]; district?: FacetCount[] };
+  results: { extra?: { office_type?: string[] } }[];
+}
+
+async function searchCases(params: Record<string, string[]>): Promise<SearchSlice> {
+  const url = new URL(`${API_BASE}/search/`);
+  url.searchParams.set('type', 'case');
+  url.searchParams.set('page_size', '1');
+  for (const [key, values] of Object.entries(params)) for (const v of values) url.searchParams.append(key, v);
+  const res = await fetchWithTimeout(url.toString());
+  if (!res.ok) throw new Error(`search API error ${res.status}`);
+  return res.json();
+}
+
+/** The hubs worth a sitemap entry, from the same counts /browse/ lists. */
+async function fetchHubs() {
+  const ids = Object.keys(OFFICES);
+  const [all, ...offices] = await Promise.all([
+    searchCases({}),
+    ...ids.map((id) => searchCases(hubFilter({ kind: 'office', id }))),
+  ]);
+  const officeCounts = Object.fromEntries(
+    ids.map((id, i) => [id, scopeApplied({ kind: 'office', id }, offices[i]) ? offices[i].count : 0]),
+  );
+  return listedHubs(all.facets ?? {}, officeCounts);
+}
+
 async function main() {
   // A reachable CMS is a hard requirement: a sitemap that silently omits every
   // update would hide a whole section from search engines while the build stays
@@ -84,7 +114,18 @@ async function main() {
 
   // Not dist/sitemap.xml: a file there would be served by the assets binding
   // ahead of the Worker and hide the API's index (assets answer first).
-  await writeSitemap('sitemap-site.xml', sitePageUrls());
+  // The case hubs (/browse/…). Fatal like the CMS fetch: a sitemap that
+  // silently drops every hub hides the crawl path they exist to be.
+  let hubs: Awaited<ReturnType<typeof fetchHubs>> = [];
+  try {
+    hubs = await fetchHubs();
+    console.log(`[sitemap] ${hubs.length} case hubs`);
+  } catch (err) {
+    console.error('[sitemap] FATAL: could not list the case hubs from the search API.', err);
+    process.exit(1);
+  }
+
+  await writeSitemap('sitemap-site.xml', [...sitePageUrls(), ...hubUrls(hubs)]);
   await writeSitemap('sitemap-news.xml', newsUrls(articles));
 }
 

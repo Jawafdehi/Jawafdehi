@@ -96,6 +96,8 @@ const CourtCaseProfile = lazy(() => import("./pages/CourtCaseProfile"));
 // /series/:slug is edge-rendered, not pre-rendered, so lazy is free: the
 // Worker's renderToReadableStream waits for the chunk, as for /material/*.
 const SeriesDetail = lazy(() => import("./pages/SeriesDetail"));
+// /browse/* (case hubs) is edge-rendered, not pre-rendered, so lazy like /series.
+const BrowseHub = lazy(() => import("./pages/BrowseHub"));
 const UpdatePreview = lazy(() => import("./pages/UpdatePreview"));
 const EmbedCaseCard = lazy(() => import("./pages/EmbedCaseCard"));
 const NewsletterUnsubscribe = lazy(() => import("./pages/NewsletterUnsubscribe"));
@@ -150,6 +152,8 @@ export const ROUTE_ELEMENTS: Record<RoutePath, ReactElement> = {
   "/material/*": <MaterialProfile />,
   "/courtcase/*": <CourtCaseProfile />,
   "/series/:slug": <SeriesDetail />,
+  "/browse": <BrowseHub />,
+  "/browse/:kind/:id": <BrowseHub />,
   "/feedback": <Feedback />,
   "/report": <ReportCase />,
   "/openhouse": <OpenHouse />,
