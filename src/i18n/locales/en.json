@@ -3348,7 +3348,11 @@
     "pending": "Not yet public",
     "pdfPending": "PDF pending",
     "pendingExplain": "Jawafdehi holds the original; it will be published here once private details are removed.",
-    "legend": "PDF and Text are copies with private details (phone, citizenship and account numbers) removed. Not yet public: Jawafdehi holds the original and will publish it here once private details are removed."
+    "legend": "PDF and Text are copies with private details (phone, citizenship and account numbers) removed. Not yet public: Jawafdehi holds the original and will publish it here once private details are removed.",
+    "video": {
+      "referenceOnly": "Reference only",
+      "from": "from {{time}}"
+    }
   },
   "series": {
     "kicker": "Case series",
