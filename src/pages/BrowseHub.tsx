@@ -247,7 +247,21 @@ function BrowseIndex() {
 
         <div className="mt-8 grid gap-4 md:grid-cols-3">
           {groups.map((kind) => (
-            <a key={kind} href={`#browse-${kind}`} className={card}>
+            // A full path, not "#browse-…": index.html's <base href="/"> resolves a
+            // bare fragment against "/", which is the homepage. The click scrolls in
+            // place; without JS the href still lands on the section.
+            <a
+              key={kind}
+              href={`/browse/#browse-${kind}`}
+              className={card}
+              onClick={(e) => {
+                const target = document.getElementById(`browse-${kind}`);
+                if (!target || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                e.preventDefault();
+                target.scrollIntoView({ behavior: "smooth", block: "start" });
+                window.history.replaceState(window.history.state, "", `/browse/#browse-${kind}`);
+              }}
+            >
               <h2 className="text-lg text-primary">{t(`browse.index.${kind}`)}</h2>
               <p className="mt-2 text-[15px] leading-6 text-muted-foreground">{t(`browse.index.${kind}Lead`)}</p>
               <ol className="mt-4 divide-y divide-border text-[15px]">
