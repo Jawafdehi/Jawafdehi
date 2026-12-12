@@ -50,13 +50,13 @@ function routeElements(): Map<string, string> {
   return found;
 }
 
-/** `import Name from "…"` and `const Name = lazy(() => import("…"))`. */
+/** `import Name from "…"` and `const Name = lazy(lazyChunk(() => import("…"), …))`. */
 function importedModules(source: string): Map<string, string> {
   const map = new Map<string, string>();
   for (const m of source.matchAll(/import\s+(\w+)\s+from\s+["']([^"']+)["']/g)) {
     map.set(m[1], m[2]);
   }
-  for (const m of source.matchAll(/const\s+(\w+)\s*=\s*lazy\(\(\)\s*=>\s*import\(["']([^"']+)["']\)\)/g)) {
+  for (const m of source.matchAll(/const\s+(\w+)\s*=\s*lazy\((?:lazyChunk\()?\(\)\s*=>\s*import\(["']([^"']+)["']\)/g)) {
     map.set(m[1], m[2]);
   }
   return map;
