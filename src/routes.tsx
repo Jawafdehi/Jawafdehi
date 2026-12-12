@@ -2,6 +2,7 @@ import { lazy, type ReactElement } from "react";
 import { Route, Navigate } from "react-router-dom";
 import { ClientOnly } from "@/components/ClientOnly";
 import { PortalRedirect } from "@/components/PortalRedirect";
+import { lazyChunk } from "@/lib/chunk-reload";
 import { SITE_ROUTES, type RouteChrome, type RoutePath } from "@/data/site-routes";
 
 // Eagerly imported pages.
@@ -85,26 +86,26 @@ import DataQuality from "./pages/DataQuality";
 
 // Lazily imported pages. These routes are not pre-rendered, so client-side code
 // splitting costs nothing at SEO/first-paint time and shrinks the entry chunk.
-const VolunteerApply = lazy(() => import("./pages/VolunteerApply"));
+const VolunteerApply = lazy(lazyChunk(() => import("./pages/VolunteerApply"), (m) => m.default));
 // /author/:slug is NOT pre-rendered (scripts/pre-render.ts emits the static
 // routes, the case browse pages and the update slugs — no author pages), so per
 // the split policy above it is safe and free to lazy-load. It was eager by
 // association with the other detail pages.
-const AuthorProfile = lazy(() => import("./pages/AuthorProfile"));
-const MaterialProfile = lazy(() => import("./pages/MaterialProfile"));
-const CourtCaseProfile = lazy(() => import("./pages/CourtCaseProfile"));
+const AuthorProfile = lazy(lazyChunk(() => import("./pages/AuthorProfile"), (m) => m.default));
+const MaterialProfile = lazy(lazyChunk(() => import("./pages/MaterialProfile"), (m) => m.default));
+const CourtCaseProfile = lazy(lazyChunk(() => import("./pages/CourtCaseProfile"), (m) => m.default));
 // /series/:slug is edge-rendered, not pre-rendered, so lazy is free: the
 // Worker's renderToReadableStream waits for the chunk, as for /material/*.
-const SeriesDetail = lazy(() => import("./pages/SeriesDetail"));
+const SeriesDetail = lazy(lazyChunk(() => import("./pages/SeriesDetail"), (m) => m.default));
 // /browse/* (case hubs) is edge-rendered, not pre-rendered, so lazy like /series.
-const BrowseHub = lazy(() => import("./pages/BrowseHub"));
-const UpdatePreview = lazy(() => import("./pages/UpdatePreview"));
-const EmbedCaseCard = lazy(() => import("./pages/EmbedCaseCard"));
-const NewsletterUnsubscribe = lazy(() => import("./pages/NewsletterUnsubscribe"));
-const NewsletterConfirmed = lazy(() => import("./pages/NewsletterConfirmed"));
+const BrowseHub = lazy(lazyChunk(() => import("./pages/BrowseHub"), (m) => m.default));
+const UpdatePreview = lazy(lazyChunk(() => import("./pages/UpdatePreview"), (m) => m.default));
+const EmbedCaseCard = lazy(lazyChunk(() => import("./pages/EmbedCaseCard"), (m) => m.default));
+const NewsletterUnsubscribe = lazy(lazyChunk(() => import("./pages/NewsletterUnsubscribe"), (m) => m.default));
+const NewsletterConfirmed = lazy(lazyChunk(() => import("./pages/NewsletterConfirmed"), (m) => m.default));
 // Public consultation on draft laws: client-rendered, so lazy (see the split
 // policy). One boundary for every /consultations route; see ConsultationsPage.
-const ConsultationsPage = lazy(() => import("./pages/ConsultationsPage"));
+const ConsultationsPage = lazy(lazyChunk(() => import("./pages/ConsultationsPage"), (m) => m.default));
 
 // The /admin/* subtree — admin CRUD forms and casework pages — lives behind this
 // single lazy boundary. /admin is auth-gated and never pre-rendered, so none of it
@@ -121,7 +122,7 @@ const ConsultationsPage = lazy(() => import("./pages/ConsultationsPage"));
 // Deferring it means splitting `services/oidc.ts` into a thin token reader plus a
 // lazily-imported UserManager, and checking localStorage for a session before
 // loading the library at all — see docs/testing/bundle-and-code-splitting.md.
-const AdminApp = lazy(() => import("./AdminApp"));
+const AdminApp = lazy(lazyChunk(() => import("./AdminApp"), (m) => m.default));
 
 // What to render for each path in SITE_ROUTES.
 //

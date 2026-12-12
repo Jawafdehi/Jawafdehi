@@ -1,4 +1,5 @@
 import { lazy, type ComponentType } from "react";
+import { lazyChunk } from "@/lib/chunk-reload";
 
 /**
  * The legal texts, kept off the critical path.
@@ -19,10 +20,10 @@ export type LegalBodyName = "PrivacyEn" | "PrivacyNe" | "TermsEn" | "TermsNe";
 type Bodies = Record<LegalBodyName, ComponentType>;
 
 const lazyBodies: Bodies = {
-  PrivacyEn: lazy(() => import("./PrivacyEn").then((m) => ({ default: m.PrivacyEn }))),
-  PrivacyNe: lazy(() => import("./PrivacyNe").then((m) => ({ default: m.PrivacyNe }))),
-  TermsEn: lazy(() => import("./TermsEn").then((m) => ({ default: m.TermsEn }))),
-  TermsNe: lazy(() => import("./TermsNe").then((m) => ({ default: m.TermsNe }))),
+  PrivacyEn: lazy(lazyChunk(() => import("./PrivacyEn"), (m) => m.PrivacyEn)),
+  PrivacyNe: lazy(lazyChunk(() => import("./PrivacyNe"), (m) => m.PrivacyNe)),
+  TermsEn: lazy(lazyChunk(() => import("./TermsEn"), (m) => m.TermsEn)),
+  TermsNe: lazy(lazyChunk(() => import("./TermsNe"), (m) => m.TermsNe)),
 };
 
 let eagerBodies: Partial<Bodies> = {};
