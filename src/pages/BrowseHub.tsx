@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router-dom";
 
 import { CaseCard } from "@/components/CaseCard";
+import { DistrictMapPage } from "@/components/browse/DistrictMapPage";
+import { NepalDistrictMiniMap } from "@/components/browse/NepalDistrictMap";
 import { Seo } from "@/components/Seo";
 import { CaseDisclaimerBanner } from "@/components/case-detail/case-disclaimer-banner";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -42,6 +44,7 @@ const BrowseHub = () => {
   const { pathname, search } = useLocation();
   const parsed = parseBrowsePath(pathname, search);
   if (parsed === "index") return <BrowseIndex />;
+  if (parsed === "district-map") return <DistrictMapPage />;
   if (parsed === null) return <HubMissing />;
   return <HubPage hub={parsed} />;
 };
@@ -97,7 +100,8 @@ function HubPage({ hub }: Readonly<{ hub: Hub }>) {
   const label = hubLabel(hub, language);
   const n = formatCount(summary.data.newest.count, undefined, language);
   const title = t(`browse.title.${hub.kind}`, { label });
-  const pageTitle = hub.page > 1 ? t("browse.pageTitle", { title, page: formatCount(hub.page, undefined, language) }) : title;
+  const pageTitle =
+    hub.page > 1 ? t("browse.pageTitle", { title, page: formatCount(hub.page, undefined, language) }) : title;
   const facts = hubIntroFacts(hub, summary.data.newest, summary.data.oldest);
   const bs = (iso: string) => formatDateForLanguage(iso, "PP", null, language).primary;
   const sentences = [
@@ -120,6 +124,7 @@ function HubPage({ hub }: Readonly<{ hub: Hub }>) {
             items={[
               { label: t("nav.home"), to: "/" },
               { label: t("browse.kicker"), to: "/browse/" },
+              ...(hub.kind === "district" ? [{ label: t("browse.index.district"), to: hubPath("district-map") }] : []),
               { label },
             ]}
           />
@@ -141,6 +146,13 @@ function HubPage({ hub }: Readonly<{ hub: Hub }>) {
               </FactRow>
             ) : null}
             {hub.kind === "office" ? <p className="text-[15px]">{t("browse.officeRule", { label })}</p> : null}
+            {hub.kind === "district" ? (
+              <p className="text-[15px]">
+                <Link className={link} to={`${hubPath("district-map")}?d=${encodeURIComponent(hub.id)}`}>
+                  {t("browse.mapPage.seeOnMap", { label })} →
+                </Link>
+              </p>
+            ) : null}
           </div>
           <div className="mt-6">
             <CaseDisclaimerBanner>{t("footer.disclaimer")}</CaseDisclaimerBanner>
@@ -213,7 +225,12 @@ function BrowseIndex() {
   }
   if (isError || !data) return <HubMissing failed />;
   const hubs = listedHubs(data.facets, data.officeCounts);
-  const groups: HubKind[] = ["office", "charge", "district"];
+  // The district lists live on the map page (/browse/district/); the index
+  // keeps the office and charge lists, and a card that leads to the map.
+  const groups: Exclude<HubKind, "district">[] = ["office", "charge"];
+  const lists = (kind: HubKind) => hubs.filter((h) => h.kind === kind);
+  const card =
+    "flex flex-col rounded-xl border border-border p-5 transition-colors hover:border-primary/40 hover:bg-primary/[0.03]";
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -227,19 +244,76 @@ function BrowseIndex() {
         <PageBreadcrumb items={[{ label: t("nav.home"), to: "/" }, { label: t("browse.kicker") }]} />
         <h1 className="font-home-display mt-6 text-[2rem] text-primary sm:text-[2.5rem]">{t("browse.index.title")}</h1>
         <p className="mt-4 max-w-3xl text-[17px] leading-8 text-muted-foreground">{t("browse.index.description")}</p>
+
+        <div className="mt-8 grid gap-4 md:grid-cols-3">
+          {groups.map((kind) => (
+            // A full path, not "#browse-…": index.html's <base href="/"> resolves a
+            // bare fragment against "/", which is the homepage. The click scrolls in
+            // place; without JS the href still lands on the section.
+            <a
+              key={kind}
+              href={`/browse/#browse-${kind}`}
+              className={card}
+              onClick={(e) => {
+                const target = document.getElementById(`browse-${kind}`);
+                if (!target || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                e.preventDefault();
+                target.scrollIntoView({ behavior: "smooth", block: "start" });
+                window.history.replaceState(window.history.state, "", `/browse/#browse-${kind}`);
+              }}
+            >
+              <h2 className="text-lg text-primary">{t(`browse.index.${kind}`)}</h2>
+              <p className="mt-2 text-[15px] leading-6 text-muted-foreground">{t(`browse.index.${kind}Lead`)}</p>
+              <ol className="mt-4 divide-y divide-border text-[15px]">
+                {lists(kind)
+                  .slice(0, 3)
+                  .map((h) => (
+                    <li key={h.id} className="flex items-baseline justify-between gap-3 py-2">
+                      <span className="text-foreground">{hubLabel(h, language)}</span>
+                      <span className="tabular-nums text-muted-foreground">
+                        {formatCount(h.count, undefined, language)}
+                      </span>
+                    </li>
+                  ))}
+              </ol>
+              <p className="mt-auto pt-4 text-[14px] font-medium text-primary">
+                {t("browse.index.lists", { n: formatCount(lists(kind).length, undefined, language) })} ·{" "}
+                {t("browse.index.seeLists")} ↓
+              </p>
+            </a>
+          ))}
+          <Link to={hubPath("district-map")} className={`${card} md:row-span-1`}>
+            <h2 className="text-lg text-primary">{t("browse.index.district")}</h2>
+            <p className="mt-2 text-[15px] leading-6 text-muted-foreground">{t("browse.index.districtLead")}</p>
+            <div className="mt-3">
+              <NepalDistrictMiniMap facets={data.facets?.district ?? []} />
+            </div>
+            <p className="mt-auto pt-4 text-[14px] font-medium text-primary">{t("browse.index.openMap")} →</p>
+          </Link>
+        </div>
+
         {groups.map((kind) => {
-          const rows = hubs.filter((h) => h.kind === kind);
+          const rows = lists(kind);
           if (!rows.length) return null;
           return (
-            <section key={kind} aria-labelledby={`browse-${kind}`} className="mt-10">
-              <h2 id={`browse-${kind}`} className="text-xl text-primary">
+            <section
+              key={kind}
+              id={`browse-${kind}`}
+              aria-labelledby={`browse-${kind}-heading`}
+              className="mt-12 scroll-mt-24"
+            >
+              <h2 id={`browse-${kind}-heading`} className="text-xl text-primary">
                 {t(`browse.index.${kind}`)}
               </h2>
               <ul className="mt-4 flex flex-wrap gap-2">
                 {rows.map((h) => (
                   <li key={h.id}>
-                    <Link className={`${chip} inline-flex min-h-9 items-center hover:bg-primary/[0.08]`} to={hubPath({ ...h, page: 1 })}>
-                      {hubLabel(h, language)} · {t("browse.index.count", { n: formatCount(h.count, undefined, language) })}
+                    <Link
+                      className={`${chip} inline-flex min-h-9 items-center hover:bg-primary/[0.08]`}
+                      to={hubPath({ ...h, page: 1 })}
+                    >
+                      {hubLabel(h, language)} ·{" "}
+                      {t("browse.index.count", { n: formatCount(h.count, undefined, language) })}
                     </Link>
                   </li>
                 ))}

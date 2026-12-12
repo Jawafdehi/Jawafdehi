@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
-import { render } from "@testing-library/react";
+import { render as rtlRender, screen } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { MemoryRouter } from "react-router-dom";
 
 vi.mock("react-i18next", () => {
   const translation = { t: (key: string) => key, i18n: { language: "en" } };
@@ -8,6 +10,9 @@ vi.mock("react-i18next", () => {
 vi.mock("@/components/home/hero-search-typeahead", () => ({ HeroSearchTypeahead: () => null }));
 
 import { Hero } from "./hero";
+
+// The hero's what's-new pill is a router <Link>.
+const render = (ui: ReactElement) => rtlRender(<MemoryRouter>{ui}</MemoryRouter>);
 
 describe("Hero: the page of record", () => {
   it("gives phones a short strip over the eyebrow and desktops the full column, both decorative", () => {
@@ -18,9 +23,11 @@ describe("Hero: the page of record", () => {
     expect(records).toHaveLength(2);
     const [phone, desktop] = records;
 
-    // Phone strip: hidden from lg up, above the eyebrow, six rows, with the scan.
+    // Phone strip: hidden from lg up, above the what's-new pill and then the
+    // eyebrow, six rows, with the scan.
     expect(phone.className).toContain("lg:hidden");
-    expect(phone.nextElementSibling?.textContent).toBe("home.hero.eyebrow");
+    expect(phone.nextElementSibling?.querySelector('a[href="/browse/district/"]')).toBeTruthy();
+    expect(phone.nextElementSibling?.nextElementSibling?.textContent).toBe("home.hero.eyebrow");
     expect(phone.querySelectorAll(":scope > div")).toHaveLength(6);
     expect(phone.querySelector(".record-scan")).toBeTruthy();
 
@@ -39,5 +46,14 @@ describe("Hero: the page of record", () => {
     );
     expect(delays).toEqual([...delays].sort((a, b) => a - b));
     expect(new Set(delays).size).toBe(delays.length);
+  });
+});
+
+describe("Hero: what's new", () => {
+  it("links the New pill to the district map", () => {
+    render(<Hero />);
+    const pill = screen.getByRole("link", { name: /home\.whatsNew\.text/ });
+    expect(pill.getAttribute("href")).toBe("/browse/district/");
+    expect(pill.textContent).toContain("home.whatsNew.badge");
   });
 });

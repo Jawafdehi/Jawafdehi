@@ -142,8 +142,21 @@ describe("SSR of a case hub", () => {
     // other offices' scope: they are left out rather than shown with 60 cases.
     expect(html).not.toContain('href="/browse/office/land-revenue/"');
     expect(html).toContain('href="/browse/charge/bribery/"');
-    expect(html).toContain('href="/browse/district/kathmandu/"');
-    expect(html).not.toContain('href="/browse/district/parsa/"'); // 2 cases: below the floor
+    // The district lists moved to the map page; the index links to the map.
+    expect(html).toContain('href="/browse/district/"');
+    expect(html).not.toContain('href="/browse/district/kathmandu/"');
     expect(helmetContext.helmet?.link?.toString()).toContain('href="https://jawafdehi.org/browse/"');
+  });
+
+  it("renders the district map with a link to every district hub, from the index's query", async () => {
+    const { html, prefetch, helmetContext } = await renderHub("/browse/district/?d=kathmandu");
+    expect(prefetch.failed).toEqual([]);
+    expect(html).toContain('href="/browse/district/kathmandu/"');
+    expect(html).toContain('href="/browse/district/rupandehi/"');
+    expect(html).not.toContain('href="/browse/district/parsa/"'); // 2 cases: below the floor
+    // ?d= opens the panel only after hydration, so the edge copy is one page.
+    expect(html).not.toContain('aria-current="true"');
+    expect(helmetContext.helmet?.link?.toString()).toContain('href="https://jawafdehi.org/browse/district/"');
+    expect(helmetContext.helmet?.meta?.toString()).toContain("/assets/og/district-map.jpg");
   });
 });

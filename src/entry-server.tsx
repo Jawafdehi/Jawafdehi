@@ -268,7 +268,8 @@ async function prefetch(
   {
     const parsed = new URL(url, 'https://jawafdehi.org');
     const hub = parseBrowsePath(parsed.pathname, parsed.search);
-    if (hub === 'index') {
+    // The index and the district map share one query: the archive-wide facets.
+    if (hub === 'index' || hub === 'district-map') {
       await queryClient.prefetchQuery({ ...hubIndexQuery(), ...transientRetry });
       return;
     }

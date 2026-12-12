@@ -6,7 +6,13 @@
     "office": "By office",
     "charge": "By charge",
     "district": "By district",
-    "count": "{{n}} cases"
+    "count": "{{n}} cases",
+    "lists": "{{n}} lists",
+    "officeLead": "Cases linked to each kind of government office.",
+    "chargeLead": "Cases grouped by the charge brought.",
+    "districtLead": "A map of Nepal shaded by the number of cases in each district.",
+    "openMap": "Open the map",
+    "seeLists": "See the lists"
   },
   "title": {
     "office": "Cases linked to a {{label}}",
@@ -32,5 +38,30 @@
   "failed": {
     "title": "The list did not load",
     "line": "Please try again in a moment."
+  },
+  "map": {
+    "label": "Map of Nepal's 77 districts, shaded by the number of published cases linked to each",
+    "legend": "Published cases linked to the district",
+    "none": "No cases",
+    "valley": "Kathmandu valley",
+    "note": "A case can be linked to more than one district, so the district figures add up to more than the number of cases. Each shade holds about the same number of districts, so the steps are not equal in size."
+  },
+  "mapPage": {
+    "title": "Cases by district: a map of Nepal",
+    "description": "A map of Nepal's 77 districts, shaded by the number of published corruption cases linked to each. Open any district for its numbers and its list of cases.",
+    "intro": "{{cases}} published cases are linked to {{districts}} of Nepal's 77 districts. Select a district on the map to see its numbers and open its list of cases.",
+    "pick": "Select a district on the map to see its numbers.",
+    "mostCases": "Most cases",
+    "casesLinked": "published cases linked to this district",
+    "rank": "Ranks {{rank}} of {{of}} districts by number of cases",
+    "seeCases": "See all {{n}} cases",
+    "noList": "With fewer than 3 cases, this district has no list of its own yet. Search finds them.",
+    "search": "Search this district's cases",
+    "close": "Close",
+    "share": "Share this map",
+    "shareThis": "Share the map open on {{label}}",
+    "shareDistrict": "{{label}} district: {{n}} published cases (map of Nepal)",
+    "allDistricts": "Every district's list",
+    "seeOnMap": "See {{label}} on the map of Nepal"
   }
 }

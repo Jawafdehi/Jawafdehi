@@ -100,6 +100,7 @@ export function hubUrls(hubs: readonly { kind: HubKind; id: string }[]): Sitemap
   if (hubs.length === 0) return [];
   return [
     { path: hubPath('index'), priority: HUB_PRIORITY },
+    { path: hubPath('district-map'), priority: HUB_PRIORITY },
     ...hubs.map((h) => ({ path: hubPath({ ...h, page: 1 }), priority: HUB_PRIORITY })),
   ];
 }

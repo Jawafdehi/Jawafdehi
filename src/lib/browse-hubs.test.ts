@@ -22,6 +22,8 @@ describe("parseBrowsePath", () => {
     ["/browse/", "", "index"],
     ["/browse", "", "index"],
     ["/browse/", "?page=1", "index"],
+    ["/browse/district/", "", "district-map"],
+    ["/browse/district", "?d=kathmandu", "district-map"],
     ["/browse/office/survey/", "", { kind: "office", id: "survey", page: 1 }],
     ["/browse/charge/bribery/", "?page=3", { kind: "charge", id: "bribery", page: 3 }],
     ["/browse/district/kathmandu/", "?utm_source=fb", { kind: "district", id: "kathmandu", page: 1 }],
@@ -36,6 +38,8 @@ describe("parseBrowsePath", () => {
     ["/browse/district/atlantis/", ""],
     ["/browse/district/Kathmandu/", ""], // ids are lower-case
     ["/browse/office/", ""],
+    ["/browse/charge/", ""], // only districts have a map
+    ["/browse/district/", "?page=2"],
     ["/browse/office/survey/extra/", ""],
     ["/browse/charge/bribery/", "?page=0"],
     ["/browse/charge/bribery/", "?page=2&page=3"],
@@ -50,6 +54,7 @@ describe("parseBrowsePath", () => {
 describe("hubPath", () => {
   it("is slash-terminated and carries ?page= from page 2", () => {
     expect(hubPath("index")).toBe("/browse/");
+    expect(hubPath("district-map")).toBe("/browse/district/");
     expect(hubPath({ kind: "office", id: "land-revenue", page: 1 })).toBe("/browse/office/land-revenue/");
     expect(hubPath({ kind: "district", id: "kathmandu", page: 2 })).toBe("/browse/district/kathmandu/?page=2");
   });

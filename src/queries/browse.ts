@@ -74,7 +74,8 @@ export function hubIndexQuery() {
         // with every case: count it only when the hit proves the scope applied.
         officeCounts[id] = scopeApplied({ kind: "office", id }, offices[i]) ? offices[i].count : 0;
       });
-      return { facets: all.facets, officeCounts };
+      // total: the published-case count, for the district map's intro.
+      return { facets: all.facets, officeCounts, total: all.count };
     },
   };
 }

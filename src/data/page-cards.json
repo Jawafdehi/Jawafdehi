@@ -324,6 +324,17 @@
       "motif": {
         "kind": "none"
       }
+    },
+    {
+      "slug": "district-map",
+      "path": "browse/district",
+      "html": "scripts/social-cards/district-map.html",
+      "title": [
+        "Corruption cases, ",
+        "district by district",
+        ""
+      ],
+      "sub": "A map of Nepal’s 77 districts, shaded by the number of published cases."
     }
   ]
 }

@@ -18,6 +18,7 @@ import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 
 import { HeroSearchTypeahead } from "@/components/home/hero-search-typeahead";
+import { WhatsNew } from "@/components/home/whats-new";
 
 // The page of record: rows of blacked-out lines, every third ending in a
 // crimson bar, spread evenly over the height of the words beside them. Widths
@@ -72,6 +73,10 @@ export function Hero() {
             <RecordRow key={i} row={row} i={i} step={70} />
           ))}
           <RecordScan />
+        </div>
+        {/* What's new: one pill above the eyebrow (components/home/whats-new). */}
+        <div>
+          <WhatsNew />
         </div>
         {/* Upright and one step up from the eyebrow default, so the motto
             reads at a comfortable size on navy (--accent-on-dark is 4.6:1). */}

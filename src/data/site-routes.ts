@@ -376,6 +376,9 @@ export const SITE_ROUTES = [
   // (lib/browse-hubs.ts). Rendered at the edge like the /search listings, and
   // listed in dist/sitemap-site.xml by scripts/sitemap.ts.
   { path: "/browse", chrome: "app" },
+  // The district map (components/browse/DistrictMapPage), the shareable view
+  // of the district hubs. Rendered at the edge like /browse/.
+  { path: "/browse/district", chrome: "app" },
   { path: "/browse/:kind/:id", chrome: "app" },
   // The materials landing page. It carried no page
   // metadata until 2026-08-11, so it was filtered out of

@@ -152,7 +152,7 @@ describe("urlsetXml", () => {
 });
 
 describe("hubUrls", () => {
-  it("lists /browse/ and each hub's first page at its canonical URL, at 0.7", () => {
+  it("lists /browse/, the district map and each hub's first page at its canonical URL, at 0.7", () => {
     expect(
       hubUrls([
         { kind: "office", id: "land-revenue" },
@@ -160,6 +160,7 @@ describe("hubUrls", () => {
       ]),
     ).toEqual([
       { path: "/browse/", priority: "0.7" },
+      { path: "/browse/district/", priority: "0.7" },
       { path: "/browse/office/land-revenue/", priority: "0.7" },
       { path: "/browse/district/kathmandu/", priority: "0.7" },
     ]);

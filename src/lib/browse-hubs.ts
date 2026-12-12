@@ -106,12 +106,18 @@ export function hubLabel(hub: Pick<Hub, "kind" | "id">, language: string): strin
   return pick(DISTRICTS[districtName(hub.id) ?? ""] ?? { en: hub.id, ne: hub.id });
 }
 
+/** A /browse page that is not one hub's case list. */
+export type BrowsePage = "index" | "district-map";
+
 /**
- * What a /browse URL names: "index" for /browse/, a Hub, or null when it is not
- * a hub page at all (an unknown id, an extra parameter, a bad page number).
+ * What a /browse URL names: "index" for /browse/, "district-map" for the
+ * district map at /browse/district/, a Hub, or null when it is not a browse
+ * page at all (an unknown id, an extra parameter, a bad page number).
  * Shared by the Worker (whether to render, and under which URL) and the page.
+ * The map's own ?d= (the district it opens on) is read by the page after it
+ * hydrates; like utm_*, it does not change what the edge renders.
  */
-export function parseBrowsePath(pathname: string, search = ""): "index" | Hub | null {
+export function parseBrowsePath(pathname: string, search = ""): BrowsePage | Hub | null {
   const parts = pathname.replace(/\/+$/, "").split("/").slice(1);
   if (parts[0] !== "browse") return null;
   // Only ?page= changes what a hub shows. Anything else (utm_*, a stray ?q=)
@@ -120,6 +126,7 @@ export function parseBrowsePath(pathname: string, search = ""): "index" | Hub | 
   if (pages.length > 1 || (pages.length === 1 && !/^[1-9]\d{0,3}$/.test(pages[0]))) return null;
   const page = pages.length ? Number(pages[0]) : null;
   if (parts.length === 1) return page === null || page === 1 ? "index" : null;
+  if (parts.length === 2 && parts[1] === "district") return page === null || page === 1 ? "district-map" : null;
   if (parts.length !== 3) return null;
   const kind = parts[1] as HubKind;
   let id: string;
@@ -135,8 +142,9 @@ export function parseBrowsePath(pathname: string, search = ""): "index" | Hub | 
 }
 
 /** The one canonical URL for a hub page (slash-terminated, ?page= from 2). */
-export function hubPath(hub: "index" | Hub): string {
+export function hubPath(hub: BrowsePage | Hub): string {
   if (hub === "index") return "/browse/";
+  if (hub === "district-map") return "/browse/district/";
   const base = `/browse/${hub.kind}/${encodeURIComponent(hub.id)}/`;
   return hub.page > 1 ? `${base}?page=${hub.page}` : base;
 }
