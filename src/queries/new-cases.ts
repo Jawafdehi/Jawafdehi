@@ -1,6 +1,10 @@
 import {
   addDays,
   casesInWeek,
+  cutoffFor,
+  recentWeeks,
+  weeksToFetch,
+  WEEKS_PER_STEP,
   hasCaseBefore,
   nextPageNumber,
   PAGE_SIZE,
@@ -59,5 +63,22 @@ export function olderCasesQuery(cutoff: string) {
         hasCaseBefore(response, cutoff),
       ),
     staleTime: STALE_TIME,
+  };
+}
+
+/**
+ * Every query /new-cases makes on first load, given today's date in Nepal: one
+ * per week (the shown weeks plus the spare) and the "older weeks?" probe.
+ *
+ * Shared by the page and the edge prefetch (entry-server.tsx), so the server
+ * fills exactly the keys the page reads. A hand-copied key is how /cases once
+ * served every page as a skeleton (#440/#465).
+ */
+export function initialNewCasesQueries(today: string, weeks = WEEKS_PER_STEP) {
+  const fetched = recentWeeks(today, weeksToFetch(weeks));
+  return {
+    fetched,
+    weeks: fetched.map((week) => newCasesWeekQuery(week)),
+    older: olderCasesQuery(cutoffFor(today, weeksToFetch(weeks))),
   };
 }

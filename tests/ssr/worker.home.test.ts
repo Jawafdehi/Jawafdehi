@@ -196,3 +196,35 @@ describe('the homepage at the edge', () => {
     expect(render).not.toHaveBeenCalled();
   });
 });
+
+// /new-cases/ is served exactly like the homepage (SEO action 1): its weekly
+// list used to be fetched in the browser, so its HTML linked to no case.
+describe('/new-cases/ at the edge', () => {
+  it('renders /new-cases/ through EdgePages with the five-minute TTL', async () => {
+    const render = vi.spyOn(bundle, 'render').mockResolvedValue(homeRender() as never);
+    const env = makeEnv();
+    const { ctx, fetch } = makeCtx(env);
+
+    const res = await worker.fetch(new Request('https://jawafdehi.org/new-cases/?utm_source=x'), env as never, ctx as never);
+
+    expect((fetch.mock.calls[0][0] as Request).url).toBe('https://jawafdehi.org/new-cases/');
+    expect(render).toHaveBeenCalledWith('/new-cases/', undefined, { edge: true });
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain('href="/case/namuna-cooperative-fraud/"');
+    const inner = await makeCtx(env).edgePages.fetch(new Request('https://jawafdehi.org/new-cases/'));
+    expect(inner.headers.get('Cloudflare-CDN-Cache-Control')).toBe('max-age=300, stale-while-revalidate=3600, stale-if-error=604800');
+  });
+
+  it('falls back to the pre-rendered shell when the render fails', async () => {
+    vi.spyOn(bundle, 'render').mockRejectedValue(new Error('API down'));
+    const env = makeEnv();
+    env.ASSETS.fetch.mockImplementation(async () => new Response('<html>new-cases shell</html>', { status: 200 }));
+    const { ctx } = makeCtx(env);
+
+    const res = await worker.fetch(new Request('https://jawafdehi.org/new-cases/'), env as never, ctx as never);
+
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain('new-cases shell');
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+  });
+});

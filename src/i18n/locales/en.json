@@ -250,6 +250,12 @@
     "newCases": "New cases"
   },
   "home": {
+    "browse": {
+      "heading": "Browse the cases",
+      "newCases": "New cases, week by week",
+      "allCases": "All cases",
+      "byDistrict": "Cases by district"
+    },
     "bento": {
       "titleLead": "Nepal's judicial and governance record,",
       "titleRest": "in one open archive.",
@@ -804,6 +810,7 @@
     }
   },
   "caseDetail": {
+    "relatedCases": "Related cases",
     "backToCases": "Back to Cases",
     "severity": "Severity",
     "filed": "Filed",

@@ -59,6 +59,7 @@ import {
 } from './worker/edge-cache';
 import { renderEdgeHome, renderEdgeListing, renderEdgePage } from './worker/edge-render';
 import { crawlableListing, listingPath } from './src/lib/crawlable-listing';
+import { entityCasesPage } from './src/lib/entity-cases-page';
 import {
   API_ORIGIN,
   SITEMAP_BROWSER_CACHE_CONTROL,
@@ -1119,6 +1120,12 @@ const RECORD_UNAVAILABLE_RETRY_AFTER_SECONDS = 120;
 // Purge bodies are a list of at most 100 short tags.
 const MAX_PURGE_BODY_BYTES = 16 * 1024;
 
+// /new-cases/ is rendered at the edge exactly like the homepage: pre-rendered
+// at build time as the fallback, re-rendered every five minutes so its weekly
+// list (and its case links) are in the HTML and current. Only the canonical
+// slashed form; the assets binding still 307s the slashless one to it.
+const NEW_CASES_PATH = '/new-cases/';
+
 // Headers EdgePages sets for the cache or for the gateway, never for a browser.
 const EDGE_INTERNAL_HEADERS = ['Cache-Tag', 'Cloudflare-CDN-Cache-Control', 'X-Edge-SSR-Reason'];
 
@@ -1172,13 +1179,13 @@ async function handleListingRender(url: URL, env: Env, ctx?: WorkerContext): Pro
 // so the short TTL is the freshness mechanism. Anything else is a no-store
 // marker, so the cache keeps its last good copy and the gateway falls back to
 // the pre-rendered page.
-async function handleHomeRender(env: Env, ctx?: WorkerContext): Promise<Response> {
+async function handleHomeRender(env: Env, ctx?: WorkerContext, path = '/'): Promise<Response> {
   const outcome = await renderEdgeHome(edgeBundle, {
     apiTimeoutMs: positiveInt(env.EDGE_SSR_API_TIMEOUT_MS, DEFAULT_EDGE_API_TIMEOUT_MS),
     deadlineMs: positiveInt(env.EDGE_SSR_DEADLINE_MS, DEFAULT_EDGE_DEADLINE_MS),
     token: edgeApiTokenNoWait(env, ctx?.waitUntil ? (p) => ctx.waitUntil?.(p) : undefined),
     edgeSecret: env.EDGE_SSR_API_SECRET?.trim() || null,
-  });
+  }, path);
   if (outcome.kind === 'ok') {
     return new Response(outcome.html, {
       status: 200,
@@ -1192,7 +1199,7 @@ async function handleHomeRender(env: Env, ctx?: WorkerContext): Promise<Response
     });
   }
   const reason = 'reason' in outcome ? outcome.reason : outcome.kind;
-  console.warn('[edge-ssr] homepage not rendered', reason);
+  console.warn('[edge-ssr] page not rendered', path, reason);
   return edgeMarker(outcome.kind === 'timeout' ? 504 : 503, outcome.kind === 'timeout' ? 'timeout' : 'error', reason);
 }
 
@@ -1211,7 +1218,7 @@ async function handleEdgePageRequest(request: Request, env: Env, ctx?: WorkerCon
 
   // The homepage. The gateway forwards it without its query string, so this is
   // one cache entry however `/` was linked.
-  if (url.pathname === '/') return handleHomeRender(env, ctx);
+  if (url.pathname === '/' || url.pathname === NEW_CASES_PATH) return handleHomeRender(env, ctx, url.pathname);
 
   // A crawlable search listing. The inner request already carries the
   // normalised listingPath, so the cache keys one copy per (type, page).
@@ -1226,7 +1233,7 @@ async function handleEdgePageRequest(request: Request, env: Env, ctx?: WorkerCon
   // gate as handleMaterialMetaFallback, applied before it becomes an API path.
   if (!tail || (kind === 'material' && !isMaterialTail(tail))) return edgeMarker(404, 'not-found');
 
-  const outcome = await renderEdgePage(edgeBundle, kind, tail, normalizePath(url.pathname), {
+  const outcome = await renderEdgePage(edgeBundle, kind, tail, edgePagePath(url), {
     apiTimeoutMs: positiveInt(env.EDGE_SSR_API_TIMEOUT_MS, DEFAULT_EDGE_API_TIMEOUT_MS),
     deadlineMs: positiveInt(env.EDGE_SSR_DEADLINE_MS, DEFAULT_EDGE_DEADLINE_MS),
     // Never wait on a token mint: see edgeApiTokenNoWait.
@@ -1355,6 +1362,16 @@ async function handleCachePurge(request: Request, env: Env, ctx?: WorkerContext)
   return jsonResponse({ ok: true, purged: parsed.tags.length }, 200, 0);
 }
 
+// The one URL a record page is rendered and cached under: the path, plus
+// `?page=N` for page N ≥ 2 of an entity's case list (lib/entity-cases-page.ts).
+// Every other query string is dropped, so utm_* and the like share one entry.
+function edgePagePath(url: URL): string {
+  const path = normalizePath(url.pathname);
+  if (edgeKindForRoute(matchRoute(url.pathname)?.path) !== 'entity') return path;
+  const page = entityCasesPage(url.search);
+  return page > 1 ? `${path}?page=${page}` : path;
+}
+
 // The uncached side: hand a record page to EdgePages (through the cache), then
 // turn its verdict into what the reader gets. Returns null when the caller
 // should carry on to the meta-injection shell with `fallback` options.
@@ -1373,7 +1390,7 @@ async function serveEdgePage(
   // `redirect: 'manual'`: a `moved` verdict (a re-filed material, a superseded
   // case slug) is a 301 for the READER. Followed here, it was silently replaced
   // by a render of the target, served under the old URL as a 200 duplicate.
-  const inner = new Request(new URL(normalizePath(url.pathname), url.origin).toString(), {
+  const inner = new Request(new URL(edgePagePath(url), url.origin).toString(), {
     method: request.method === 'HEAD' ? 'HEAD' : 'GET',
     headers: { Accept: 'text/html' },
     redirect: 'manual',
@@ -1764,8 +1781,8 @@ export default {
     // On any failure the pre-rendered page still goes out, as a 200: unlike a
     // /search listing it is a complete, valid homepage, only older. no-store,
     // so neither a browser nor a CDN keeps the older copy.
-    if (path === '/' && edgeSsrEnabled(env) && (request.method === 'GET' || request.method === 'HEAD')) {
-      const inner = new Request(new URL('/', url.origin).toString(), {
+    if ((path === '/' || path === NEW_CASES_PATH) && edgeSsrEnabled(env) && (request.method === 'GET' || request.method === 'HEAD')) {
+      const inner = new Request(new URL(path, url.origin).toString(), {
         method: request.method,
         headers: { Accept: 'text/html' },
         redirect: 'manual',
@@ -1776,7 +1793,7 @@ export default {
           ? await ctx.exports.EdgePages.fetch(inner)
           : await handleEdgePageRequest(inner, env, ctx);
       } catch (err) {
-        console.warn('[edge-ssr] homepage call failed', String((err as Error)?.message ?? err));
+        console.warn('[edge-ssr] page call failed', path, String((err as Error)?.message ?? err));
       }
       if (res?.status === 200) {
         const response = new Response(res.body, res);

@@ -45,6 +45,10 @@ describe('wrangler.toml routes / and /search through the Worker', () => {
     expect(runWorkerFirst()).not.toContain('/*');
   });
 
+  it('runs the Worker first for /new-cases/, so its list is rendered at the edge', () => {
+    expect(runWorkerFirst()).toContain('/new-cases/');
+  });
+
   it('keeps every other asset off the Worker', () => {
     const patterns = runWorkerFirst();
     for (const path of ['/index.html', '/about/', '/assets/app.js', '/search-index.json', '/sitemap-site.xml', '/sitemap-news.xml']) {

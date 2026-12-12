@@ -19,7 +19,11 @@ import { readParams, readRecordType } from './utils/archive-search-params';
 import { getArticleBySlug, getArticles } from './services/cms-api';
 import { featuredCasesQuery } from './queries/home';
 import { blogPostsQuery } from './queries/blog';
-import { courtCaseIri, courtCaseRelatedCasesQuery, entityRelatedCasesQuery } from './queries/related-cases';
+import { caseRelatedCasesQuery, courtCaseIri, courtCaseRelatedCasesQuery, entityRelatedCasesQuery } from './queries/related-cases';
+import { entityCasesPage } from './lib/entity-cases-page';
+import { initialNewCasesQueries } from './queries/new-cases';
+import { nepalToday } from './lib/new-cases';
+import type { CaseDetail } from './types/jds';
 import { getAllPages } from './services/datalake-api';
 import { http } from './services/http';
 import { documentSourcesQuery } from './lib/document-sources';
@@ -187,6 +191,20 @@ async function prefetch(
     return;
   }
 
+  // /new-cases: the first weeks of the list, so the edge HTML carries real
+  // case links (it carried none: the list was fetched in the browser). The
+  // queries are the page's own (initialNewCasesQueries), keyed on today's date
+  // in Nepal, which the page computes the same way. Each week is required: a
+  // week that failed would render its error line and no links.
+  if (/^\/new-cases\/?(?:[?#]|$)/.test(url)) {
+    const initial = initialNewCasesQueries(nepalToday());
+    await Promise.all([
+      ...initial.weeks.map((query) => queryClient.prefetchQuery({ ...query, ...transientRetry })),
+      prefetchOptional(queryClient, initial.older),
+    ]);
+    return;
+  }
+
   // Updates/News list page, with or without the trailing slash (the canonical
   // form) or a ?filter=: an exact '/updates' missed '/updates/', which then
   // shipped skeletons and waited on the CMS in the browser.
@@ -264,6 +282,13 @@ async function prefetch(
       },
       ...transientRetry,
     });
+    // The "related cases" links (components/case-detail/case-related-cases.tsx).
+    // Optional: a failure leaves the block out, never the page. Only at the
+    // edge; the build renders no case pages.
+    const loaded = queryClient.getQueryData<CaseDetail>(['case', slug]);
+    if (options?.edge && loaded?.slug === slug) {
+      await prefetchOptional(queryClient, caseRelatedCasesQuery(loaded));
+    }
     return;
   }
 
@@ -329,6 +354,8 @@ async function prefetch(
   const entityRecordMatch = url.match(/^\/entity\/(.+?)\/?(?:[?#]|$)/);
   if (entityRecordMatch) {
     const tail = decodeURIComponent(entityRecordMatch[1]);
+    // The page of the case list the URL names; the key must match the page's.
+    const casesPage = entityCasesPage(new URL(url, 'https://jawafdehi.org').search);
 
     // Seeded by the caller from a batch lookup — see RenderSeed. setQueryData
     // leaves the query in `success`, which is exactly what reportPrefetch reads,
@@ -367,11 +394,11 @@ async function prefetch(
         },
         ...transientRetry,
       }),
-      prefetchOptional(queryClient, entityRelatedCasesQuery(impliedIri)),
+      prefetchOptional(queryClient, entityRelatedCasesQuery(impliedIri, casesPage)),
     ]);
     const record = queryClient.getQueryData<EntityRecordHead>(['entity-record', tail]);
     if (record && record['@id'] !== impliedIri) {
-      queryClient.removeQueries({ queryKey: ['entity-related-cases', impliedIri], exact: true });
+      queryClient.removeQueries({ queryKey: entityRelatedCasesQuery(impliedIri, casesPage).queryKey, exact: true });
     }
     return;
   }
