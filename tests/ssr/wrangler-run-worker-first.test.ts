@@ -49,6 +49,14 @@ describe('wrangler.toml routes / and /search through the Worker', () => {
     expect(runWorkerFirst()).toContain('/new-cases/');
   });
 
+  it.each(['/consultations', '/consultations/', '/consultations/mofa-nrn-amendment-2083/issues/'])(
+    'runs the Worker first for %s, which 301s to nrn.jawafdehi.org',
+    (path) => {
+      // The pages are pre-rendered; served from assets, they would never redirect.
+      expect(runWorkerFirst().some((p) => matches(p, path))).toBe(true);
+    },
+  );
+
   it('keeps every other asset off the Worker', () => {
     const patterns = runWorkerFirst();
     for (const path of ['/index.html', '/about/', '/assets/app.js', '/search-index.json', '/sitemap-site.xml', '/sitemap-news.xml']) {

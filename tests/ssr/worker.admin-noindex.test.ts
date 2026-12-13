@@ -112,7 +112,11 @@ describe('the admin panel is served but never indexed', () => {
   // through isNoindexPath. If a route is marked and the Worker stops honouring
   // it, this catches the drift at the table rather than per-path above.
   it('honours every route SITE_ROUTES marks noindex', async () => {
-    const marked = SITE_ROUTES.filter((r) => 'noindex' in r && r.noindex).map((r) => r.path);
+    // /consultations/* now 301s to nrn.jawafdehi.org before any page is served
+    // (worker.consultations-redirect.test.ts), so its noindex flag is never reached.
+    const marked = SITE_ROUTES.filter((r) => 'noindex' in r && r.noindex)
+      .map((r) => r.path)
+      .filter((p) => !p.startsWith('/consultations'));
     expect(marked).toContain('/admin/*');
     const sample: Record<string, string> = {
       '/admin/*': '/admin/login',
@@ -122,7 +126,6 @@ describe('the admin panel is served but never indexed', () => {
       '/updates/preview': '/updates/preview',
       '/moderation': '/moderation',
       '/volunteer/apply': '/volunteer/apply',
-      '/consultations/callback': '/consultations/callback',
     };
     for (const pattern of marked) {
       const path = sample[pattern];

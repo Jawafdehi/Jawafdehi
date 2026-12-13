@@ -18,7 +18,10 @@ binding = "ASSETS"
 # homepage, rendered at the edge with a 5-minute edge TTL so its first paint is
 # not frozen at the last build. /index.html and every other asset still come
 # straight from the binding; the pre-rendered dist/index.html is the fallback.
-run_worker_first = ["/", "/new-cases/", "/search", "/search/*"]
+#
+# /consultations moved to nrn.jawafdehi.org: the Worker answers every path under it
+# with a 301 (src/lib/nrn-redirect.ts), so the pre-rendered pages must not be served.
+run_worker_first = ["/", "/new-cases/", "/search", "/search/*", "/consultations", "/consultations/*"]
 
 # --- Edge SSR (JAW-80) -------------------------------------------------------
 #

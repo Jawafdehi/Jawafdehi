@@ -24,6 +24,7 @@ import {
 import { JAWAFDEHI_WEEKLY_SERIES } from './src/config/constants';
 import { archiveSearchUrl, materialsFolderUrl, retiredBrowseType } from './src/lib/archive-redirect';
 import { mcpRedirectTarget } from './src/lib/ai-platforms';
+import { consultationRedirectTarget } from './src/lib/nrn-redirect';
 import {
   AUTHOR_CARD_HEIGHT,
   AUTHOR_CARD_WIDTH,
@@ -1476,6 +1477,18 @@ export default {
     // SPA shell, which answered 200 with HTML where the caller expected JSON.
     const endpoint = normalizePath(path);
 
+    // The public consultation pages moved to nrn.jawafdehi.org. Answered first, for
+    // every method, before assets and SSR (wrangler.toml routes these paths here).
+    // The 301 carries a one-day Cache-Control so a rollback reaches browsers within
+    // a day instead of never.
+    const consultationTarget = consultationRedirectTarget(path, url.search);
+    if (consultationTarget) {
+      return new Response(null, {
+        status: 301,
+        headers: { 'Location': consultationTarget, 'Cache-Control': 'public, max-age=86400' },
+      });
+    }
+
     // Cache purges from the API. Handled inside EdgePages, whose cache it is.
     if (endpoint === '/_cache/purge') {
       if (request.method !== 'POST') return new Response('Method Not Allowed', { status: 405 });
@@ -2017,6 +2030,9 @@ export default {
       if (metaResponse) return markFallback(metaResponse);
     }
 
+    // Unreachable since /consultations moved to nrn.jawafdehi.org (the 301 at the top of
+    // fetch). Kept until the follow-up PR deletes the public consultation, so that
+    // rolling back the redirect brings the share cards back with it.
     if (
       matched?.path === '/consultations/:slug' ||
       matched?.path === '/consultations/:slug/jawafdehi-analysis' ||

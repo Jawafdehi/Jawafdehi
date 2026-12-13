@@ -90,6 +90,12 @@ describe("ConsultationModeration", () => {
     );
   });
 
+  it("links the slug to the public page on nrn.jawafdehi.org", async () => {
+    renderPage("mofa-nrn-amendment-2083");
+    const link = await screen.findByRole("link", { name: "mofa-nrn-amendment-2083" });
+    expect(link.getAttribute("href")).toBe("https://nrn.jawafdehi.org/consultations/mofa-nrn-amendment-2083/");
+  });
+
   it("loads the pending queue for the slug", async () => {
     renderPage();
     expect(await screen.findByText("suggestion 1")).toBeTruthy();
