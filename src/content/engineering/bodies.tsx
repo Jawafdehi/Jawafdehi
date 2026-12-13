@@ -1,4 +1,5 @@
 import { lazy, type ComponentType } from "react";
+import { lazyChunk } from "@/lib/chunk-reload";
 
 /**
  * The Engineering articles, kept off the critical path (the same arrangement as
@@ -16,7 +17,9 @@ import { lazy, type ComponentType } from "react";
  */
 export type EngineeringLang = "en" | "ne";
 
-const sources = import.meta.glob<string>("./*.md", { query: "?raw", import: "default" });
+// Whole modules, not `import: "default"`: that compiles to `.then((m) => m.default)`,
+// which throws on the undefined a stale chunk resolves to. lazyChunk picks instead.
+const sources = import.meta.glob<{ default: string }>("./*.md", { query: "?raw" });
 
 export const engineeringBodyKey = (slug: string, lang: EngineeringLang) =>
   `./${slug}${lang === "ne" ? ".ne" : ""}.md`;
@@ -42,8 +45,13 @@ export function engineeringBody(slug: string, lang: EngineeringLang): ComponentT
   if (!body) {
     const load = sources[key];
     if (!load) throw new Error(`no engineering article ${key}`);
+    // lazyChunk on both halves: a stale chunk resolves undefined (see
+    // src/lib/chunk-reload.ts), which would otherwise throw on the destructure.
     body = lazy(async () => {
-      const [source, { EngineeringMarkdown }] = await Promise.all([load(), import("./EngineeringMarkdown")]);
+      const [{ default: source }, { default: EngineeringMarkdown }] = await Promise.all([
+        lazyChunk(load, (m) => m.default)(),
+        lazyChunk(() => import("./EngineeringMarkdown"), (m) => m.EngineeringMarkdown)(),
+      ]);
       return { default: () => <EngineeringMarkdown source={source} /> };
     });
     lazyBodies.set(key, body);

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { readVerification } from "@/components/volunteer-apply/verification";
 import { Seo } from "@/components/Seo";
+import { lazyChunk } from "@/lib/chunk-reload";
 import { pageCard } from "@/utils/page-cards";
 import { ShaderBackdrop } from "@/components/brand-shaders/shader-backdrop";
 import { LightHero } from "@/components/ui/light-hero";
@@ -43,8 +44,8 @@ const getProfiles = (): VolunteerProfile[] => [
   },
 ];
 
-const VerifyEmailDialog = lazy(() =>
-  import("@/components/volunteer-apply/email-verify").then((m) => ({ default: m.VerifyEmailDialog })),
+const VerifyEmailDialog = lazy(
+  lazyChunk(() => import("@/components/volunteer-apply/email-verify"), (m) => m.VerifyEmailDialog),
 );
 
 const Volunteer = () => {
