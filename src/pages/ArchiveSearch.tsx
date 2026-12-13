@@ -301,6 +301,8 @@ export default function ArchiveSearch() {
     if (type !== "case") {
       next.delete("bigo_min");
       next.delete("bigo_max");
+      // Only cases carry an amount, so that sort is offered on Cases only.
+      if (next.get("sort") === "amount") next.delete("sort");
       // Origin and status are Cases-only controls too.
       next.delete("case_origin");
       next.delete("case_stage");
@@ -641,6 +643,11 @@ export default function ArchiveSearch() {
                   <SelectItem value="newest">Newest</SelectItem>
                   <SelectItem value="oldest">Oldest</SelectItem>
                   <SelectItem value="title">Title</SelectItem>
+                  {selectedRecordType === "case" && (
+                    <SelectItem value="amount">
+                      {t("archiveSearch.sortAmount", "Largest amount first")}
+                    </SelectItem>
+                  )}
                 </SelectContent>
               </Select>
             </div>

@@ -24,7 +24,7 @@ export type ArchiveSearchType = "all" | ArchiveSearchResultType;
 // same, so `relevance` there is not a ranking at all — just the `iri` tiebreaker,
 // i.e. alphabetical by slug. Non-case records carry no weight and tie at 0, so
 // they fall through to newest-first.
-export type ArchiveSearchSort = "relevance" | "newest" | "oldest" | "title" | "featured";
+export type ArchiveSearchSort = "relevance" | "newest" | "oldest" | "title" | "featured" | "amount";
 
 // Bilingual text: either side may be null (a record can carry only one script).
 export interface BilingualText {

@@ -20,6 +20,7 @@ const validSorts = new Set([
   "oldest",
   "title",
   "featured",
+  "amount",
 ]);
 const validTypes = new Set([
   "all",

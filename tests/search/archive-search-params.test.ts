@@ -34,6 +34,14 @@ describe("archive search params", () => {
     );
   });
 
+  it("preserves an amount sort", () => {
+    const params = new URLSearchParams("type=case&sort=amount");
+
+    expect(normalizeArchiveSearchParams(params).toString()).toBe(
+      "type=case&sort=amount",
+    );
+  });
+
   it("keeps type singular and resets pagination", () => {
     const params = new URLSearchParams("type=case&page=3");
 

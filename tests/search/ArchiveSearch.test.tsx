@@ -970,6 +970,17 @@ describe("ArchiveSearch", () => {
     );
   });
 
+  it("keeps the amount sort in the URL and sends it on the case list", async () => {
+    searchArchiveMock.mockResolvedValue(baseResponse);
+    renderSearch("/search?type=case&sort=amount");
+
+    await waitFor(() =>
+      expect(searchArchiveMock).toHaveBeenCalledWith(
+        expect.objectContaining({ sort: "amount", type: "case", collapse_series: true }),
+      ),
+    );
+  });
+
   it("sorts by relevance once there is query text", async () => {
     searchArchiveMock.mockResolvedValue(baseResponse);
     renderSearch("/search?type=case&q=ncell");

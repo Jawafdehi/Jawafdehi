@@ -2342,6 +2342,7 @@
     "didYouMean": "Did you mean",
     "didYouMeanPunctuation": "?",
     "sort": "Sort",
+    "sortAmount": "Largest amount first",
     "filters": {
       "entityType": "Entity type",
       "caseType": "Case type",
