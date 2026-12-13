@@ -15,6 +15,8 @@ type ArchiveFiguresProps = {
   casesDocumented: string;
   totalBigo: string;
   materials: string;
+  /** Exact page total under the materials figure; omitted until the API serves it. */
+  materialPages?: string;
   courtCasesTracked: string;
 };
 
@@ -24,6 +26,8 @@ type Figure = {
   href: string;
   /** The one figure that carries the accent — public money implicated. */
   highlight?: boolean;
+  /** A smaller second line under the label. */
+  detail?: string;
 };
 
 export function ArchiveFigures(props: Readonly<ArchiveFiguresProps>) {
@@ -31,14 +35,19 @@ export function ArchiveFigures(props: Readonly<ArchiveFiguresProps>) {
   const stats: Figure[] = [
     { value: props.casesDocumented, label: t("home.hero.stats.casesDocumented"), href: "/search/?type=case" },
     { value: props.totalBigo, label: t("home.hero.stats.totalBigo"), href: "/search/?type=case", highlight: true },
-    { value: props.materials, label: t("home.hero.stats.materials"), href: "/materials/" },
+    {
+      value: props.materials,
+      label: t("home.hero.stats.materials"),
+      href: "/materials/",
+      detail: props.materialPages ? t("home.hero.stats.materialPages", { pages: props.materialPages }) : undefined,
+    },
     { value: props.courtCasesTracked, label: t("home.hero.stats.courtCasesTracked"), href: "/search/?type=courtcase" },
   ];
 
   return (
     <section id="archive-figures" aria-label={t("home.figures.label")} className="py-12 md:py-16">
     <div className="layout-container grid grid-cols-2 gap-x-10 gap-y-10 xl:grid-cols-4">
-      {stats.map(({ value, label, href, highlight }) => (
+      {stats.map(({ value, label, href, highlight, detail }) => (
         <Link
           key={label}
           to={href}
@@ -63,6 +72,7 @@ export function ArchiveFigures(props: Readonly<ArchiveFiguresProps>) {
           <p className="mt-2 text-lg text-foreground/70 transition-colors group-hover:text-foreground">
             {label}
           </p>
+          {detail && <p className="mt-1 text-base tabular-nums text-foreground/60">{detail}</p>}
         </Link>
       ))}
     </div>
