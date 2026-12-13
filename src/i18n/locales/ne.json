@@ -2342,6 +2342,7 @@
     "didYouMean": "तपाईंले भन्न खोजेको",
     "didYouMeanPunctuation": " हो?",
     "sort": "क्रमबद्ध",
+    "sortAmount": "ठूलो रकम पहिले",
     "filters": {
       "entityType": "संस्था प्रकार",
       "caseType": "मुद्दा प्रकार",
