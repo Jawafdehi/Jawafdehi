@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { isAxiosError } from "axios";
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCaseworkAuth } from "@/context/CaseworkAuthContext";
 import { loadAnalysis } from "@/lib/consultations/analysis";
+import { nrnConsultationUrl } from "@/lib/nrn-redirect";
 import { consultationsApi } from "@/services/consultations-api";
 import { REJECT_REASONS, type CommentStatus, type ModerationComment, type RejectReason } from "@/types/consultation";
 import "@/i18n/lazy/consultations";
@@ -109,9 +110,9 @@ export default function ConsultationModeration() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold">{t("consultations.admin.title")}</h1>
-          <Link to={`/consultations/${slug}/`} className="text-sm text-primary hover:underline">
+          <a href={nrnConsultationUrl(slug)} className="text-sm text-primary hover:underline">
             {slug}
-          </Link>
+          </a>
         </div>
         <Button type="button" variant="outline" onClick={() => void exportCsv()}>
           {t("consultations.admin.exportCsv")}
