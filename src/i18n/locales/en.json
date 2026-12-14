@@ -299,6 +299,7 @@
         "casesDocumented": "Corruption cases documented",
         "totalBigo": "Total embezzled amount",
         "materials": "Documents & other materials",
+        "materialPages": "{{pages}} pages of documents",
         "courtCasesTracked": "Court cases tracked"
       },
       "titleLead": "Nepal's digital archive of ",

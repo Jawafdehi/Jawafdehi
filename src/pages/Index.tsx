@@ -106,6 +106,7 @@ const Index = () => {
           casesDocumented={getStatValue(stats?.published_cases)}
           totalBigo={getStatValue(stats?.total_bigo, formatBigo)}
           materials={getStatValue(stats?.materials?.total, formatCompactCount)}
+          materialPages={stats?.materials?.pages ? formatCount(stats.materials.pages, undefined, i18n.language) : undefined}
           courtCasesTracked={getStatValue(stats?.ngm?.court_cases_total, formatCompactCount)}
         />
         <ArchiveBento casesDocumented={getStatValue(stats?.published_cases)} />
