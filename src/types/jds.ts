@@ -300,6 +300,8 @@ export interface CourtCase {
    * every reader must treat the same as an empty list.
    */
   orders?: CourtCaseOrder[];
+  /** The AG charge sheets linked to this case, oldest first; absent on an older API. */
+  charge_sheets?: CourtCaseChargeSheet[];
   /**
    * The case's appeal history across courts, first court first (JAW-1); `[]` when
    * the case is in none. ABSENT on an API older than the appeal-links table, which
@@ -370,6 +372,17 @@ export interface CourtCaseOrder {
   order_date_ad: string | null;
   /** False when the order's text has not been extracted yet. */
   readable: boolean;
+}
+
+/**
+ * One AG charge sheet (अभियोग पत्र) linked to a court case. No title, like an
+ * order: a charge sheet's title often names the parties.
+ */
+export interface CourtCaseChargeSheet {
+  /** Material IRI, e.g. `https://jawafdehi.org/material/ag/51595`. */
+  iri: string;
+  date_ad: string | null;
+  date_bs: string | null;
 }
 
 /** One credited author on a case's public byline, resolved from their profile.

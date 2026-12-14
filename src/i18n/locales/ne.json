@@ -1597,11 +1597,13 @@
     },
     "orders": {
       "heading": "अदालतका आदेशहरू ({{count}})",
+      "headingDocuments": "मुद्दाका कागजात ({{count}})",
       "nav": "अदालतका आदेशहरू",
       "read": "पढ्नुहोस्",
       "notReadable": "पाठ अझै उपलब्ध छैन",
       "undated": "मिति अभिलेखमा छैन",
       "kind": {
+        "chargeSheet": "अभियोग पत्र",
         "judgment": "फैसला",
         "order": "आदेश",
         "unknown": "अदालतको आदेश"

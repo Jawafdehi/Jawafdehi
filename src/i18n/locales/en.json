@@ -1597,11 +1597,13 @@
     },
     "orders": {
       "heading": "Court orders ({{count}})",
+      "headingDocuments": "Case documents ({{count}})",
       "nav": "Court orders",
       "read": "Read",
       "notReadable": "Text not available yet",
       "undated": "Date not recorded",
       "kind": {
+        "chargeSheet": "Charge sheet",
         "judgment": "Judgment",
         "order": "Order",
         "unknown": "Court order"

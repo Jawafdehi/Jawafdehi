@@ -84,6 +84,45 @@ afterEach(async () => {
   await i18n.changeLanguage("ne");
 });
 
+describe("CourtCaseOrders charge sheets", () => {
+  const SHEET = {
+    iri: "https://jawafdehi.org/material/ag/51595",
+    date_ad: "2024-05-14",
+    date_bs: "2081-2-1",
+  };
+
+  it("lists a charge sheet first, with a read link, under 'Case documents'", async () => {
+    await i18n.changeLanguage("en");
+    render(
+      <MemoryRouter>
+        <CourtCaseOrders orders={ORDERS.slice(0, 1)} chargeSheets={[SHEET]} />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole("heading", { name: "Case documents (2)" })).toBeTruthy();
+    const items = within(screen.getByTestId("court-case-orders")).getAllByRole("listitem");
+    expect(items[0].textContent).toContain(en.courtCaseProfile.orders.kind.chargeSheet);
+    expect(within(items[0]).getByRole("link").getAttribute("href")).toBe("/material/ag/51595");
+    expect(items[1].textContent).toContain(en.courtCaseProfile.orders.kind.judgment);
+  });
+
+  it("uses the Nepali label and keeps 'Court orders' when there is no charge sheet", async () => {
+    await i18n.changeLanguage("ne");
+    const { unmount } = render(
+      <MemoryRouter>
+        <CourtCaseOrders chargeSheets={[SHEET]} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId("court-case-orders").textContent).toContain(
+      ne.courtCaseProfile.orders.kind.chargeSheet,
+    );
+    unmount();
+    await i18n.changeLanguage("en");
+    renderOrders(ORDERS);
+    expect(screen.getByRole("heading", { name: "Court orders (3)" })).toBeTruthy();
+  });
+});
+
 describe("CourtCaseOrders", () => {
   it("lists each order as kind · date · read link, with a count in the heading", async () => {
     await i18n.changeLanguage("en");
