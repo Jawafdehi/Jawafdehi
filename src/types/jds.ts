@@ -374,11 +374,13 @@ export interface CourtCaseOrder {
   readable: boolean;
 }
 
-/** One AG charge sheet (अभियोग पत्र) linked to a court case. */
+/**
+ * One AG charge sheet (अभियोग पत्र) linked to a court case. No title, like an
+ * order: a charge sheet's title often names the parties.
+ */
 export interface CourtCaseChargeSheet {
   /** Material IRI, e.g. `https://jawafdehi.org/material/ag/51595`. */
   iri: string;
-  title: { ne?: string; en?: string };
   date_ad: string | null;
   date_bs: string | null;
 }

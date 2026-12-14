@@ -87,7 +87,6 @@ afterEach(async () => {
 describe("CourtCaseOrders charge sheets", () => {
   const SHEET = {
     iri: "https://jawafdehi.org/material/ag/51595",
-    title: { ne: "अभियोग पत्र" },
     date_ad: "2024-05-14",
     date_bs: "2081-2-1",
   };
