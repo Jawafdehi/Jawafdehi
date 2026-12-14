@@ -57,7 +57,10 @@ export default function CourtCaseProfile() {
     ? `${caseNumber} — ${data.case_type || t("courtCaseProfile.fallbackTitle", "Court case")}`
     : caseNumber || t("courtCaseProfile.fallbackTitle", "Court case");
 
-  const orderCount = Array.isArray(data?.orders) ? data.orders.length : 0;
+  // The orders section also lists the case's charge sheets, so either one shows it.
+  const orderCount =
+    (Array.isArray(data?.orders) ? data.orders.length : 0) +
+    (Array.isArray(data?.charge_sheets) ? data.charge_sheets.length : 0);
   const chainCount = Array.isArray(data?.court_chain) ? data.court_chain.length : 0;
   const jumpSections = useMemo<CaseJumpSection[]>(
     () => [

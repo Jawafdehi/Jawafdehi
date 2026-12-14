@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ArrowRight } from "@/components/icons";
-import type { CourtCaseOrder, CourtCaseOrderKind } from "@/types/jds";
+import type { CourtCaseChargeSheet, CourtCaseOrder, CourtCaseOrderKind } from "@/types/jds";
 import { materialTail } from "@/services/datalake-api";
 import { convertToBS, formatDate } from "@/utils/date";
 import { formatBSString } from "@/utils/bs-calendar";
@@ -51,6 +51,25 @@ function orderPath(iri: string): string | null {
 export interface CourtCaseOrdersProps {
   /** Absent on an API older than JAW-76; treated as no orders. */
   orders?: CourtCaseOrder[] | null;
+  /** The case's AG charge sheets; absent on an older API, treated as none. */
+  chargeSheets?: CourtCaseChargeSheet[] | null;
+}
+
+const CHARGE_SHEET: KindLabel = {
+  key: "courtCaseProfile.orders.kind.chargeSheet",
+  fallback: "Charge sheet",
+};
+
+/** A charge sheet as a row of the same list: always readable, kind fixed. */
+function chargeSheetRow(sheet: CourtCaseChargeSheet): CourtCaseOrder & { label: KindLabel } {
+  return {
+    iri: sheet.iri,
+    kind: "charge_sheet",
+    order_date_bs: sheet.date_bs,
+    order_date_ad: sheet.date_ad,
+    readable: true,
+    label: CHARGE_SHEET,
+  };
 }
 
 /**
@@ -58,10 +77,15 @@ export interface CourtCaseOrdersProps {
  * date with a link to its existing material page. No title is shown — an
  * order's title names the parties. Renders nothing when there are no orders.
  */
-export function CourtCaseOrders({ orders }: Readonly<CourtCaseOrdersProps>) {
+export function CourtCaseOrders({ orders, chargeSheets }: Readonly<CourtCaseOrdersProps>) {
   const { t } = useTranslation();
-  const list = Array.isArray(orders) ? orders : [];
+  // The charge sheet starts the case, so its rows come first.
+  const list: (CourtCaseOrder & { label?: KindLabel })[] = [
+    ...(Array.isArray(chargeSheets) ? chargeSheets.map(chargeSheetRow) : []),
+    ...(Array.isArray(orders) ? orders : []),
+  ];
   if (list.length === 0) return null;
+  const hasChargeSheets = list.some((row) => row.label === CHARGE_SHEET);
 
   return (
     <section id="orders" aria-labelledby="orders-heading" className="scroll-mt-28">
@@ -69,15 +93,20 @@ export function CourtCaseOrders({ orders }: Readonly<CourtCaseOrdersProps>) {
         id="orders-heading"
         className="font-case-section-title"
       >
-        {t("courtCaseProfile.orders.heading", {
-          count: list.length,
-          defaultValue: `Court orders (${list.length})`,
-        })}
+        {hasChargeSheets
+          ? t("courtCaseProfile.orders.headingDocuments", {
+              count: list.length,
+              defaultValue: `Case documents (${list.length})`,
+            })
+          : t("courtCaseProfile.orders.heading", {
+              count: list.length,
+              defaultValue: `Court orders (${list.length})`,
+            })}
       </h2>
 
       <ul className="mt-7 divide-y divide-border/60" data-testid="court-case-orders">
         {list.map((order, idx) => {
-          const label = kindLabel(order.kind);
+          const label = order.label ?? kindLabel(order.kind);
           const date = orderDate(order);
           const path = order.readable ? orderPath(order.iri) : null;
           return (

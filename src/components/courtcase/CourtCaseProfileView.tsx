@@ -516,7 +516,7 @@ export function CourtCaseProfileView({
       </section>
 
       {/* Self-hiding: absent (older API) or empty renders nothing. */}
-      <CourtCaseOrders orders={courtCase?.orders} />
+      <CourtCaseOrders orders={courtCase?.orders} chargeSheets={courtCase?.charge_sheets} />
 
       <section id="source" aria-labelledby="source-heading" className="scroll-mt-28">
         <h2
