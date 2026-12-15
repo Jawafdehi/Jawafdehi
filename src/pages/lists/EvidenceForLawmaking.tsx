@@ -11,7 +11,7 @@ import type { ReactNode } from "react";
 import { Seo } from "@/components/Seo";
 import { LightHero } from "@/components/ui/light-hero";
 import { cn } from "@/lib/utils";
-import { pageCard } from "@/utils/page-cards";
+import { listCard } from "@/utils/list-cards";
 import { SITE_NAME, SITE_URL } from "@/utils/seo";
 import paper from "@/data/lists/evidence-for-lawmaking.json";
 
@@ -232,7 +232,7 @@ const EvidenceForLawmaking = () => {
         title={`${title}: a white paper for Members of Parliament | ${SITE_NAME}`}
         description={description}
         canonicalUrl={`${SITE_URL}${PATH}`}
-        {...pageCard("lists-evidence-for-lawmaking")}
+        {...listCard("lists-evidence-for-lawmaking")}
       />
 
       <main id="main-content" className="flex-1 text-[17px] leading-7">

@@ -102,17 +102,6 @@
       "sub": "Status, dates and the original of every water-related bill, act, provincial law and treaty."
     },
     {
-      "slug": "lists-evidence-for-lawmaking",
-      "path": "lists/evidence-for-lawmaking",
-      "html": "scripts/social-cards/lists-evidence-for-lawmaking.html",
-      "title": [
-        "Evidence for ",
-        "lawmaking",
-        ": a white paper for Members of Parliament"
-      ],
-      "sub": "Seven ways MPs and their staff can use Jawafdehi's public archive, and a proposal to complete Parliament's public record."
-    },
-    {
       "slug": "engineering",
       "path": "engineering",
       "html": "scripts/social-cards/engineering.html",
