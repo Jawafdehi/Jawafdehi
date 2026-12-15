@@ -7,6 +7,7 @@
 // anchor text.
 import { Seo } from "@/components/Seo";
 import { LightHero } from "@/components/ui/light-hero";
+import { pageCard } from "@/utils/page-cards";
 import { SITE_NAME, SITE_URL } from "@/utils/seo";
 import water from "@/data/lists/water.json";
 
@@ -59,7 +60,7 @@ const WaterList = () => {
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
-      <Seo title={`${title} | ${SITE_NAME}`} description={description} canonicalUrl={`${SITE_URL}/lists/water/`} />
+      <Seo title={`${title} | ${SITE_NAME}`} description={description} canonicalUrl={`${SITE_URL}/lists/water/`} {...pageCard("lists-water")} />
 
       <main id="main-content" className="flex-1">
         <LightHero
