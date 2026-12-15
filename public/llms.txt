@@ -25,7 +25,7 @@ Full guide for agents, with API notes: https://jawafdehi.org/llms-full.txt
 
 ## Lists
 
-- [Water-related bills, acts and treaties of Nepal](https://jawafdehi.org/lists/water/): every federal water bill and act with its status (passed, lapsed, pending, withdrawn, ordinance), rules and committee reports, provincial laws and treaties, each with dates and its Jawafdehi document URL; also as a [PDF](https://jawafdehi.org/lists/water/water-laws-jawafdehi.pdf)
+- [Water-related bills, acts and treaties of Nepal](https://jawafdehi.org/lists/water/): every federal water bill and act with its status (passed, lapsed, pending, withdrawn, ordinance), rules and committee reports, ordinances and executive orders, provincial laws and treaties, each with dates and its Jawafdehi document URL; also as a [PDF](https://jawafdehi.org/lists/water/water-laws-jawafdehi.pdf)
 
 ## About the data
 
