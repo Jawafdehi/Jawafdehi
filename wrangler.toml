@@ -19,12 +19,13 @@ binding = "ASSETS"
 # not frozen at the last build. /index.html and every other asset still come
 # straight from the binding; the pre-rendered dist/index.html is the fallback.
 #
-# /lists/water/ is built from a data file and rendered at the edge like the
-# homepage (EDGE_STATIC_PAGES in worker.ts); its PDF stays a plain asset.
+# /lists/water/ and /lists/evidence-for-lawmaking/ are built from data files and
+# rendered at the edge like the homepage (EDGE_STATIC_PAGES in worker.ts); their
+# PDFs stay plain assets.
 #
 # /consultations moved to nrn.jawafdehi.org: the Worker answers every path under it
 # with a 301 (src/lib/nrn-redirect.ts), so the pre-rendered pages must not be served.
-run_worker_first = ["/", "/new-cases/", "/search", "/search/*", "/consultations", "/consultations/*", "/lists/water", "/lists/water/"]
+run_worker_first = ["/", "/new-cases/", "/search", "/search/*", "/consultations", "/consultations/*", "/lists/water", "/lists/water/", "/lists/evidence-for-lawmaking", "/lists/evidence-for-lawmaking/"]
 
 # --- Edge SSR (JAW-80) -------------------------------------------------------
 #

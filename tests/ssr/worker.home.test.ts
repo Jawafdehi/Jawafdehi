@@ -254,3 +254,28 @@ describe('/lists/water/ at the edge', () => {
     expect(res.headers.get('Location')).toBe('/lists/water/');
   });
 });
+
+// The white paper at /lists/evidence-for-lawmaking/ is rendered the same way.
+describe('/lists/evidence-for-lawmaking/ at the edge', () => {
+  it('renders it through EdgePages even with no prefetched data', async () => {
+    const render = vi
+      .spyOn(bundle, 'render')
+      .mockResolvedValue(homeRender({ prefetch: { fulfilled: [], failed: [] } }) as never);
+    const env = makeEnv();
+    const { ctx } = makeCtx(env);
+
+    const res = await worker.fetch(new Request('https://jawafdehi.org/lists/evidence-for-lawmaking/'), env as never, ctx as never);
+
+    expect(render).toHaveBeenCalledWith('/lists/evidence-for-lawmaking/', undefined, { edge: true });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('X-Edge-SSR')).toBe('render');
+  });
+
+  it('301s the slashless form to the canonical slashed URL', async () => {
+    const env = makeEnv();
+    const { ctx } = makeCtx(env);
+    const res = await worker.fetch(new Request('https://jawafdehi.org/lists/evidence-for-lawmaking'), env as never, ctx as never);
+    expect(res.status).toBe(301);
+    expect(res.headers.get('Location')).toBe('/lists/evidence-for-lawmaking/');
+  });
+});
