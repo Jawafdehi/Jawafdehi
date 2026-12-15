@@ -88,7 +88,16 @@ const FIELD_LABELS: Record<string, string> = {
   "jawafdehi:publicationDate": "Publication date",
   "jawafdehi:agency": "Agency",
   "jawafdehi:documentType": "Document type",
+  legislationLegalForce: "Legal force",
+  legislationDate: "Legislation date",
 };
+
+// jawafdehi:legislationStatus (laws, bills, ordinances, treaties): an object, so
+// the generic scalar rows skip it; its bilingual `summary` is the one-line status.
+function legislationStatusText(v: unknown): string | null {
+  if (!v || typeof v !== "object") return null;
+  return scalar((v as Record<string, unknown>).summary);
+}
 
 function labelFor(key: string): string {
   if (FIELD_LABELS[key]) return FIELD_LABELS[key];
@@ -252,6 +261,8 @@ export default function MaterialProfile() {
 
   // Generic details: any presentable scalar field not handled elsewhere.
   const detailRows: Array<{ label: string; value: string }> = [];
+  const legislationStatus = legislationStatusText(data?.["jawafdehi:legislationStatus"]);
+  if (legislationStatus) detailRows.push({ label: "Legislative status", value: legislationStatus });
   if (data) {
     for (const [key, value] of Object.entries(data)) {
       if (HANDLED_KEYS.has(key)) continue;

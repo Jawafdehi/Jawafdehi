@@ -175,6 +175,22 @@ describe("MaterialProfile — overflow-safe rendering", () => {
     },
   );
 
+  it("shows a law's legislative status as one labelled row", async () => {
+    getMaterial.mockResolvedValue(
+      material({
+        "jawafdehi:legislationStatus": {
+          status: "lapsed",
+          summary: { en: "Lapsed; ended 2082-05-27 BS (2025-09-12).", ne: "निष्क्रिय" },
+        },
+        legislationLegalForce: "NotInForce",
+      }),
+    );
+    renderPage();
+    expect(await screen.findByText("Legislative status")).toBeTruthy();
+    expect(screen.getByText("Lapsed; ended 2082-05-27 BS (2025-09-12).")).toBeTruthy();
+    expect(screen.getByText("Legal force")).toBeTruthy();
+  });
+
   it("leaves a non-URL detail field as plain text", async () => {
     getMaterial.mockResolvedValue(material({ "jawafdehi:recordId": "116707" }));
     renderPage();
