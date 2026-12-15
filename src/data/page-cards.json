@@ -91,6 +91,17 @@
       "layout": "top"
     },
     {
+      "slug": "lists-water",
+      "path": "lists/water",
+      "html": "scripts/social-cards/lists-water.html",
+      "title": [
+        "Nepal’s ",
+        "water laws",
+        ", bills and treaties"
+      ],
+      "sub": "Status, dates and the original of every water-related bill, act, provincial law and treaty."
+    },
+    {
       "slug": "engineering",
       "path": "engineering",
       "html": "scripts/social-cards/engineering.html",
