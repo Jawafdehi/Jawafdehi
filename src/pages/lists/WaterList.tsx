@@ -113,6 +113,7 @@ const WaterList = () => {
               <h2 id={`${section.id}-title`} className="font-case-section-title mb-3">
                 {section.title} ({section.rows.length})
               </h2>
+              {"note" in section && section.note ? <p className="mb-3 text-muted-foreground">{section.note}</p> : null}
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[56rem] border-collapse">
                   <thead>

@@ -21,7 +21,7 @@ describe("/lists/water/ server render", () => {
     expect(prefetch.failed).toEqual([]);
     expect(helmetContext.helmet?.title?.toString()).toContain("Water-related bills");
     const rows = water.sections.flatMap((s) => s.rows);
-    expect(rows.length).toBeGreaterThan(90);
+    expect(rows.length).toBeGreaterThan(110);
     expect((html.match(/<tr>/g) ?? []).length).toBeGreaterThanOrEqual(rows.length + water.summary.length);
     for (const url of new Set(rows.flatMap((r) => r.jawafdehi))) {
       expect(html, url).toContain(`>${url}</a>`);
