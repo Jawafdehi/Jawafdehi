@@ -23,6 +23,10 @@ Full guide for agents, with API notes: https://jawafdehi.org/llms-full.txt
 - [Documents and other materials](https://jawafdehi.org/materials/): charge sheets, court orders, audit reports, laws and notices, with text transcripts
 - [Newly published cases](https://jawafdehi.org/new-cases/), also as an [RSS feed](https://api.jawafdehi.org/api/feeds/new-cases.rss)
 
+## Lists
+
+- [Water-related bills, acts and treaties of Nepal](https://jawafdehi.org/lists/water/): every federal water bill and act with its status (passed, lapsed, pending, withdrawn, ordinance), rules and committee reports, provincial laws and treaties, each with dates and its Jawafdehi document URL; also as a [PDF](https://jawafdehi.org/lists/water/water-laws-jawafdehi.pdf)
+
 ## About the data
 
 - [Data quality and coverage](https://jawafdehi.org/data-quality/): what is tracked, how complete it is, and how many documents are redacted or withheld

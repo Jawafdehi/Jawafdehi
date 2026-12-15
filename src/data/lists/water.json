@@ -1,0 +1,1359 @@
+{
+ "updated": {
+  "ad": "2026-12-15",
+  "bs": "२०८३-०८-२९"
+ },
+ "pdf": "/lists/water/water-laws-jawafdehi.pdf",
+ "summary": [
+  {
+   "status": "Passed (became law)",
+   "count": 26,
+   "which": []
+  },
+  {
+   "status": "Lapsed when the House was dissolved",
+   "count": 3,
+   "which": [
+    "विद्युत विधेयक, २०८० / Electricity Bill, 2080",
+    "जलस्रोत विधेयक, २०८१ / Water Resources Bill, 2081",
+    "नवीकरणीय ऊर्जा तथा ऊर्जा दक्षता सम्बन्धी विधेयक, २०८१ (साना जलविद्युत, सम्बद्ध) / Renewable Energy and Energy Efficiency Bill, 2081 (covers small hydro; related)"
+   ]
+  },
+  {
+   "status": "Pending in Parliament",
+   "count": 2,
+   "which": [
+    "नेपाल–भारत दीर्घकालीन विद्युत व्यापार सम्झौता (अनुमोदन प्रस्ताव) / Nepal–India Long-Term Power Trade Agreement (ratification motion)",
+    "नवीकरणीय ऊर्जा तथा ऊर्जा दक्षता सम्बन्धी विधेयक, २०८३ (सम्बद्ध) / Renewable Energy and Energy Efficiency Bill, 2083 (related)"
+   ]
+  },
+  {
+   "status": "Withdrawn",
+   "count": 1,
+   "which": [
+    "विद्युत विधेयक, २०७७ / Electricity Bill, 2077"
+   ]
+  },
+  {
+   "status": "Ordinance in force",
+   "count": 1,
+   "which": [
+    "विपद्‍सम्बन्धी केही नेपाल ऐनलाई संशोधन गर्ने अध्यादेश, २०८३ / Ordinance to Amend Certain Disaster-related Nepal Acts, 2083"
+   ]
+  }
+ ],
+ "sections": [
+  {
+   "id": "federal",
+   "title": "Federal water bills and acts",
+   "rows": [
+    {
+     "name": "नेपाल नहर बाँध पैन व्यवस्थापन ऐन, २०११ / Nepal Canal, Dam and Pain Management Act, 2011",
+     "type": "Act",
+     "status": "passed; status today unclear (not in Law Commission's in-force list)",
+     "dates": "—",
+     "comment": "Nepal Gazette notice, published by the Department of Printing.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/rajpatra/2011-sankhya-25-01"
+     ],
+     "sources": [
+      "https://jawafdehi.org/material/rajpatra/2011-sankhya-25-01"
+     ]
+    },
+    {
+     "name": "जलचर संरक्षण ऐन, २०१७ / Aquatic Animals Protection Act, 2017",
+     "type": "Act",
+     "status": "passed (in force)",
+     "dates": "passed/ended २०१७-०८-२९ (1960-12-14)",
+     "comment": "Act published by the Nepal Law Commission (listing: ऐन संग्रह, खण्ड: खाद्य, कृषि, सहकारी तथा भूमि प्रशासन).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/lawcommission-12776"
+     ],
+     "sources": [
+      "https://lawcommission.gov.np/pages/alphabetical-index-of-acts/"
+     ]
+    },
+    {
+     "name": "नेपाल विद्युत कर्पोरेशन ऐन, २०१९ / Nepal Electricity Corporation Act, 2019",
+     "type": "Act",
+     "status": "passed; repealed by NEA Act 2041 (s.38)",
+     "dates": "—",
+     "comment": "Act/notice as published in the Nepal Gazette (नेपाल राजपत्र), taken from the Department of Printing's Rajpatra viewer (rajpatra.dop.gov.np, book ref 2328; unreachable from our host) via the Internet Archive capture…",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/rajpatra-ref-2328"
+     ],
+     "sources": [
+      "http://rajpatra.dop.gov.np/welcome/book/?ref=2328"
+     ]
+    },
+    {
+     "name": "पानी कर ऐन, २०२३ / Water Tax Act, 2023",
+     "type": "Act",
+     "status": "passed (in force)",
+     "dates": "passed/ended २०२३-०६-०९ (1966-09-25)",
+     "comment": "Act published by the Nepal Law Commission (listing: ऐन संग्रह, खण्ड: राजश्व तथा आर्थिक प्रशासन).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/lawcommission-13404"
+     ],
+     "sources": [
+      "https://lawcommission.gov.np/pages/alphabetical-index-of-acts/"
+     ]
+    },
+    {
+     "name": "नहर तथा विद्युत र तत्सम्बन्धी जलस्रोत ऐन, २०२४ / Canal, Electricity and Related Water Resources Act, 2024",
+     "type": "Act",
+     "status": "passed; repealed by Water Resources Act 2049 (s.25)",
+     "dates": "—",
+     "comment": "Act/notice as published in the Nepal Gazette (नेपाल राजपत्र), taken from the Department of Printing's Rajpatra viewer (rajpatra.dop.gov.np, book ref 3686; unreachable from our host) via the Internet Archive capture…",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/rajpatra-ref-3686"
+     ],
+     "sources": [
+      "http://rajpatra.dop.gov.np/welcome/book/?ref=3686"
+     ]
+    },
+    {
+     "name": "भू तथा जलाधार संरक्षण ऐन, २०३९ / Soil and Watershed Conservation Act, 2039",
+     "type": "Act",
+     "status": "passed (in force)",
+     "dates": "passed/ended २०३९-०८-०६ (1982-11-21)",
+     "comment": "Act published by the Nepal Law Commission (listing: ऐन संग्रह, खण्ड: बन, वातावरण तथा जलस्रोत).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/lawcommission-12558"
+     ],
+     "sources": [
+      "https://lawcommission.gov.np/content/12558/"
+     ]
+    },
+    {
+     "name": "दैवी प्रकोप (उद्धार) ऐन, २०३९ / Natural Calamity (Relief) Act, 2039",
+     "type": "Act",
+     "status": "passed; repealed by DRRM Act 2074 (s.49)",
+     "dates": "—",
+     "comment": "Act/notice as published in the Nepal Gazette (नेपाल राजपत्र), taken from the Department of Printing's Rajpatra viewer (rajpatra.dop.gov.np, book ref 9730; unreachable from our host) via the Internet Archive capture…",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/rajpatra-ref-9730"
+     ],
+     "sources": [
+      "http://rajpatra.dop.gov.np/welcome/book/?ref=9730"
+     ]
+    },
+    {
+     "name": "नहर तथा विद्युत र तत्सम्बन्धी जलस्रोत (पहिलो संशोधन) ऐन, २०४१ / Canal, Electricity and Related Water Resources (First Amendment) Act, 2041",
+     "type": "Act",
+     "status": "passed; lapsed with parent act's repeal (2049)",
+     "dates": "—",
+     "comment": "Act/notice as published in the Nepal Gazette (नेपाल राजपत्र), taken from the Department of Printing's Rajpatra viewer (rajpatra.dop.gov.np, book ref 13525; unreachable from our host) via the Internet Archive capture…",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/rajpatra-ref-13525"
+     ],
+     "sources": [
+      "http://rajpatra.dop.gov.np/welcome/book/?ref=13525"
+     ]
+    },
+    {
+     "name": "नेपाल विद्युत प्राधिकरण ऐन, २०४१ / Nepal Electricity Authority Act, 2041",
+     "type": "Act",
+     "status": "passed (in force)",
+     "dates": "passed/ended २०४१-०७-२७ (1984-11-12)",
+     "comment": "Act published by the Nepal Law Commission (listing: ऐन संग्रह, खण्ड: बन, वातावरण तथा जलस्रोत).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/lawcommission-12561"
+     ],
+     "sources": [
+      "https://lawcommission.gov.np/content/12561/"
+     ]
+    },
+    {
+     "name": "नेपाल खानेपानी संस्थान ऐन, २०४६ / Nepal Water Supply Corporation Act, 2046",
+     "type": "Act",
+     "status": "passed (in force)",
+     "dates": "passed/ended २०४६-०७-११ (1989-10-27)",
+     "comment": "Act published by the Nepal Law Commission (listing: ऐन संग्रह, खण्ड: योजना, विकास तथा निर्माण).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/lawcommission-12184"
+     ],
+     "sources": [
+      "https://lawcommission.gov.np/content/12184/"
+     ]
+    },
+    {
+     "name": "जलस्रोत ऐन, २०४९ / Water Resources Act, 2049",
+     "type": "Act",
+     "status": "passed (in force)",
+     "dates": "passed/ended २०४९-०९-०२ (1992-12-17)",
+     "comment": "Act published by the Nepal Law Commission (listing: ऐन संग्रह, खण्ड: बन, वातावरण तथा जलस्रोत).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/lawcommission-12564"
+     ],
+     "sources": [
+      "https://lawcommission.gov.np/content/12564/"
+     ]
+    },
+    {
+     "name": "विद्युत ऐन, २०४९ / Electricity Act, 2049",
+     "type": "Act",
+     "status": "passed (in force)",
+     "dates": "passed/ended २०४९-०९-०२ (1992-12-17)",
+     "comment": "Act published by the Nepal Law Commission (listing: ऐन संग्रह, खण्ड: बन, वातावरण तथा जलस्रोत).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/lawcommission-12568"
+     ],
+     "sources": [
+      "https://lawcommission.gov.np/content/12568/"
+     ]
+    },
+    {
+     "name": "दैवी प्रकोप (उद्धार) (संशोधन) ऐन, २०४९ / Natural Calamity (Relief) (Amendment) Act, 2049",
+     "type": "Act",
+     "status": "passed; parent act repealed 2074",
+     "dates": "—",
+     "comment": "Act/notice as published in the Nepal Gazette (नेपाल राजपत्र), taken from the Department of Printing's Rajpatra viewer (rajpatra.dop.gov.np, book ref 16000; unreachable from our host) via the Internet Archive capture…",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/rajpatra-ref-16000"
+     ],
+     "sources": [
+      "http://rajpatra.dop.gov.np/welcome/book/?ref=16000"
+     ]
+    },
+    {
+     "name": "नेपाल खानेपानी संस्थान (पहिलो संशोधन) ऐन, २०४९ / Nepal Water Supply Corporation (First Amendment) Act, 2049",
+     "type": "Act",
+     "status": "passed (folded into parent act)",
+     "dates": "passed/ended २०४९-०६-१४ (1992-09-30)",
+     "comment": "Nepal Water Supply Corporation (First Amendment) Act, 2049",
+     "jawafdehi": [],
+     "sources": [
+      "https://jawafdehi.org/material/legal_corpus/lawcommission-12184"
+     ]
+    },
+    {
+     "name": "नेपाल विद्युत प्राधिकरण (पहिलो संशोधन) ऐन, २०४९ / Nepal Electricity Authority (First Amendment) Act, 2049",
+     "type": "Act",
+     "status": "passed (folded into parent act)",
+     "dates": "passed/ended २०४९-०७-०६ (1992-10-22)",
+     "comment": "Nepal Electricity Authority (First Amendment) Act, 2049",
+     "jawafdehi": [],
+     "sources": [
+      "https://jawafdehi.org/material/legal_corpus/lawcommission-12561"
+     ]
+    },
+    {
+     "name": "महाकाली नदीको एकीकृत विकास सम्बन्धी सन्धि (अनुमोदन) / Mahakali Treaty (Integrated Development of the Mahakali River), ratification",
+     "type": "Treaty ratification",
+     "status": "passed: ratified by joint session (two-thirds) [secondary sources]",
+     "dates": "passed/ended २०५३-०६-०४ (1996-09-20)",
+     "comment": "Mahakali Treaty (Integrated Development of the Mahakali River), ratification",
+     "jawafdehi": [],
+     "sources": [
+      "https://en.wikipedia.org/wiki/Mahakali_Treaty",
+      "https://safalpost.com/archives/7046"
+     ]
+    },
+    {
+     "name": "जलचर संरक्षण (पहिलो संशोधन) ऐन, २०५५ / Aquatic Animals Protection (First Amendment) Act, 2055",
+     "type": "Act",
+     "status": "passed (folded into parent act)",
+     "dates": "passed/ended २०५५-१०-०७ (1999-01-21)",
+     "comment": "Act/notice as published in the Nepal Gazette (नेपाल राजपत्र), taken from the Department of Printing's Rajpatra viewer (rajpatra.dop.gov.np, book ref 18485; unreachable from our host) via the Internet Archive capture…",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/rajpatra-ref-18485"
+     ],
+     "sources": [
+      "http://rajpatra.dop.gov.np/welcome/book/?ref=18485"
+     ]
+    },
+    {
+     "name": "नेपाल खानेपानी संस्थान (दोस्रो संशोधन) ऐन, २०५७ / Nepal Water Supply Corporation (Second Amendment) Act, 2057",
+     "type": "Act",
+     "status": "passed (folded into parent act)",
+     "dates": "passed/ended २०५७-०८-२१ (2000-12-06)",
+     "comment": "Nepal Water Supply Corporation (Second Amendment) Act, 2057",
+     "jawafdehi": [],
+     "sources": [
+      "https://jawafdehi.org/material/legal_corpus/lawcommission-12184"
+     ]
+    },
+    {
+     "name": "विद्युत चोरी नियन्त्रण ऐन, २०५८ / Electricity Theft Control Act, 2058",
+     "type": "Act",
+     "status": "passed (in force)",
+     "dates": "passed/ended २०५८-१०-१० (2002-01-23)",
+     "comment": "Act published by the Nepal Law Commission (listing: ऐन संग्रह, खण्ड: बन, वातावरण तथा जलस्रोत).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/lawcommission-12574"
+     ],
+     "sources": [
+      "https://lawcommission.gov.np/content/12574/"
+     ]
+    },
+    {
+     "name": "खानेपानी महसुल निर्धारण आयोग ऐन, २०६३ / Drinking Water Tariff Fixation Commission Act, 2063",
+     "type": "Act",
+     "status": "passed; repealed by Water Supply and Sanitation Act 2079 (s.60)",
+     "dates": "passed/ended २०६३-०८-०८ (2006-11-24)",
+     "comment": "Act/notice as published in the Nepal Gazette (नेपाल राजपत्र), taken from the Department of Printing's Rajpatra viewer (rajpatra.dop.gov.np, book ref 20438; unreachable from our host) via the Internet Archive capture…",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/rajpatra-ref-20438"
+     ],
+     "sources": [
+      "https://repository.lawcommission.gov.np/np/category/documents/prevailing-law/statutes-acts/"
+     ]
+    },
+    {
+     "name": "खानेपानी व्यवस्थापन बोर्ड ऐन, २०६३ / Water Supply Management Board Act, 2063",
+     "type": "Act",
+     "status": "passed (in force)",
+     "dates": "passed/ended २०६३-०८-०८ (2006-11-24)",
+     "comment": "Act published by the Nepal Law Commission (listing: ऐन संग्रह, खण्ड: योजना, विकास तथा निर्माण).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/lawcommission-12196",
+      "https://jawafdehi.org/material/legal_corpus/rajpatra-ref-20438"
+     ],
+     "sources": [
+      "https://lawcommission.gov.np/content/12196/"
+     ]
+    },
+    {
+     "name": "नेपाल खानेपानी संस्थान (तेस्रो संशोधन) ऐन, २०६३ / Nepal Water Supply Corporation (Third Amendment) Act, 2063",
+     "type": "Act",
+     "status": "passed (folded into parent act)",
+     "dates": "passed/ended २०६३-०९-३० (2007-01-14)",
+     "comment": "Act/notice as published in the Nepal Gazette (नेपाल राजपत्र), taken from the Department of Printing's Rajpatra viewer (rajpatra.dop.gov.np, book ref 20466; unreachable from our host) via the Internet Archive capture…",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/rajpatra-ref-20466"
+     ],
+     "sources": [
+      "http://rajpatra.dop.gov.np/welcome/book/?ref=20466"
+     ]
+    },
+    {
+     "name": "विद्युत नियमन आयोगको सम्बन्धमा व्यवस्था गर्न बनेको विधेयक → विद्युत नियमन आयोग ऐन, २०७४ / Electricity Regulatory Commission Bill → ERC Act, 2074",
+     "type": "Bill",
+     "status": "passed",
+     "dates": "passed/ended २०७४-०५-१९ (2017-09-04)",
+     "comment": "Act published by the Nepal Law Commission (listing: ऐन संग्रह, खण्ड: बन, वातावरण तथा जलस्रोत).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/lawcommission-12577"
+     ],
+     "sources": [
+      "http://www.parliament.gov.np/np/bills/Electricity-Regulatory-Commission-Bill"
+     ]
+    },
+    {
+     "name": "राष्ट्रिय प्राकृतिक स्रोत तथा वित्त आयोग विधेयक → ऐन, २०७४ (जलस्रोत बाँडफाँट, सम्बद्ध) / National Natural Resources and Fiscal Commission Bill → Act, 2074 (water-revenue sharing; related)",
+     "type": "Bill",
+     "status": "passed",
+     "dates": "passed/ended २०७४-०६-२७ (2017-10-13)",
+     "comment": "Act published by the Nepal Law Commission (listing: ऐन संग्रह, खण्ड: संवैधानिक निकाय तथा सुशासन).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/lawcommission-12872",
+      "https://jawafdehi.org/material/legal_corpus/parliament-bill-2074-nnrfc"
+     ],
+     "sources": [
+      "http://parliament.gov.np/np/bills/Rashtriya-Prakritik-Shrot"
+     ]
+    },
+    {
+     "name": "विपद् जोखिम न्यूनीकरण तथा व्यवस्थापन ऐन, २०७४ (जलजन्य विपद्, सम्बद्ध) / Disaster Risk Reduction and Management Act, 2074 (water-induced disaster; related)",
+     "type": "Act",
+     "status": "passed (in force)",
+     "dates": "passed/ended २०७४-०७-०५ (2017-10-22)",
+     "comment": "Act published by the Nepal Law Commission (listing: ऐन संग्रह, खण्ड: आन्तरिक प्रशासन).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/lawcommission-12260"
+     ],
+     "sources": [
+      "https://lawcommission.gov.np"
+     ]
+    },
+    {
+     "name": "खानेपानी तथा सरसफाइ सम्बन्धमा व्यवस्था गर्न बनेको विधेयक → खानेपानी तथा सरसफाइ ऐन, २०७९ / Water Supply and Sanitation Bill → Act, 2079",
+     "type": "Bill",
+     "status": "passed (HoR २०७९-०३-२३, NA २०७९-०४-१२, certified)",
+     "dates": "registered २०७६-०२-०५ (2019-05-19); passed/ended २०७९-०५-२१ (2022-09-06)",
+     "comment": "Act published by the Nepal Law Commission (listing: ऐन संग्रह, खण्ड: योजना, विकास तथा निर्माण).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/lawcommission-12198",
+      "https://jawafdehi.org/material/legal_corpus/hr-bill-2076-6",
+      "https://jawafdehi.org/material/legal_corpus/hr-bill-2076-6-auth",
+      "https://jawafdehi.org/material/parliament_development_technology/2074-brgrq73d5e08zu8u"
+     ],
+     "sources": [
+      "https://hr.parliament.gov.np/np/bills/rGx7B8bg"
+     ]
+    },
+    {
+     "name": "विद्युत विधेयक, २०७७ / Electricity Bill, 2077",
+     "type": "Bill",
+     "status": "withdrawn (NA committee report filed २०७९-०३-०५)",
+     "dates": "registered २०७७-०३-१८ (2020-07-02); passed/ended २०७९-०५-३१ (2022-09-16)",
+     "comment": "Bill (विधेयक) registered in the National Assembly (राष्ट्रिय सभा), Federal Parliament of Nepal.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/na-bill-s6-5"
+     ],
+     "sources": [
+      "https://na.parliament.gov.np/np/bills/u9W0wwFa"
+     ]
+    },
+    {
+     "name": "विद्युत विधेयक, २०८० / Electricity Bill, 2080",
+     "type": "Bill",
+     "status": "lapsed: HoR dissolved (stuck in committee since २०८०-०६-२६)",
+     "dates": "registered २०८०-०५-२७ (2023-09-13); passed/ended २०८२-०५-२७ (2025-09-12)",
+     "comment": "Bill (विधेयक) registered in the House of Representatives (प्रतिनिधि सभा), Federal Parliament of Nepal.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/hr-bill-2080-9"
+     ],
+     "sources": [
+      "https://hr.parliament.gov.np/np/bills/hWvXvuIn"
+     ]
+    },
+    {
+     "name": "जलस्रोत विधेयक, २०८१ / Water Resources Bill, 2081",
+     "type": "Bill",
+     "status": "lapsed: HoR dissolved (HoR passed २०८२-०२-०५; NA returned it २०८२-०४-२३)",
+     "dates": "registered २०८१-०२-३१ (2024-06-13); passed/ended २०८२-०५-२७ (2025-09-12)",
+     "comment": "Bill (विधेयक) registered in the House of Representatives (प्रतिनिधि सभा), Federal Parliament of Nepal.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/hr-bill-2081-23",
+      "https://jawafdehi.org/material/parliament_infrastructure_development/hor-idc-2079-wr81-report"
+     ],
+     "sources": [
+      "https://hr.parliament.gov.np/np/bills/WwR6UyFy"
+     ]
+    },
+    {
+     "name": "नवीकरणीय ऊर्जा तथा ऊर्जा दक्षता सम्बन्धी विधेयक, २०८१ (साना जलविद्युत, सम्बद्ध) / Renewable Energy and Energy Efficiency Bill, 2081 (covers small hydro; related)",
+     "type": "Bill",
+     "status": "lapsed: HoR dissolved (NA passed २०८१-११-०४)",
+     "dates": "registered २०८१-०२-३१ (2024-06-13); passed/ended २०८२-०५-२७ (2025-09-12)",
+     "comment": "Bill (विधेयक) registered in the National Assembly (राष्ट्रिय सभा), Federal Parliament of Nepal.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/na-bill-s16-2"
+     ],
+     "sources": [
+      "https://na.parliament.gov.np/np/bills/gGDFdsdh"
+     ]
+    },
+    {
+     "name": "विपद्‍सम्बन्धी केही नेपाल ऐनलाई संशोधन गर्ने अध्यादेश, २०८३ / Ordinance to Amend Certain Disaster-related Nepal Acts, 2083",
+     "type": "Ordinance",
+     "status": "ordinance in force; awaiting tabling in the new House",
+     "dates": "passed/ended २०८३-०६-३० (2026-10-16)",
+     "comment": "Nepal Gazette notice, published by the Department of Printing.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/rajpatra/2083-ari-45-01",
+      "https://jawafdehi.org/material/legal_corpus/lawcommission-13632"
+     ],
+     "sources": [
+      "https://lawcommission.gov.np/content/13632/"
+     ]
+    },
+    {
+     "name": "नेपाल–भारत दीर्घकालीन विद्युत व्यापार सम्झौता (अनुमोदन प्रस्ताव) / Nepal–India Long-Term Power Trade Agreement (ratification motion)",
+     "type": "Treaty ratification",
+     "status": "pending in HoR (tabled २०८३-०५-१८)",
+     "dates": "registered २०८३-०५-०३ (2026-08-19)",
+     "comment": "Nepal Gazette notice, published by the Department of Printing.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/rajpatra/2083-ari-33ka-01",
+      "https://jawafdehi.org/material/legal_corpus/hr-agreement-2083-5"
+     ],
+     "sources": [
+      "https://hr.parliament.gov.np/np/bills/eDBDwPDb"
+     ]
+    },
+    {
+     "name": "नवीकरणीय ऊर्जा तथा ऊर्जा दक्षता सम्बन्धी विधेयक, २०८३ (सम्बद्ध) / Renewable Energy and Energy Efficiency Bill, 2083 (related)",
+     "type": "Bill",
+     "status": "pending in HoR (distributed to members २०८३-०६-२७)",
+     "dates": "registered २०८३-०६-२२ (2026-10-08)",
+     "comment": "Bill (विधेयक) registered in the House of Representatives (प्रतिनिधि सभा), Federal Parliament of Nepal.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/hr-bill-2083-41"
+     ],
+     "sources": [
+      "https://hr.parliament.gov.np/np/bills/hMjtPpCV"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rules",
+   "title": "Rules, orders, policies and committee reports",
+   "rows": [
+    {
+     "name": "जलस्रोत नियमावली, २०५० / Water Resources Rules 2050",
+     "type": "Rules",
+     "status": "In force; passed/issued २०५०-०५-०१ BS (1993-08-17); Government of Nepal (rules).",
+     "dates": "२०५० BS",
+     "comment": "Regulation published by the Nepal Law Commission (listing: नियम संग्रह, खण्ड: वातावरण तथा जलस्रोत).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/lawcommission-12613"
+     ],
+     "sources": []
+    },
+    {
+     "name": "विद्युत नियमावली, २०५० / Electricity Rules 2050",
+     "type": "Rules",
+     "status": "In force; passed/issued २०५०-०५-०१ BS (1993-08-17); Government of Nepal (rules).",
+     "dates": "२०५० BS",
+     "comment": "Regulation published by the Nepal Law Commission (listing: नियम संग्रह, खण्ड: वातावरण तथा जलस्रोत).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/lawcommission-12953"
+     ],
+     "sources": []
+    },
+    {
+     "name": "सिंचाइ नियमावली, २०५६ / Irrigation Rules 2056",
+     "type": "Rules",
+     "status": "In force; passed/issued २०५६-०९-१९ BS (2000-01-03); Government of Nepal (rules).",
+     "dates": "२०५६ BS",
+     "comment": "Regulation published by the Nepal Law Commission (listing: नियम संग्रह, खण्ड: वातावरण तथा जलस्रोत).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/lawcommission-13055"
+     ],
+     "sources": []
+    },
+    {
+     "name": "भू तथा जलाधार संरक्षण नियमावली, २०४२ / Soil and Watershed Conservation Rules 2042",
+     "type": "Rules",
+     "status": "In force; passed/issued २०४२-१२-३१ BS (1986-04-13); Government of Nepal (rules).",
+     "dates": "२०४२ BS",
+     "comment": "Regulation published by the Nepal Law Commission (listing: नियम संग्रह, खण्ड: वन तथा निकुञ्ज).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/lawcommission-12800"
+     ],
+     "sources": []
+    },
+    {
+     "name": "विद्युत चोरी नियन्त्रण नियमावली, २०५९ / Electricity Theft Control Rules 2059",
+     "type": "Rules",
+     "status": "In force; passed/issued २०५९-०८-१२ BS (2002-11-28); Government of Nepal (rules).",
+     "dates": "२०५९ BS",
+     "comment": "Regulation published by the Nepal Law Commission (listing: नियम संग्रह, खण्ड: वातावरण तथा जलस्रोत).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/lawcommission-13479"
+     ],
+     "sources": []
+    },
+    {
+     "name": "विद्युत नियमन आयोग नियमावली, २०७५ / ERC Rules 2075",
+     "type": "Rules",
+     "status": "In force; passed/issued २०७५-०५-११ BS (2018-08-27); Government of Nepal (rules).",
+     "dates": "२०७५ BS",
+     "comment": "Regulation published by the Nepal Law Commission (listing: नियम संग्रह, खण्ड: वातावरण तथा जलस्रोत).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/lawcommission-12951"
+     ],
+     "sources": []
+    },
+    {
+     "name": "जलचर (ठेक) नियम, २०१९ / Aquatic (Lease) Rules 2019",
+     "type": "Rules",
+     "status": "In force; passed/issued २०१९-०८-१८ BS (1962-12-03); Government of Nepal (rules).",
+     "dates": "२०१९ BS",
+     "comment": "Regulation published by the Nepal Law Commission (listing: नियम संग्रह, खण्ड: वातावरण तथा जलस्रोत).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/lawcommission-12611"
+     ],
+     "sources": []
+    },
+    {
+     "name": "खानेपानी तथा सरसफाइ नियमावली, २०८१ / Water Supply and Sanitation Rules 2081",
+     "type": "Rules",
+     "status": "In force; passed/issued २०८१-१०-१० BS (2025-01-23); Government of Nepal (rules).",
+     "dates": "२०८१ BS",
+     "comment": "Nepal Gazette notice, published by the Department of Printing.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/rajpatra/2081-sankhya-50-02"
+     ],
+     "sources": []
+    },
+    {
+     "name": "प्रशोधित फोहोरपानीको मापदण्ड सम्बन्धी सूचना / Treated wastewater standards notice 2080",
+     "type": "Notice",
+     "status": "Issued; passed/issued २०८०-०१-१८ BS (2023-05-01); Government of Nepal (gazette notice).",
+     "dates": "२०८० BS",
+     "comment": "Nepal Gazette notice, published by the Department of Printing.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/rajpatra/2080-sankhya-4-02"
+     ],
+     "sources": []
+    },
+    {
+     "name": "महाकाली सिंचाइ विकास समिति (गठन) आदेश, २०३७ / Mahakali Irrigation Development Board order 2037",
+     "type": "Order",
+     "status": "Issued; His Majesty's Government (formation order under the Development Board Act, 2013).",
+     "dates": "२०३७ BS",
+     "comment": "Act/notice as published in the Nepal Gazette (नेपाल राजपत्र), taken from the Department of Printing's Rajpatra viewer (rajpatra.dop.gov.np, book ref 11433; unreachable from our host) via the Internet Archive capture…",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/rajpatra-ref-11433"
+     ],
+     "sources": []
+    },
+    {
+     "name": "मेलम्ची खानेपानी विकास समिति (गठन) (पहिलो संशोधन) आदेश, २०६७ / Melamchi board order, 1st amendment 2067",
+     "type": "Order",
+     "status": "Amendment folded into parent; passed/issued २०६७-०१-१४ BS (2010-04-27); Government of Nepal (order under the Development Board Act, 2013).",
+     "dates": "२०६७ BS",
+     "comment": "Act/notice as published in the Nepal Gazette (नेपाल राजपत्र), taken from the Department of Printing's Rajpatra viewer (rajpatra.dop.gov.np, book ref 21225; unreachable from our host) via the Internet Archive capture…",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/rajpatra-ref-21225"
+     ],
+     "sources": []
+    },
+    {
+     "name": "पूर्वाधार विकास समिति: सिक्टा, भेरी बबई, रानी जमरा स्थलगत अवलोकन प्रतिवेदन, २०८१ / Sikta, Bheri Babai, Rani Jamara field report 2081",
+     "type": "Committee report",
+     "status": "—",
+     "dates": "२०८१ BS",
+     "comment": "Field monitoring report of the Infrastructure Development Committee of the House of Representatives, Federal Parliament of Nepal, on the Sikta irrigation project, the Rani Jamara Kulariya irrigation project and the Bheri Babai diversion…",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/parliament_infrastructure_development/hor-idc-2079-sikta-2081"
+     ],
+     "sources": []
+    },
+    {
+     "name": "विकास तथा प्रविधि समिति: मेलम्ची खानेपानी आयोजना स्थलगत अध्ययन प्रतिवेदन, २०७६ / Melamchi field study 2076",
+     "type": "Document",
+     "status": "—",
+     "dates": "२०७६ BS",
+     "comment": "Inquiry, study or monitoring report of the Development and Technology Committee of the House of Representatives, Federal Parliament of Nepal.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/parliament_development_technology/2074-uatjjjid61gewhtf"
+     ],
+     "sources": []
+    },
+    {
+     "name": "राष्ट्रिय सिंचाइ नीति, २०८० / National Irrigation Policy 2080",
+     "type": "Policy",
+     "status": "—",
+     "dates": "२०८० BS",
+     "comment": "Procedure, directive, notice or other document published by the Nepal Law Commission (नेपाल कानून आयोग), the government body that drafts, reviews and recommends reform of Nepal's laws.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/nlc/nlc-13594"
+     ],
+     "sources": []
+    },
+    {
+     "name": "राष्ट्रिय खानेपानी, सरसफाइ तथा स्वच्छता नीति, २०८० / National WASH Policy 2080",
+     "type": "Policy",
+     "status": "—",
+     "dates": "२०८० BS",
+     "comment": "Procedure, directive, notice or other document published by the Nepal Law Commission (नेपाल कानून आयोग), the government body that drafts, reviews and recommends reform of Nepal's laws.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/nlc/nlc-13596"
+     ],
+     "sources": []
+    },
+    {
+     "name": "नदी तथा जल उत्पन्न विपद् व्यवस्थापन नीति, २०८० / River and water-induced disaster policy 2080",
+     "type": "Policy",
+     "status": "—",
+     "dates": "२०८० BS",
+     "comment": "Report or study published by the Office of the Prime Minister and Council of Ministers (प्रधानमन्त्री तथा मन्त्रिपरिषद्को कार्यालय), Nepal's central executive office, which serves the Council of Ministers and coordinates government policy.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/opmcm/opmcm-321"
+     ],
+     "sources": []
+    },
+    {
+     "name": "जलविद्युत विकास नीति, २०५८ / Hydropower Development Policy 2058",
+     "type": "Policy",
+     "status": "—",
+     "dates": "२०५८ BS",
+     "comment": "Report or study published by the Office of the Prime Minister and Council of Ministers (प्रधानमन्त्री तथा मन्त्रिपरिषद्को कार्यालय), Nepal's central executive office, which serves the Council of Ministers and coordinates government policy.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/opmcm/opmcm-324"
+     ],
+     "sources": []
+    }
+   ]
+  },
+  {
+   "id": "provinces",
+   "title": "Provincial water, energy and disaster laws",
+   "rows": [
+    {
+     "name": "प्रदेश सिंचाई ऐन, २०७५",
+     "type": "Koshi Province law (water)",
+     "status": "in force (ministry's current-law list)",
+     "dates": "२०७५ BS",
+     "comment": "Provincial Act of Koshi Province (कोशी प्रदेश, formerly Province No. 1).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/koshi_province_law/koshi-1302"
+     ],
+     "sources": [
+      "https://koshi.gov.np/notices/1302"
+     ]
+    },
+    {
+     "name": "प्रदेश सिंचाई नियमावली, २०८१",
+     "type": "Koshi Province law (water)",
+     "status": "in force (ministry's current-law list)",
+     "dates": "२०८१ BS",
+     "comment": "Provincial rules (नियमावली) of Koshi Province (कोशी प्रदेश, formerly Province No. 1).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/koshi_province_law/koshi-664"
+     ],
+     "sources": [
+      "https://koshi.gov.np/notices/664"
+     ]
+    },
+    {
+     "name": "कोशी प्रदेश खानेपानी तथा सरसफाई ऐन, २०८२",
+     "type": "Koshi Province law (water)",
+     "status": "in force (ministry's current-law list)",
+     "dates": "२०८२ BS",
+     "comment": "Provincial Act of Koshi Province (कोशी प्रदेश, formerly Province No. 1).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/koshi_province_law/koshi-673"
+     ],
+     "sources": [
+      "https://koshi.gov.np/notices/673"
+     ]
+    },
+    {
+     "name": "प्रदेश सिंचाई (पहिलो संशोधन) नियमावली, २०८२",
+     "type": "Koshi Province law (water)",
+     "status": "amending act/rules",
+     "dates": "२०८२ BS",
+     "comment": "Provincial rules (नियमावली) of Koshi Province (कोशी प्रदेश, formerly Province No. 1).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/koshi_province_law/koshi-660"
+     ],
+     "sources": [
+      "https://koshi.gov.np/notices/660"
+     ]
+    },
+    {
+     "name": "प्रदेश विद्युत ऐेन, २०७६",
+     "type": "Koshi Province law (energy)",
+     "status": "in force (ministry's current-law list)",
+     "dates": "२०७६ BS",
+     "comment": "Provincial rules (नियमावली) of Koshi Province (कोशी प्रदेश, formerly Province No. 1).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/koshi_province_law/koshi-674"
+     ],
+     "sources": [
+      "https://koshi.gov.np/notices/674"
+     ]
+    },
+    {
+     "name": "विपद् व्यवस्थापन ऐन, २०७५",
+     "type": "Koshi Province law (disaster)",
+     "status": "in force (ministry's current-law list)",
+     "dates": "२०७५ BS",
+     "comment": "Provincial Act of Koshi Province (कोशी प्रदेश, formerly Province No. 1).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/koshi_province_law/koshi-670"
+     ],
+     "sources": [
+      "https://koshi.gov.np/notices/670"
+     ]
+    },
+    {
+     "name": "विपद् व्यवस्थापन ऐन,२०७५",
+     "type": "Koshi Province law (disaster)",
+     "status": "in force (ministry's current-law list)",
+     "dates": "२०७५ BS",
+     "comment": "Provincial Act of Koshi Province (कोशी प्रदेश, formerly Province No. 1).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/koshi_province_law/koshi-14"
+     ],
+     "sources": [
+      "https://koshi.gov.np/notices/14"
+     ]
+    },
+    {
+     "name": "विपद् व्यवस्थापन नियमावली, २०८२",
+     "type": "Koshi Province law (disaster)",
+     "status": "in force (ministry's current-law list)",
+     "dates": "२०८२ BS",
+     "comment": "Provincial rules (नियमावली) of Koshi Province (कोशी प्रदेश, formerly Province No. 1).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/koshi_province_law/koshi-662"
+     ],
+     "sources": [
+      "https://koshi.gov.np/notices/662"
+     ]
+    },
+    {
+     "name": "प्रादेशिक विद्य‍ुत ऐन, २०७७",
+     "type": "Madhesh Province law (energy)",
+     "status": "in force (ministry's current-law list)",
+     "dates": "२०७७ BS",
+     "comment": "Provincial Act of Madhesh Province.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/madhesh_province_law/madhesh-e2365a5a20"
+     ],
+     "sources": [
+      "https://mohcl.madhesh.gov.np/content/260/regional-electricity-board--2077/"
+     ]
+    },
+    {
+     "name": "प्रदेश जलचर संरक्षण र व्यवस्थापन ऐन, २०७६",
+     "type": "Bagmati Province law (water)",
+     "status": "in force (ministry's current-law list)",
+     "dates": "२०७६ BS",
+     "comment": "Provincial Act of Bagmati Province (बागमती प्रदेश, formerly Province No. 3).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/bagmati_province_law/bagmati-d608a3caaf"
+     ],
+     "sources": [
+      "https://moial.bagamati.gov.np/content/71/provincial-aquatic-conservation-and-management-act--2076/"
+     ]
+    },
+    {
+     "name": "प्रदेश विपद् व्यवस्थापन ऐन, २०७५",
+     "type": "Bagmati Province law (disaster)",
+     "status": "in force (ministry's current-law list)",
+     "dates": "२०७५ BS",
+     "comment": "Provincial Act of Bagmati Province (बागमती प्रदेश, formerly Province No. 3).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/bagmati_province_law/bagmati-5044cfb782"
+     ],
+     "sources": [
+      "https://moial.bagamati.gov.np/content/58/state-disaster-management-act--2075/"
+     ]
+    },
+    {
+     "name": "ताल संरक्षण तथा विकास प्राधिकरण सम्वन्धी ऐन, २०७५, प्रदेश औद्योगिक व्यवसाय ऐन, २०७५, गण्डकी प्रदेश प्रशिकक्षण प्रतिष्ठान ऐन, २०७५",
+     "type": "Gandaki Province law (water)",
+     "status": "as gazetted",
+     "dates": "२०७५ BS",
+     "comment": "Provincial Act of Gandaki Province.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/gandaki_province_law/gandaki-76baa9fd4f"
+     ],
+     "sources": [
+      "https://rajpatra.gandaki.gov.np/rajpatra-view-pdf/l-ai-ai-ai_1561961174"
+     ]
+    },
+    {
+     "name": "ताल संरक्षण तथा विकास प्राधिकरण नियमावली, २०७६",
+     "type": "Gandaki Province law (water)",
+     "status": "as gazetted",
+     "dates": "२०७६ BS",
+     "comment": "Provincial Act of Gandaki Province.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/gandaki_province_law/gandaki-0ed953d081"
+     ],
+     "sources": [
+      "https://rajpatra.gandaki.gov.np/rajpatra-view-pdf/l-l_1579246833"
+     ]
+    },
+    {
+     "name": "गण्डकी प्रदेश सिंचाइ ऐन,२०७८",
+     "type": "Gandaki Province law (water)",
+     "status": "as gazetted",
+     "dates": "२०७८ BS",
+     "comment": "Provincial Act of Gandaki Province.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/gandaki_province_law/gandaki-78826dc90a"
+     ],
+     "sources": [
+      "https://rajpatra.gandaki.gov.np/rajpatra-view-pdf/gandaki-province-irrigation-act-20782022"
+     ]
+    },
+    {
+     "name": "गण्डकी प्रदेश खानेपानी तथा सरसफाइ ऐन, २०७९",
+     "type": "Gandaki Province law (water)",
+     "status": "as gazetted",
+     "dates": "२०७९ BS",
+     "comment": "Provincial Act of Gandaki Province.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/gandaki_province_law/gandaki-9355aea579"
+     ],
+     "sources": [
+      "https://rajpatra.gandaki.gov.np/rajpatra-view-pdf/Gandaki%20Province%20Water%20Supply%20and%20Sanitation%20Act"
+     ]
+    },
+    {
+     "name": "गण्डकी प्रदेश विद्य‍ुत विकास ऐन,२०८२",
+     "type": "Gandaki Province law (energy)",
+     "status": "as gazetted",
+     "dates": "२०८२ BS",
+     "comment": "Provincial Act of Gandaki Province.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/gandaki_province_law/gandaki-a4bda87df4"
+     ],
+     "sources": [
+      "https://rajpatra.gandaki.gov.np/rajpatra-view-pdf/Gandaki%20Province%20Electricity%20Development%20Act"
+     ]
+    },
+    {
+     "name": "प्रदेश विपद् व्यवस्थापन नियमावली,२०७७",
+     "type": "Gandaki Province law (disaster)",
+     "status": "as gazetted",
+     "dates": "२०७७ BS",
+     "comment": "Provincial Act of Gandaki Province.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/gandaki_province_law/gandaki-b211ef92c4"
+     ],
+     "sources": [
+      "https://rajpatra.gandaki.gov.np/rajpatra-view-pdf/province-disaster-management-regulation-2077"
+     ]
+    },
+    {
+     "name": "प्रदेश विपद् व्यवस्थापन (पहिलो संशोधन) नियमावली, २०८०",
+     "type": "Gandaki Province law (disaster)",
+     "status": "amending act/rules",
+     "dates": "२०८० BS",
+     "comment": "Provincial Act of Gandaki Province.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/gandaki_province_law/gandaki-5842d3fc4c"
+     ],
+     "sources": [
+      "https://rajpatra.gandaki.gov.np/rajpatra-view-pdf/state-disaster-management-first-amendment-rules-2080"
+     ]
+    },
+    {
+     "name": "प्रदेश विपद् व्यवस्थापन (दोस्रो संशोधन) नियमावली, २०८१",
+     "type": "Gandaki Province law (disaster)",
+     "status": "amending act/rules",
+     "dates": "२०८१ BS",
+     "comment": "Provincial Act of Gandaki Province.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/gandaki_province_law/gandaki-ccd17212bf"
+     ],
+     "sources": [
+      "https://rajpatra.gandaki.gov.np/rajpatra-view-pdf/state-disaster-management-second-amendment-rules-2081"
+     ]
+    },
+    {
+     "name": "प्रदेश विपद् व्यवस्थापन(चौथो संशोधन) नियमावली, २०८३",
+     "type": "Gandaki Province law (disaster)",
+     "status": "amending act/rules",
+     "dates": "२०८३ BS",
+     "comment": "Provincial Act of Gandaki Province.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/gandaki_province_law/gandaki-f383bb8e8d"
+     ],
+     "sources": [
+      "https://rajpatra.gandaki.gov.np/rajpatra-view-pdf/provincial-disaster-management-fourth-amendment-regulations-2083"
+     ]
+    },
+    {
+     "name": "प्रदेश विपद् व्यवस्थापन(तेस्रो संशोधन) नियमावली, २०८३",
+     "type": "Gandaki Province law (disaster)",
+     "status": "amending act/rules",
+     "dates": "२०८३ BS",
+     "comment": "Provincial Act of Gandaki Province.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/gandaki_province_law/gandaki-e23407aa5e"
+     ],
+     "sources": [
+      "https://rajpatra.gandaki.gov.np/rajpatra-view-pdf/provincial-disaster-management-third-amendment-rules-2083"
+     ]
+    },
+    {
+     "name": "प्रदेश विपद् व्यवस्थापन ऐन, २०८१",
+     "type": "Lumbini Province law (disaster)",
+     "status": "in force (ministry's current-law list)",
+     "dates": "२०८१ BS",
+     "comment": "Provincial Act of Lumbini Province (लुम्बिनी प्रदेश, formerly Province No. 5).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/lumbini_province_law/lumbini-d25468ae3f"
+     ],
+     "sources": [
+      "https://moial.lumbini.gov.np/publications/288"
+     ]
+    },
+    {
+     "name": "कर्णाली प्रदेश विपद् जोखिम न्यूनीकरण तथा व्यवस्थापन नियमावली, २०७६",
+     "type": "Karnali Province law (disaster)",
+     "status": "in force (ministry's current-law list)",
+     "dates": "२०७६ BS",
+     "comment": "Rules (नियमावली) of Karnali Province (कर्णाली प्रदेश, formerly Province No. 6).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/karnali_province_law/karnali-dc980869d0"
+     ],
+     "sources": [
+      "https://ocmcm.karnali.gov.np/content/682/bipad-/"
+     ]
+    },
+    {
+     "name": "प्रदेश विपद् जोखिम न्यूनीकरण तथा व्यवस्थापन ऐन, २०७५",
+     "type": "Sudurpashchim Province law (disaster)",
+     "status": "in force (ministry's current-law list)",
+     "dates": "२०७५ BS",
+     "comment": "Act of Sudurpashchim Province (सुदूरपश्चिम प्रदेश, formerly Province No. 7).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/sudurpashchim_province_law/sudurpashchim-f4f24c90e7"
+     ],
+     "sources": [
+      "https://moial.sudurpashchim.gov.np/content/120/ainn-/"
+     ]
+    },
+    {
+     "name": "प्रदेश विपद् जोखिम न्यूनीकरण तथा व्यवस्थापन ऐन, (पहिलो संशोधन) ऐन, २०८०",
+     "type": "Sudurpashchim Province law (disaster)",
+     "status": "amending act/rules",
+     "dates": "२०८० BS",
+     "comment": "Act of Sudurpashchim Province (सुदूरपश्चिम प्रदेश, formerly Province No. 7).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/sudurpashchim_province_law/sudurpashchim-d8ba7f7cee"
+     ],
+     "sources": [
+      "https://moial.sudurpashchim.gov.np/content/2/province-disaster-refund-risk-listening-and-management/"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "treaties",
+   "title": "Treaties and international water law",
+   "rows": [
+    {
+     "name": "Kosi Project Agreement (original)",
+     "type": "Treaty (Nepal–India)",
+     "status": "superseded: text replaced by the 1966 revised agreement",
+     "dates": "signed 1954-04-25 (२०११-०१-१३ BS); ratified: no ratification process (executive agreement)",
+     "comment": "Kosi Project Agreement (original)",
+     "jawafdehi": [],
+     "sources": [
+      "mea.gov.in treaty database (no 1954 Kosi record; Nepal list has 76 treaties), MoEWRI, WECS"
+     ]
+    },
+    {
+     "name": "Revised Kosi Project Agreement (amends 1954)",
+     "type": "Treaty (Nepal–India)",
+     "status": "in force",
+     "dates": "signed 1966-12-19 (२०२३-०९-०४ BS); ratified: executive agreement",
+     "comment": "Bilateral agreement, Nepal–India.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/treaties/moewri-kosi-1966",
+      "https://jawafdehi.org/material/treaties/mea-kosi-1966"
+     ],
+     "sources": [
+      "MoEWRI treaty page (giwmscdnone.gov.np); MEA treaty 1487"
+     ]
+    },
+    {
+     "name": "Gandak Irrigation and Power Project Agreement (amended 1964, 1973)",
+     "type": "Treaty (Nepal–India)",
+     "status": "in force",
+     "dates": "signed 1959-12-04 (२०१६-०८-१९ BS); ratified: executive agreement",
+     "comment": "Bilateral agreement, Nepal–India, signed in Kathmandu on 4 December 1959; the text carries notes on the amendments of 30 April 1964 and 29 November 1973.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/treaties/moewri-gandak-1959",
+      "https://jawafdehi.org/material/treaties/mea-gandak-1959"
+     ],
+     "sources": [
+      "MoEWRI treaty page; MEA treaty 1380"
+     ]
+    },
+    {
+     "name": "Mahakali Treaty (Integrated Development of the Mahakali River)",
+     "type": "Treaty (Nepal–India)",
+     "status": "in force; Pancheshwar DPR still not agreed",
+     "dates": "signed 1996-02-12 (२०५२-१०-२९ BS); ratified: Parliament joint session २०५३-०६-०४ BS (1996-09-20), two-thirds, with 4 resolutions [date from secondary sources]",
+     "comment": "Bilateral treaty, Nepal–India, on the Mahakali River including the Sarada Barrage, Tanakpur Barrage and Pancheshwar Project.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/treaties/moewri-mahakali-1996",
+      "https://jawafdehi.org/material/treaties/mea-mahakali-1996"
+     ],
+     "sources": [
+      "MoEWRI treaty page; WECS; MEA treaty 87"
+     ]
+    },
+    {
+     "name": "Mahakali Treaty: parliament ratification record",
+     "type": "Treaty (—)",
+     "status": "—",
+     "dates": "—",
+     "comment": "Mahakali Treaty: parliament ratification record",
+     "jawafdehi": [],
+     "sources": [
+      "parliament.gov.np Wayback (captures start 2008, no 2053 records), elibrary.parliament.gov.np (only a book on the treaty), Law Commission treaty list (26 multilateral treaties, no bilateral)"
+     ]
+    },
+    {
+     "name": "Power Trade Agreement 1996/97",
+     "type": "Treaty (Nepal–India)",
+     "status": "superseded in practice by the 2014 PTA",
+     "dates": "signed 1997 (press; exact date not on an official page)",
+     "comment": "Power Trade Agreement 1996/97",
+     "jawafdehi": [],
+     "sources": [
+      "MoEWRI and WECS treaty pages, MEA Nepal treaty list (no 1990s power-trade record)"
+     ]
+    },
+    {
+     "name": "Agreement on Electric Power Trade, Cross-Border Transmission Interconnection and Grid Connectivity (PTA)",
+     "type": "Treaty (Nepal–India)",
+     "status": "in force",
+     "dates": "signed 2014-10-21 (२०७१-०७-०४ BS); ratified: executive agreement",
+     "comment": "Bilateral agreement, Nepal–India (the Power Trade Agreement, PTA), signed in Kathmandu on 21 October 2014.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/treaties/moewri-pta-2014"
+     ],
+     "sources": [
+      "MoEWRI treaty page; MEA treaty 2672 (same text)"
+     ]
+    },
+    {
+     "name": "Long-term Power Trade Agreement",
+     "type": "Treaty (Nepal–India)",
+     "status": "signed; ratification pending",
+     "dates": "signed 2024-01-04 (२०८०-०९-१९ BS); ratified: tabled in HoR for ratification २०८३-०५-१८; pending",
+     "comment": "Treaty/agreement (सन्धि सम्झौता) registered in the House of Representatives (प्रतिनिधि सभा) for ratification: session 2, registration no.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/hr-agreement-2083-5",
+      "https://jawafdehi.org/material/rajpatra/2083-ari-33ka-01"
+     ],
+     "sources": [
+      "hr.parliament.gov.np bill eDBDwPDb; Rajpatra"
+     ]
+    },
+    {
+     "name": "Pancheshwar Development Authority: Terms of Reference",
+     "type": "Treaty (Nepal–India)",
+     "status": "in force",
+     "dates": "signed PDA formed 2014",
+     "comment": "Terms of Reference of the Pancheshwar Development Authority, the bi-national body set up under Article 10 of the 1996 Mahakali Treaty to develop the Pancheshwar Multipurpose Project.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/treaties/india-dowr-pda-tor"
+     ],
+     "sources": [
+      "India Dept of Water Resources (jalshakti-dowr.gov.in); no Nepali official copy on MoEWRI/WECS"
+     ]
+    },
+    {
+     "name": "SAARC Framework Agreement for Energy Cooperation (Electricity)",
+     "type": "Treaty (8 SAARC states)",
+     "status": "in force per SAARC",
+     "dates": "signed 2014-11-27 (२०७१-०८-११ BS); ratified: Nepal signatory; ratification not confirmed",
+     "comment": "Regional agreement of the eight SAARC member states, signed in Kathmandu on 27 November 2014 at the 18th SAARC Summit.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/treaties/moewri-saarc-energy-2014"
+     ],
+     "sources": [
+      "MoEWRI treaty page"
+     ]
+    },
+    {
+     "name": "BBIN energy MoU",
+     "type": "Treaty (Bangladesh–Bhutan–India–Nepal)",
+     "status": "no signed BBIN energy MoU found (BBIN has a Motor Vehicles Agreement only)",
+     "dates": "—",
+     "comment": "BBIN energy MoU",
+     "jawafdehi": [],
+     "sources": [
+      "MoEWRI, MEA, mofa.gov.np search"
+     ]
+    },
+    {
+     "name": "Nepal–Bangladesh MoU on Cooperation in the Power Sector",
+     "type": "Treaty (Nepal–Bangladesh)",
+     "status": "in force",
+     "dates": "signed 2018-08-10 (२०७५-०४-२५ BS); ratified: MoU",
+     "comment": "Bilateral memorandum of understanding, Nepal–Bangladesh, signed in Kathmandu on 10 August 2018.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/treaties/moewri-nepal-bangladesh-power-mou"
+     ],
+     "sources": [
+      "MoEWRI treaty page"
+     ]
+    },
+    {
+     "name": "Minor Irrigation Works and Water Supply Projects Agreement",
+     "type": "Treaty (Nepal–India)",
+     "status": "historical",
+     "dates": "signed 1954-07-14 (२०११-०३-३० BS); ratified: executive agreement",
+     "comment": "Bilateral agreement, Nepal–India, signed 14 July 1954.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/treaties/mea-minor-irrigation-1954"
+     ],
+     "sources": [
+      "MEA treaty 1316"
+     ]
+    },
+    {
+     "name": "Trisuli Hydro-Electric Project Agreement",
+     "type": "Treaty (Nepal–India)",
+     "status": "historical",
+     "dates": "signed 1958-11-20 (२०१५-०८-०५ BS); ratified: executive agreement",
+     "comment": "Bilateral agreement, Nepal–India, signed 20 November 1958.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/treaties/mea-trisuli-1958"
+     ],
+     "sources": [
+      "MEA treaty 1366"
+     ]
+    },
+    {
+     "name": "Development of Irrigation, Drinking Water Supply and Power Agreement",
+     "type": "Treaty (Nepal–India)",
+     "status": "historical",
+     "dates": "signed 1959-03-04 (२०१५-११-२१ BS); ratified: executive agreement",
+     "comment": "Bilateral agreement, Nepal–India, signed 4 March 1959.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/treaties/mea-irrigation-water-power-1959"
+     ],
+     "sources": [
+      "MEA treaty 1368"
+     ]
+    },
+    {
+     "name": "Devighat Hydro-Electric Project Agreement",
+     "type": "Treaty (Nepal–India)",
+     "status": "historical",
+     "dates": "signed 1978-06-08 (२०३५-०२-२६ BS); ratified: executive agreement",
+     "comment": "Bilateral agreement, Nepal–India, signed 8 June 1978.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/treaties/mea-devighat-1978"
+     ],
+     "sources": [
+      "MEA treaty 1757"
+     ]
+    },
+    {
+     "name": "Ramsar Convention on Wetlands",
+     "type": "Treaty (multilateral)",
+     "status": "in force (10 Ramsar sites)",
+     "dates": "signed 1971-02-02 (२०२७-१०-२० BS); ratified: Nepal acceded Dec 1987; in force for Nepal 1988-04-17",
+     "comment": "Multilateral convention concluded at Ramsar, Iran, on 2 February 1971, as registered in the UN Treaty Series (vol.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/treaties/unts-ramsar-1971"
+     ],
+     "sources": [
+      "UN Treaty Series vol. 996 No. 14583 (treaties.un.org); ramsar.org country profile"
+     ]
+    },
+    {
+     "name": "UN Watercourses Convention",
+     "type": "Treaty (multilateral (reference))",
+     "status": "in force since 2014-08-17 (43 parties)",
+     "dates": "signed 1997-05-21 (२०५४-०२-०८ BS); ratified: Nepal not a party",
+     "comment": "Multilateral convention adopted by the UN General Assembly on 21 May 1997; in force since 17 August 2014.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/treaties/un-watercourses-1997"
+     ],
+     "sources": [
+      "legal.un.org; UNTC XXVII-12"
+     ]
+    },
+    {
+     "name": "UNECE Water Convention (Helsinki)",
+     "type": "Treaty (multilateral (reference))",
+     "status": "in force since 1996-10-06 (64 parties)",
+     "dates": "signed 1992-03-17 (२०४८-१२-०४ BS); ratified: Nepal not a party",
+     "comment": "Multilateral convention done at Helsinki on 17 March 1992; in force since 6 October 1996; open to all UN members since 2016.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/treaties/unece-water-convention-1992"
+     ],
+     "sources": [
+      "UNTC XXVII-5 certified true copy"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "older-bills",
+   "title": "Older lapsed water and energy bills (before 2074 BS)",
+   "rows": [
+    {
+     "name": "विद्युत सम्बन्धी कानूनलाई संशोधन र एकीकरण गर्न बनेको विधेयक (Electricity Bill, 2065)",
+     "type": "Bill (CA-I / Legislature-Parliament (2065–69))",
+     "status": "lapsed with CA dissolution २०६९-०२-१४ [press: sent back, re-tabled, 142 amendments in Legislation Committee]",
+     "dates": "tabled Chaitra 2065 [press]",
+     "comment": "Government bill text as published on the Ministry of Energy's website (moen.gov.np, 'electricity_act-draft').",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/moen-electricity-bill-2065"
+     ],
+     "sources": [
+      "moen.gov.np (Wayback 2011); can.gov.np bill pages (Wayback 2010–14); Urja Khabar used only for name/date"
+     ]
+    },
+    {
+     "name": "नेपाल विद्युत नियमन आयोगको सम्बन्धमा व्यवस्था गर्न बनेको विधेयक (ERC Bill, 2065)",
+     "type": "Bill (CA-I / Legislature-Parliament (2065–69))",
+     "status": "not enacted then; re-done as the ERC Bill 2073",
+     "dates": "tabled Chaitra 2065 [press]",
+     "comment": "Government bill text as published on the Ministry of Energy's website (moen.gov.np, 'nepal_electricity_regulatory_commission_act-draft').",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/moen-erc-bill-2065"
+     ],
+     "sources": [
+      "moen.gov.np (Wayback 2011)"
+     ]
+    },
+    {
+     "name": "CA-I: 31 bills pending at dissolution (bundle as of २०६९-०१-२२)",
+     "type": "Bill (CA-I)",
+     "status": "lapsed २०६९-०२-१४",
+     "dates": "—",
+     "comment": "CA-I: 31 bills pending at dissolution (bundle as of 2069-01-22)",
+     "jawafdehi": [],
+     "sources": [
+      "can.gov.np /bills/view/69 (Wayback 2014) lists RunningBills206932BillsIncluded0.zip; the file has no capture"
+     ]
+    },
+    {
+     "name": "भूमिगत जलस्रोत संरक्षण तथा नियमन गर्ने सम्बन्धमा व्यवस्था गर्न बनेको विधेयक, २०७२ (Groundwater Resources Bill, 2072)",
+     "type": "Bill (Legislature-Parliament (2070–74))",
+     "status": "never passed; lapsed when the Legislature-Parliament ended (2074)",
+     "dates": "tabled tabled २०७२-०५-२४ (Minister for Irrigation)",
+     "comment": "Register published by the Legislature-Parliament Secretariat's Bill Section (sessions 1 to 4 of the Legislature-Parliament after the second Constituent Assembly election): registration date, bill name, presenter, original/amendment,…",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/lp-bills-register-2072-11-14"
+     ],
+     "sources": [
+      "parliament.gov.np registered-bills page + downloads (Wayback 2016–18); moir.gov.np, wecs.gov.np Wayback"
+     ]
+    },
+    {
+     "name": "विद्युत नियमन आयोगको सम्बन्धमा व्यवस्था गर्न बनेको विधेयक, २०७३ (ERC Bill, 2073)",
+     "type": "Bill (Legislature-Parliament (2070–74))",
+     "status": "passed → ERC Act 2074 (certified २०७४-०५-१९)",
+     "dates": "tabled 2073",
+     "comment": "Bill as registered in the Legislature-Parliament (cover: Legislature-Parliament Secretariat, Singha Durbar), under Article 296(1) of the Constitution of Nepal.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/lp-erc-bill-2073",
+      "https://jawafdehi.org/material/legal_corpus/lawcommission-12577"
+     ],
+     "sources": [
+      "moen.gov.np (Wayback 2017); parliament.gov.np bill page Biddhyut-Niyaman"
+     ]
+    },
+    {
+     "name": "Electricity bill ~2072",
+     "type": "Bill (Legislature-Parliament (2070–74))",
+     "status": "no electricity bill in the official register of sessions 1–4 (to २०७२-११-१४); press says the next one was 2077",
+     "dates": "—",
+     "comment": "Electricity bill ~2072",
+     "jawafdehi": [],
+     "sources": [
+      "LP register (OCR, all 12 pages); parliament.gov.np bill-type lists (Wayback 2017–18, 180 bill pages)"
+     ]
+    },
+    {
+     "name": "Bills of the 2048–59 parliaments (water/energy)",
+     "type": "Bill (1990–2002 parliaments)",
+     "status": "no lapsed water/energy bill found; a 2058 electricity draft was never tabled [press]",
+     "dates": "—",
+     "comment": "Bills of the 2048–59 parliaments (water/energy)",
+     "jawafdehi": [],
+     "sources": [
+      "parliament.gov.np Wayback (no captures before 2008), Law Commission source nlc on Jawafdehi (162 items, none)"
+     ]
+    }
+   ]
+  }
+ ],
+ "limitations": [
+  "#14, #15, #18: first and second amendments to the Water Supply Corporation Act and the first NEA Act amendment: folded into the consolidated parent acts (on Jawafdehi); the gazette copies were not found on Wayback.",
+  "#16 Mahakali Treaty ratification (2053): no official text online; see the treaties report below.",
+  "#23 ERC Bill (2074): the Legislature-Parliament attachment (parliament.gov.np/uploads/attachments/mtefd4cvf0clenkb.pdf) has no archived copy (Wayback only holds a 301), and the current parliament sites return 404. The ERC Act itself is on Jawafdehi.",
+  "Bills that lapsed before 2074 (electricity bills reported from 2066 and 2072): no official page found.",
+  "Provincial laws come from each province's official law list; a province with no water act on its list (Madhesh, Lumbini, Karnali, Sudurpashchim) may still have passed one that the list leaves out.",
+  "Dates marked [press] or [secondary sources] come from news reports, not an official record. BS dates are converted to AD with nepali_datetime.",
+  "Committee reports name private attendees; those names are masked on Jawafdehi.",
+  "The UN Watercourses Convention (1997) and the UNECE Water Convention (1992) are listed for reference; Nepal is not a party to either.",
+  "The one-line description of each document is the first sentence of its own Jawafdehi record."
+ ]
+}
