@@ -228,3 +228,29 @@ describe('/new-cases/ at the edge', () => {
     expect(res.headers.get('Cache-Control')).toBe('no-store');
   });
 });
+
+// /lists/water/ is built from a data file and rendered at the edge like the
+// homepage; it prefetches nothing, and that is not a failure for it.
+describe('/lists/water/ at the edge', () => {
+  it('renders /lists/water/ through EdgePages even with no prefetched data', async () => {
+    const render = vi
+      .spyOn(bundle, 'render')
+      .mockResolvedValue(homeRender({ prefetch: { fulfilled: [], failed: [] } }) as never);
+    const env = makeEnv();
+    const { ctx } = makeCtx(env);
+
+    const res = await worker.fetch(new Request('https://jawafdehi.org/lists/water/'), env as never, ctx as never);
+
+    expect(render).toHaveBeenCalledWith('/lists/water/', undefined, { edge: true });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('X-Edge-SSR')).toBe('render');
+  });
+
+  it('301s the slashless /lists/water to the canonical slashed URL', async () => {
+    const env = makeEnv();
+    const { ctx } = makeCtx(env);
+    const res = await worker.fetch(new Request('https://jawafdehi.org/lists/water'), env as never, ctx as never);
+    expect(res.status).toBe(301);
+    expect(res.headers.get('Location')).toBe('/lists/water/');
+  });
+});

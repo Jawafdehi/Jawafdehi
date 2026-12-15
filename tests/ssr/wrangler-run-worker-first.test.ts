@@ -57,9 +57,13 @@ describe('wrangler.toml routes / and /search through the Worker', () => {
     },
   );
 
+  it.each(['/lists/water', '/lists/water/'])('runs the Worker first for %s, rendered at the edge', (path) => {
+    expect(runWorkerFirst()).toContain(path);
+  });
+
   it('keeps every other asset off the Worker', () => {
     const patterns = runWorkerFirst();
-    for (const path of ['/index.html', '/about/', '/assets/app.js', '/search-index.json', '/sitemap-site.xml', '/sitemap-news.xml']) {
+    for (const path of ['/index.html', '/about/', '/assets/app.js', '/search-index.json', '/sitemap-site.xml', '/sitemap-news.xml', '/lists/water/water-laws-jawafdehi.pdf']) {
       expect(patterns.some((p) => matches(p, path)), path).toBe(false);
     }
   });

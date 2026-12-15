@@ -1127,6 +1127,9 @@ const MAX_PURGE_BODY_BYTES = 16 * 1024;
 // list (and its case links) are in the HTML and current. Only the canonical
 // slashed form; the assets binding still 307s the slashless one to it.
 const NEW_CASES_PATH = '/new-cases/';
+// Pages built from a data file in the bundle (no API call), rendered at the edge
+// the same way so the whole page is in the HTML: /lists/water/.
+const EDGE_STATIC_PAGES = new Set(['/lists/water/']);
 
 // Headers EdgePages sets for the cache or for the gateway, never for a browser.
 const EDGE_INTERNAL_HEADERS = ['Cache-Tag', 'Cloudflare-CDN-Cache-Control', 'X-Edge-SSR-Reason'];
@@ -1217,7 +1220,7 @@ async function handleHomeRender(env: Env, ctx?: WorkerContext, path = '/'): Prom
     deadlineMs: positiveInt(env.EDGE_SSR_DEADLINE_MS, DEFAULT_EDGE_DEADLINE_MS),
     token: edgeApiTokenNoWait(env, ctx?.waitUntil ? (p) => ctx.waitUntil?.(p) : undefined),
     edgeSecret: env.EDGE_SSR_API_SECRET?.trim() || null,
-  }, path);
+  }, path, !EDGE_STATIC_PAGES.has(path));
   if (outcome.kind === 'ok') {
     return new Response(outcome.html, {
       status: 200,
@@ -1250,7 +1253,9 @@ async function handleEdgePageRequest(request: Request, env: Env, ctx?: WorkerCon
 
   // The homepage. The gateway forwards it without its query string, so this is
   // one cache entry however `/` was linked.
-  if (url.pathname === '/' || url.pathname === NEW_CASES_PATH) return handleHomeRender(env, ctx, url.pathname);
+  if (url.pathname === '/' || url.pathname === NEW_CASES_PATH || EDGE_STATIC_PAGES.has(url.pathname)) {
+    return handleHomeRender(env, ctx, url.pathname);
+  }
 
   // A crawlable search listing. The inner request already carries the
   // normalised listingPath, so the cache keys one copy per (type, page).
@@ -1829,7 +1834,13 @@ export default {
     // On any failure the pre-rendered page still goes out, as a 200: unlike a
     // /search listing it is a complete, valid homepage, only older. no-store,
     // so neither a browser nor a CDN keeps the older copy.
-    if ((path === '/' || path === NEW_CASES_PATH) && edgeSsrEnabled(env) && (request.method === 'GET' || request.method === 'HEAD')) {
+    if (EDGE_STATIC_PAGES.has(`${path}/`) && (request.method === 'GET' || request.method === 'HEAD')) {
+      return new Response(null, {
+        status: 301,
+        headers: { Location: `${path}/${url.search}`, 'Cache-Control': 'public, max-age=86400', ...secHeaders },
+      });
+    }
+    if ((path === '/' || path === NEW_CASES_PATH || EDGE_STATIC_PAGES.has(path)) && edgeSsrEnabled(env) && (request.method === 'GET' || request.method === 'HEAD')) {
       const inner = new Request(new URL(path, url.origin).toString(), {
         method: request.method,
         headers: { Accept: 'text/html' },

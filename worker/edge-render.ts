@@ -96,6 +96,7 @@ async function renderChecked(
   bundle: EdgeBundle,
   path: string,
   config: EdgeRenderConfig,
+  needsData = true,
 ): Promise<{ kind: 'rendered'; result: RenderResult } | Exclude<EdgeRenderOutcome, { kind: 'ok' | 'moved' }>> {
   bundle.setApiTimeout(config.apiTimeoutMs);
   bundle.setPrerenderToken(config.token);
@@ -133,7 +134,7 @@ async function renderChecked(
   // Every record route prefetches its record. Nothing fulfilled means a branch
   // stopped matching, and a page with an empty cache is a skeleton: never cache
   // that under a record's URL for an hour.
-  if (fulfilled.length === 0) return { kind: 'error', reason: 'no data was prefetched for this page' };
+  if (needsData && fulfilled.length === 0) return { kind: 'error', reason: 'no data was prefetched for this page' };
 
   // Prefetching is necessary but not sufficient: the page also has to USE what
   // was prefetched. A component reading the cache under a key the prefetch did
@@ -274,8 +275,9 @@ export async function renderEdgeHome(
   bundle: EdgeBundle,
   config: EdgeRenderConfig,
   path = '/',
+  needsData = true,
 ): Promise<EdgeRenderOutcome> {
-  const checked = await renderChecked(bundle, path, config);
+  const checked = await renderChecked(bundle, path, config, needsData);
   if (checked.kind === 'not_found' || checked.kind === 'gone') {
     return { kind: 'error', reason: 'an API query for the homepage answered 404/410' };
   }
