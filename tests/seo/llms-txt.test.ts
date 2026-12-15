@@ -31,7 +31,7 @@ const PLACEHOLDERS: Array<[RegExp, string]> = [
 ];
 
 // Static files served from public/, not SPA routes.
-const STATIC_FILES = new Set(["/llms.txt", "/llms-full.txt", "/robots.txt", "/sitemap.xml"]);
+const STATIC_FILES = new Set(["/llms.txt", "/llms-full.txt", "/robots.txt", "/sitemap.xml", "/lists/water/water-laws-jawafdehi.pdf"]);
 
 function sitePaths(text: string): string[] {
   const urls = text.match(/https:\/\/jawafdehi\.org[^\s<>()[\]`,"|]*/g) ?? [];
