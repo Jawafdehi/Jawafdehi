@@ -221,8 +221,10 @@
      "type": "Act",
      "status": "passed (folded into parent act)",
      "dates": "passed/ended २०४९-०६-१४ (1992-09-30)",
-     "comment": "Nepal Water Supply Corporation (First Amendment) Act, 2049",
-     "jawafdehi": [],
+     "comment": "Act published by the Nepal Law Commission (listing: ऐन संग्रह, खण्ड: योजना, विकास तथा निर्माण).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/lawcommission-12184"
+     ],
      "sources": [
       "https://jawafdehi.org/material/legal_corpus/lawcommission-12184"
      ]
@@ -232,8 +234,10 @@
      "type": "Act",
      "status": "passed (folded into parent act)",
      "dates": "passed/ended २०४९-०७-०६ (1992-10-22)",
-     "comment": "Nepal Electricity Authority (First Amendment) Act, 2049",
-     "jawafdehi": [],
+     "comment": "Act published by the Nepal Law Commission (listing: ऐन संग्रह, खण्ड: बन, वातावरण तथा जलस्रोत).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/lawcommission-12561"
+     ],
      "sources": [
       "https://jawafdehi.org/material/legal_corpus/lawcommission-12561"
      ]
@@ -242,12 +246,17 @@
      "name": "महाकाली नदीको एकीकृत विकास सम्बन्धी सन्धि (अनुमोदन) / Mahakali Treaty (Integrated Development of the Mahakali River), ratification",
      "type": "Treaty ratification",
      "status": "passed: ratified by joint session (two-thirds) [secondary sources]",
-     "dates": "passed/ended २०५३-०६-०४ (1996-09-20)",
-     "comment": "Mahakali Treaty (Integrated Development of the Mahakali River), ratification",
-     "jawafdehi": [],
+     "dates": "passed/ended २०५३-०६-०४ (1996-09-20) [press]",
+     "comment": "Bilateral treaty, Nepal–India, on the Mahakali River including the Sarada Barrage, Tanakpur Barrage and Pancheshwar Project.",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/treaties/moewri-mahakali-1996",
+      "https://jawafdehi.org/material/treaties/mea-mahakali-1996",
+      "https://jawafdehi.org/material/nkp/8244"
+     ],
      "sources": [
       "https://en.wikipedia.org/wiki/Mahakali_Treaty",
-      "https://safalpost.com/archives/7046"
+      "https://safalpost.com/archives/7046",
+      "https://nkp.gov.np/full_detail/8244"
      ]
     },
     {
@@ -268,8 +277,10 @@
      "type": "Act",
      "status": "passed (folded into parent act)",
      "dates": "passed/ended २०५७-०८-२१ (2000-12-06)",
-     "comment": "Nepal Water Supply Corporation (Second Amendment) Act, 2057",
-     "jawafdehi": [],
+     "comment": "Act published by the Nepal Law Commission (listing: ऐन संग्रह, खण्ड: योजना, विकास तथा निर्माण).",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/lawcommission-12184"
+     ],
      "sources": [
       "https://jawafdehi.org/material/legal_corpus/lawcommission-12184"
      ]
@@ -321,7 +332,8 @@
      "dates": "passed/ended २०६३-०९-३० (2007-01-14)",
      "comment": "Act/notice as published in the Nepal Gazette (नेपाल राजपत्र), taken from the Department of Printing's Rajpatra viewer (rajpatra.dop.gov.np, book ref 20466; unreachable from our host) via the Internet Archive capture…",
      "jawafdehi": [
-      "https://jawafdehi.org/material/legal_corpus/rajpatra-ref-20466"
+      "https://jawafdehi.org/material/legal_corpus/rajpatra-ref-20466",
+      "https://jawafdehi.org/material/legal_corpus/lawcommission-12184"
      ],
      "sources": [
       "http://rajpatra.dop.gov.np/welcome/book/?ref=20466"
@@ -332,8 +344,9 @@
      "type": "Bill",
      "status": "passed",
      "dates": "passed/ended २०७४-०५-१९ (2017-09-04)",
-     "comment": "Act published by the Nepal Law Commission (listing: ऐन संग्रह, खण्ड: बन, वातावरण तथा जलस्रोत).",
+     "comment": "Bill as registered in the Legislature-Parliament (cover: Legislature-Parliament Secretariat, Singha Durbar), under Article 296(1) of the Constitution of Nepal.",
      "jawafdehi": [
+      "https://jawafdehi.org/material/legal_corpus/lp-erc-bill-2073",
       "https://jawafdehi.org/material/legal_corpus/lawcommission-12577"
      ],
      "sources": [
@@ -612,6 +625,17 @@
      "comment": "Field monitoring report of the Infrastructure Development Committee of the House of Representatives, Federal Parliament of Nepal, on the Sikta irrigation project, the Rani Jamara Kulariya irrigation project and the Bheri Babai diversion…",
      "jawafdehi": [
       "https://jawafdehi.org/material/parliament_infrastructure_development/hor-idc-2079-sikta-2081"
+     ],
+     "sources": []
+    },
+    {
+     "name": "राष्ट्रिय सभा, विकास, आर्थिक मामिला तथा सुशासन समिति: मधेश प्रदेशमा खानेपानी, सरसफाइ तथा जलस्रोत व्यवस्थापन सम्बन्धी अध्ययन प्रतिवेदन, २०८३ / National Assembly Development, Economic Affairs and Good Governance Committee: Madhesh drinking water, sanitation and water-resource management study, 2083 (passed by the committee २०८३-०३-२९, tabled २०८३-०४-१८)",
+     "type": "Document",
+     "status": "—",
+     "dates": "२०८३ BS",
+     "comment": "Study report of the National Assembly's Development, Economic Affairs and Good Governance Committee on drinking water, sanitation and hygiene, groundwater, drought-affected communities, recharge and water-resource management in Madhesh…",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/parliament_na_development_economic_governance/na-deag-madhesh-water-2083"
      ],
      "sources": []
     },
@@ -1203,6 +1227,15 @@
      ]
     },
     {
+     "name": "तिनाउ जलाधार क्षेत्र संरक्षण विधेयक / Tinau Watershed Area Protection Bill",
+     "type": "Lumbini Province law (water)",
+     "status": "pending bill: registered in the Provincial Assembly in Jestha 2081 [press: ekantipur 2025-05-09]; not tabled or passed as of Mangsir 2082 [press: nepalpress 2025-11-29]. Not on Lumbini's official act list (moial.lumbini.gov.np). The Assembly's own site was unreachable from our host, so this rests on press reports. No official text found; not on Jawafdehi",
+     "dates": "registered २०८१ BS",
+     "comment": "तिनाउ जलाधार क्षेत्र संरक्षण विधेयक / Tinau Watershed Area Protection Bill",
+     "jawafdehi": [],
+     "sources": []
+    },
+    {
      "name": "प्रदेश विपद् व्यवस्थापन ऐन, २०८१",
      "type": "Lumbini Province law (disaster)",
      "status": "in force (ministry's current-law list)",
@@ -1213,6 +1246,19 @@
      ],
      "sources": [
       "https://moial.lumbini.gov.np/publications/288"
+     ]
+    },
+    {
+     "name": "कर्णाली प्रदेश विद्युत ऐन, २०८१ / Karnali Province Electricity Act, 2081",
+     "type": "Karnali Province law (energy)",
+     "status": "Act no. 7 of 2081; passed by the Provincial Assembly २०८१-१२-०८; Karnali Province Gazette vol. 7, extraordinary no. 25, २०८१-१२-३१ BS / 2025-04-13",
+     "dates": "२०८१ BS",
+     "comment": "Act of Karnali Province (कर्णाली प्रदेश, formerly Province No. 6): Act no. 7 of 2081, the Karnali Province Electricity Act, 2081 (कर्णाली प्रदेशको विद्युत सम्बन्धमा व्यवस्था गर्न बनेको ऐन), as published in the Karnali Province Gazette…",
+     "jawafdehi": [
+      "https://jawafdehi.org/material/karnali_province_law/karnali-631"
+     ],
+     "sources": [
+      "https://ocmcm.karnali.gov.np/content/631/karnali-pradesh-electricity-act--2081/"
      ]
     },
     {
@@ -1353,7 +1399,7 @@
      "type": "Treaty (Nepal–India)",
      "status": "signed; ratification pending",
      "dates": "signed 2024-01-04 (२०८०-०९-१९ BS); ratified: tabled in HoR for ratification २०८३-०५-१८; pending",
-     "comment": "Treaty/agreement (सन्धि सम्झौता) registered in the House of Representatives (प्रतिनिधि सभा) for ratification: session 2, registration no.",
+     "comment": "Treaty/agreement (सन्धि सम्झौता) registered in the House of Representatives (प्रतिनिधि सभा) for ratification: session 2, registration no. 5, registered 2083-05-03 BS, by the ऊर्जा, जलस्रोत तथा सिँचाइ मन्त्रालय (Ministry of Energy, Water…",
      "jawafdehi": [
       "https://jawafdehi.org/material/legal_corpus/hr-agreement-2083-5",
       "https://jawafdehi.org/material/rajpatra/2083-ari-33ka-01"
@@ -1599,10 +1645,9 @@
   }
  ],
  "limitations": [
-  "#14, #15, #18: first and second amendments to the Water Supply Corporation Act and the first NEA Act amendment: folded into the consolidated parent acts (on Jawafdehi); the gazette copies were not found on Wayback.",
-  "#16 Mahakali Treaty ratification (2053): no official text online; see the treaties report below.",
-  "#23 ERC Bill (2074): the Legislature-Parliament attachment (parliament.gov.np/uploads/attachments/mtefd4cvf0clenkb.pdf) has no archived copy (Wayback only holds a 301), and the current parliament sites return 404. The ERC Act itself is on Jawafdehi.",
-  "Bills that lapsed before 2074 (electricity bills reported from 2066 and 2072): no official page found.",
+  "#14, #15, #18: the WSC 1st and 2nd amendments and the NEA 1st amendment have no separate gazette copy on Jawafdehi (none on Wayback). Their text is merged into the parent acts, and the parent acts' amendment lists (page 1) give each act's date; the rows link there.",
+  "#16 Mahakali Treaty ratification (2053): no joint-sitting record online. The ratification date २०५३-०६-०४ is from the press; Supreme Court decision no. 6531 (nkp/8244) is the official record that the ratification was challenged and upheld.",
+  "Electricity bills reported (press) as tabled in 2066 and 2072: not found. No official page or text was found; the 2072 Legislature-Parliament register (sessions 1–4) lists no electricity bill. See the older bills section.",
   "Provincial laws come from each province's official law list; a province with no water act on its list (Madhesh, Lumbini, Karnali, Sudurpashchim) may still have passed one that the list leaves out.",
   "Dates marked [press] or [secondary sources] come from news reports, not an official record. BS dates are converted to AD with nepali_datetime.",
   "Committee reports name private attendees; those names are masked on Jawafdehi.",
