@@ -125,7 +125,7 @@ async function main() {
     process.exit(1);
   }
 
-  await writeSitemap('sitemap-site.xml', [...sitePageUrls(), { path: '/lists/water/', priority: '0.5' }, ...hubUrls(hubs)]);
+  await writeSitemap('sitemap-site.xml', [...sitePageUrls(), { path: '/lists/water/', priority: '0.5' }, { path: '/lists/evidence-for-lawmaking/', priority: '0.5' }, ...hubUrls(hubs)]);
   await writeSitemap('sitemap-news.xml', newsUrls(articles));
 }
 
