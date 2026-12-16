@@ -5,9 +5,11 @@ import {
   bodyTextLength,
   checkHead,
   isCloudflareChallenge,
+  missingRequiredSections,
   pageVerdict,
   sample,
   sitemapLocs,
+  sitemapSections,
   tagAttributes,
 } from "./crawler-head-check";
 
@@ -82,6 +84,60 @@ describe("sitemapLocs", () => {
       '<urlset><url><loc>https://jawafdehi.org/case/a/</loc></url>' +
       "<url><loc>\n  https://jawafdehi.org/case/b/  \n</loc></url></urlset>";
     expect(sitemapLocs(xml)).toEqual(["https://jawafdehi.org/case/a/", "https://jawafdehi.org/case/b/"]);
+  });
+});
+
+describe("sitemapSections", () => {
+  it("uses only the record sitemaps advertised by the index", () => {
+    const index =
+      "<sitemapindex>" +
+      "<sitemap><loc>https://jawafdehi.org/sitemap-site.xml</loc></sitemap>" +
+      "<sitemap><loc>https://jawafdehi.org/sitemap-case.xml</loc></sitemap>" +
+      "<sitemap><loc>https://jawafdehi.org/sitemap-entity.xml</loc></sitemap>" +
+      "<sitemap><loc>https://jawafdehi.org/sitemap-news.xml</loc></sitemap>" +
+      "</sitemapindex>";
+
+    expect(sitemapSections(index, "https://jawafdehi.org")).toEqual([
+      { name: "case", url: "https://jawafdehi.org/sitemap-case.xml", minBodyChars: 2500 },
+      { name: "entity", url: "https://jawafdehi.org/sitemap-entity.xml", minBodyChars: 1800 },
+    ]);
+  });
+
+  it("includes court cases when the index publishes their sitemap", () => {
+    expect(
+      sitemapSections(
+        "<sitemapindex><sitemap><loc>https://jawafdehi.org/sitemap-courtcase.xml</loc></sitemap></sitemapindex>",
+        "https://jawafdehi.org",
+      ),
+    ).toEqual([
+      { name: "courtcase", url: "https://jawafdehi.org/sitemap-courtcase.xml", minBodyChars: 1800 },
+    ]);
+  });
+
+  it("keeps sitemap requests on the configured origin and preserves valid paging", () => {
+    const index =
+      "<sitemapindex>" +
+      "<loc>https://elsewhere.invalid/sitemap-case.xml?p=2</loc>" +
+      "<loc>not a URL</loc>" +
+      "<loc>https://jawafdehi.org/sitemap-material.xml</loc>" +
+      "</sitemapindex>";
+
+    expect(sitemapSections(index, "https://preview.jawafdehi.org")).toEqual([
+      { name: "case", url: "https://preview.jawafdehi.org/sitemap-case.xml?p=2", minBodyChars: 2500 },
+    ]);
+  });
+});
+
+describe("missingRequiredSections", () => {
+  it("requires case and entity sitemaps but not an unpublished court-case sitemap", () => {
+    const index =
+      "<sitemapindex>" +
+      "<loc>https://jawafdehi.org/sitemap-case.xml</loc>" +
+      "<loc>https://jawafdehi.org/sitemap-entity.xml</loc>" +
+      "</sitemapindex>";
+
+    expect(missingRequiredSections(sitemapSections(index, "https://jawafdehi.org"))).toEqual([]);
+    expect(missingRequiredSections([])).toEqual(["case", "entity"]);
   });
 });
 

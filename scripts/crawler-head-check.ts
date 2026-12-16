@@ -153,6 +153,41 @@ export function sitemapLocs(xml: string): string[] {
   return [...xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map((m) => m[1]);
 }
 
+const SECTION_LIMITS = {
+  case: 2500,
+  entity: 1800,
+  courtcase: 1800,
+} as const;
+
+type SitemapSection = { name: keyof typeof SECTION_LIMITS; url: string; minBodyChars: number };
+
+export function sitemapSections(xml: string, base: string): SitemapSection[] {
+  const origin = new URL(base).origin;
+  const sections: SitemapSection[] = [];
+  for (const loc of sitemapLocs(xml)) {
+    let sitemap: URL;
+    try {
+      sitemap = new URL(loc);
+    } catch {
+      continue;
+    }
+    const name = /^\/sitemap-(case|entity|courtcase)\.xml$/.exec(sitemap.pathname)?.[1] as
+      | keyof typeof SECTION_LIMITS
+      | undefined;
+    const page = sitemap.searchParams.get("p");
+    const search = page === null ? "" : `?p=${page}`;
+    const url = `${origin}${sitemap.pathname}${search}`;
+    if (name && !sections.some((section) => section.url === url)) {
+      sections.push({ name, url, minBodyChars: SECTION_LIMITS[name] });
+    }
+  }
+  return sections;
+}
+
+export function missingRequiredSections(sections: readonly SitemapSection[]): ("case" | "entity")[] {
+  return (["case", "entity"] as const).filter((required) => !sections.some(({ name }) => name === required));
+}
+
 /**
  * `n` distinct items, the same ones for the same seed. Seeded by the date so a
  * failure can be re-run against the same URLs, while each day still covers
@@ -188,12 +223,6 @@ const GOOGLEBOT = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.co
 // pages are genuinely short, so theirs sits between the two. Body length is the
 // backstop: the title, canonical, description and skeleton checks are what
 // catch an outage first.
-const SECTIONS = [
-  { name: "case", minBodyChars: 2500 },
-  { name: "entity", minBodyChars: 1800 },
-  { name: "courtcase", minBodyChars: 1800 },
-] as const;
-
 interface Fetched {
   status: number;
   text: string;
@@ -236,8 +265,20 @@ async function main(): Promise<number> {
   console.log(`Crawler-head check: ${base}, ${perType} per type, seed ${seed} (${today})\n`);
 
   let failures = 0;
-  for (const { name: section, minBodyChars } of SECTIONS) {
-    const sm = await fetchText(`${base}/sitemap-${section}.xml`);
+  const index = await fetchText(`${base}/sitemap.xml`);
+  if (index.status !== 200) {
+    console.log(`✗ sitemap.xml: HTTP ${index.status}`);
+    return 1;
+  }
+
+  const sections = sitemapSections(index.text, base);
+  for (const required of missingRequiredSections(sections)) {
+    console.log(`✗ sitemap.xml: no ${required} sitemap listed`);
+    failures++;
+  }
+
+  for (const { name: section, url, minBodyChars } of sections) {
+    const sm = await fetchText(url);
     const locs = sm.status === 200 ? sitemapLocs(sm.text) : [];
     if (!locs.length) {
       console.log(`✗ sitemap-${section}.xml: HTTP ${sm.status}, ${locs.length} URLs`);
