@@ -1,3 +1,6 @@
+import { DEFAULT_FOLDERS } from "@/data/archive-folders";
+import type { DocumentSourceFolder } from "@/lib/document-sources";
+
 /**
  * Test fixture: where the API files each source (`folder` / `subfolder` on
  * /api/document-sources/), as migration 0015 of JawafdehiAPI set it in
@@ -66,3 +69,35 @@ export function filedRow<T extends { source: string }>(row: T): T & { folder: st
   const [folder, subfolder] = PRODUCTION_FOLDERS[row.source] ?? ["others"];
   return { ...row, folder, subfolder: subfolder ?? null };
 }
+
+const groups = (rows: readonly (readonly [string, string, string])[]) =>
+  rows.map(([key, ne, en]) => ({ key, name: { ne, en } }));
+
+/** The `folders` list the API serves since JawafdehiAPI migration 0027 (18 Dec 2026). */
+export const API_FOLDERS: DocumentSourceFolder[] = DEFAULT_FOLDERS.map((folder) =>
+  folder.key === "government"
+    ? {
+        ...folder,
+        subfolders: groups([
+          ["constitutional", "संवैधानिक निकाय", "Constitutional bodies"],
+          ["ministries", "प्रधानमन्त्री कार्यालय तथा मन्त्रालय", "Prime Minister's Office and ministries"],
+          ["departments", "विभाग तथा कार्यालय", "Departments and offices"],
+          ["regulators", "नियामक निकाय", "Regulators"],
+          ["public_bodies", "आयोग, बोर्ड तथा सार्वजनिक संस्थान", "Commissions, boards and public enterprises"],
+        ]),
+      }
+    : folder.key === "provinces"
+      ? {
+          ...folder,
+          subfolders: groups([
+            ["koshi", "कोशी प्रदेश", "Koshi Province"],
+            ["madhesh", "मधेश प्रदेश", "Madhesh Province"],
+            ["bagmati", "बागमती प्रदेश", "Bagmati Province"],
+            ["gandaki", "गण्डकी प्रदेश", "Gandaki Province"],
+            ["lumbini", "लुम्बिनी प्रदेश", "Lumbini Province"],
+            ["karnali", "कर्णाली प्रदेश", "Karnali Province"],
+            ["sudurpashchim", "सुदूरपश्चिम प्रदेश", "Sudurpashchim Province"],
+          ]),
+        }
+      : folder,
+);

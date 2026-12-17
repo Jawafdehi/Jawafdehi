@@ -214,40 +214,6 @@ const NRNA_KINDS = ["nrna-statute", "nrna-election", "nrna-finance", "nrna-ncc"]
 
 
 /**
- * Local governments: `palika` split by the kinds the palika scraper writes
- * (`jawafdehi:datasetBucket`), as [kind, Nepali, English]. Like NRNA, a shelf
- * whose slug is its folder's key is drawn as that folder's contents; kinds with
- * nothing in them are hidden, and "Other documents" takes the rest.
- */
-const PALIKA_KINDS: readonly (readonly [string, string, string])[] = [
-  ["act", "ऐन", "Acts"],
-  ["regulation", "नियमावली", "Regulations"],
-  ["procedure", "कार्यविधि", "Procedures"],
-  ["directives", "निर्देशिका", "Directives"],
-  ["standards", "मापदण्ड", "Standards"],
-  ["gazette", "स्थानीय राजपत्र", "Local gazette"],
-  ["executive-decisions", "कार्यपालिकाका निर्णय", "Executive decisions"],
-  ["municipal-assembly-decisions", "सभाका निर्णय", "Assembly decisions"],
-  ["municipality-decisions", "पालिकाका निर्णय", "Municipal decisions"],
-  ["annual-budget", "वार्षिक बजेट", "Annual budgets"],
-  ["annual-policy-program", "वार्षिक नीति तथा कार्यक्रम", "Annual policy and programme"],
-  ["annual-report-booklet", "वार्षिक प्रतिवेदन", "Annual reports"],
-  ["audit-report", "लेखापरीक्षण प्रतिवेदन", "Audit reports"],
-  ["public-hearing-report", "सार्वजनिक सुनुवाइ प्रतिवेदन", "Public hearing reports"],
-  ["tender-award-notice", "बोलपत्र स्वीकृतिका सूचना", "Tender award notices"],
-  ["proactive-disclosure", "स्वतः प्रकाशन", "Proactive disclosure"],
-  ["program-details", "कार्यक्रम विवरण", "Programme details"],
-];
-const PALIKA_KIND_LIST = PALIKA_KINDS.map(([kind]) => kind);
-const LOCAL_SHELF: ArchiveBranch = {
-  ...branch("local", { ne: "स्थानीय तह", en: "Local governments" }, 7, [
-    ...PALIKA_KINDS.map(([kind, ne, en]) => leaf(`palika-${kind}`, "palika", { ne, en }, { kind })),
-    leaf("palika-other", "palika", { ne: "अन्य कागजात", en: "Other documents" }, { kindExclude: PALIKA_KIND_LIST }),
-  ]),
-  hideEmpty: true,
-};
-
-/**
  * The office and series shelves, in no particular order: each lands in the
  * folder the API files its sources under, and every level below the top folders
  * is sorted for display by `sortTree`. A section comment says where a shelf's
@@ -473,8 +439,6 @@ export const ARCHIVE_SHELVES: readonly ArchiveNode[] = [
     hideEmpty: true,
   },
 
-  LOCAL_SHELF,
-
   // Others
   leaf("case-documents", "document", { ne: "मुद्दासम्बन्धी विविध कागजात", en: "Miscellaneous case documents" }),
 ];
@@ -498,33 +462,15 @@ function leavesOf(node: ArchiveNode): ArchiveLeaf[] {
 
 /**
  * The folders to draw before the catalogue arrives (and if a response ever
- * lacks `folders`): the API's vocabulary at the time of writing. The API's own
- * list wins whenever it is there.
+ * lacks `folders`): the API's top level at the time of writing. The API's own
+ * list wins whenever it is there, and it alone carries the sub-groups (federal
+ * government's five, one per province): without it a source simply sits in its
+ * top-level folder.
  */
-const PROVINCES_EN = "Koshi|Madhesh|Bagmati|Gandaki|Lumbini|Karnali|Sudurpashchim";
-const PROVINCES_NE = "कोशी|मधेश|बागमती|गण्डकी|लुम्बिनी|कर्णाली|सुदूरपश्चिम";
-const groups = (rows: readonly (readonly [string, string, string])[]) =>
-  rows.map(([key, ne, en]) => ({ key, name: { ne, en } }));
-const PROVINCE_GROUPS = groups(
-  ["Koshi", "Madhesh", "Bagmati", "Gandaki", "Lumbini", "Karnali", "Sudurpashchim"].map(
-    (en, i) => [en.toLowerCase(), `${PROVINCES_NE.split("|")[i]} प्रदेश`, `${en} Province`] as const,
-  ),
-);
-
 export const DEFAULT_FOLDERS: readonly DocumentSourceFolder[] = [
-  {
-    key: "government",
-    name: { ne: "संघीय सरकार", en: "Federal government" },
-    subfolders: groups([
-      ["constitutional", "संवैधानिक निकाय", "Constitutional bodies"],
-      ["ministries", "प्रधानमन्त्री कार्यालय तथा मन्त्रालय", "Prime Minister's Office and ministries"],
-      ["departments", "विभाग तथा कार्यालय", "Departments and offices"],
-      ["regulators", "नियामक निकाय", "Regulators"],
-      ["public_bodies", "आयोग, बोर्ड तथा सार्वजनिक संस्थान", "Commissions, boards and public enterprises"],
-    ]),
-  },
+  { key: "government", name: { ne: "संघीय सरकार", en: "Federal government" } },
   { key: "parliament", name: { ne: "संघीय संसद", en: "Federal Parliament" } },
-  { key: "provinces", name: { ne: "प्रदेश", en: "Provinces" }, subfolders: PROVINCE_GROUPS },
+  { key: "provinces", name: { ne: "प्रदेश", en: "Provinces" } },
   { key: "local", name: { ne: "स्थानीय तह", en: "Local governments" } },
   { key: "judiciary", name: { ne: "न्यायपालिका", en: "Judiciary" } },
   { key: "laws", name: { ne: "संघीय कानुन र राजपत्र", en: "Federal laws and gazette" } },
@@ -644,11 +590,8 @@ function withoutEmpty(node: ArchiveNode, catalogue: DocumentSourcesResponse | un
 // for ", Federal Parliament" on a House: it is already in the Parliament folder,
 // and for ", Lumbini Province" on a provincial office: it is already under its
 // province.
-const OFFICE_TAIL_EN = new RegExp(
-  `,\\s*(Government of Nepal|Nepal|Federal Parliament(?: of Nepal)?|(?:${PROVINCES_EN}) Province)\\s*$`,
-  "i",
-);
-const OFFICE_TAIL_NE = new RegExp(`,\\s*(नेपाल सरकार|नेपाल|संघीय संसद|(?:${PROVINCES_NE}) प्रदेश)\\s*$`);
+const OFFICE_TAIL_EN = /,\s*(Government of Nepal|Nepal|Federal Parliament(?: of Nepal)?|\S+ Province)\s*$/i;
+const OFFICE_TAIL_NE = /,\s*(नेपाल सरकार|नेपाल|संघीय संसद|\S+ प्रदेश)\s*$/;
 
 /**
  * The office a source not on any shelf is grouped under: its API publisher,

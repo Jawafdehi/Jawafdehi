@@ -16,7 +16,7 @@ vi.mock("@/services/jds-api", () => ({ getDocumentSources: () => getDocumentSour
 
 import { SourcesSummary } from "@/components/data-quality/SourcesSummary";
 import { splitColumns } from "@/lib/coverage-rows";
-import { filedRow } from "@/data/archive-folders.fixtures";
+import { API_FOLDERS, filedRow } from "@/data/archive-folders.fixtures";
 
 const row = (source: string, publisher: string | null, count: number) =>
   filedRow({
@@ -33,6 +33,7 @@ describe("SourcesSummary", () => {
   it("states the totals and lists every archive folder with its count and link", async () => {
     getDocumentSources.mockResolvedValue({
       ready: true,
+      folders: API_FOLDERS,
       sources: [
         row("bolpatra", "PPMO", 205_826),
         row("ppmo", "PPMO", 108),
