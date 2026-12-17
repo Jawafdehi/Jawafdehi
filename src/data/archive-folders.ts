@@ -211,26 +211,41 @@ const PAC_KINDS = ["pac-annual-report", "pac-meeting-decisions", "pac-subcommitt
  */
 const NRNA_KINDS = ["nrna-statute", "nrna-election", "nrna-finance", "nrna-ncc"] as const;
 
-/** The local-government kinds the palika scraper writes (`jawafdehi:datasetBucket`). */
-const PALIKA_KINDS = [
-  "act",
-  "regulation",
-  "procedure",
-  "directives",
-  "standards",
-  "gazette",
-  "executive-decisions",
-  "municipal-assembly-decisions",
-  "municipality-decisions",
-  "annual-budget",
-  "annual-policy-program",
-  "annual-report-booklet",
-  "audit-report",
-  "public-hearing-report",
-  "tender-award-notice",
-  "proactive-disclosure",
-  "program-details",
-] as const;
+
+
+/**
+ * Local governments: `palika` split by the kinds the palika scraper writes
+ * (`jawafdehi:datasetBucket`), as [kind, Nepali, English]. Like NRNA, a shelf
+ * whose slug is its folder's key is drawn as that folder's contents; kinds with
+ * nothing in them are hidden, and "Other documents" takes the rest.
+ */
+const PALIKA_KINDS: readonly (readonly [string, string, string])[] = [
+  ["act", "ऐन", "Acts"],
+  ["regulation", "नियमावली", "Regulations"],
+  ["procedure", "कार्यविधि", "Procedures"],
+  ["directives", "निर्देशिका", "Directives"],
+  ["standards", "मापदण्ड", "Standards"],
+  ["gazette", "स्थानीय राजपत्र", "Local gazette"],
+  ["executive-decisions", "कार्यपालिकाका निर्णय", "Executive decisions"],
+  ["municipal-assembly-decisions", "सभाका निर्णय", "Assembly decisions"],
+  ["municipality-decisions", "पालिकाका निर्णय", "Municipal decisions"],
+  ["annual-budget", "वार्षिक बजेट", "Annual budgets"],
+  ["annual-policy-program", "वार्षिक नीति तथा कार्यक्रम", "Annual policy and programme"],
+  ["annual-report-booklet", "वार्षिक प्रतिवेदन", "Annual reports"],
+  ["audit-report", "लेखापरीक्षण प्रतिवेदन", "Audit reports"],
+  ["public-hearing-report", "सार्वजनिक सुनुवाइ प्रतिवेदन", "Public hearing reports"],
+  ["tender-award-notice", "बोलपत्र स्वीकृतिका सूचना", "Tender award notices"],
+  ["proactive-disclosure", "स्वतः प्रकाशन", "Proactive disclosure"],
+  ["program-details", "कार्यक्रम विवरण", "Programme details"],
+];
+const PALIKA_KIND_LIST = PALIKA_KINDS.map(([kind]) => kind);
+const LOCAL_SHELF: ArchiveBranch = {
+  ...branch("local", { ne: "स्थानीय तह", en: "Local governments" }, 7, [
+    ...PALIKA_KINDS.map(([kind, ne, en]) => leaf(`palika-${kind}`, "palika", { ne, en }, { kind })),
+    leaf("palika-other", "palika", { ne: "अन्य कागजात", en: "Other documents" }, { kindExclude: PALIKA_KIND_LIST }),
+  ]),
+  hideEmpty: true,
+};
 
 /**
  * The office and series shelves, in no particular order: each lands in the
@@ -458,46 +473,7 @@ export const ARCHIVE_SHELVES: readonly ArchiveNode[] = [
     hideEmpty: true,
   },
 
-  // Local governments. `palika` split by kind (`jawafdehi:datasetBucket`, set
-  // by the palika scraper). Like NRNA, a shelf whose slug is its folder's key
-  // is drawn as that folder's contents; kinds with nothing in them are hidden.
-  {
-    ...branch("local", { ne: "स्थानीय तह", en: "Local governments" }, 7, [
-      leaf("palika-acts", "palika", { ne: "ऐन", en: "Acts" }, { kind: "act" }),
-      leaf("palika-regulations", "palika", { ne: "नियमावली", en: "Regulations" }, { kind: "regulation" }),
-      leaf("palika-procedures", "palika", { ne: "कार्यविधि", en: "Procedures" }, { kind: "procedure" }),
-      leaf("palika-directives", "palika", { ne: "निर्देशिका", en: "Directives" }, { kind: "directives" }),
-      leaf("palika-standards", "palika", { ne: "मापदण्ड", en: "Standards" }, { kind: "standards" }),
-      leaf("palika-gazette", "palika", { ne: "स्थानीय राजपत्र", en: "Local gazette" }, { kind: "gazette" }),
-      leaf("palika-executive-decisions", "palika", { ne: "कार्यपालिकाका निर्णय", en: "Executive decisions" }, {
-        kind: "executive-decisions",
-      }),
-      leaf("palika-assembly-decisions", "palika", { ne: "सभाका निर्णय", en: "Assembly decisions" }, {
-        kind: "municipal-assembly-decisions",
-      }),
-      leaf("palika-decisions", "palika", { ne: "पालिकाका निर्णय", en: "Municipal decisions" }, {
-        kind: "municipality-decisions",
-      }),
-      leaf("palika-budgets", "palika", { ne: "वार्षिक बजेट", en: "Annual budgets" }, { kind: "annual-budget" }),
-      leaf("palika-policy-programme", "palika", { ne: "वार्षिक नीति तथा कार्यक्रम", en: "Annual policy and programme" }, {
-        kind: "annual-policy-program",
-      }),
-      leaf("palika-annual-reports", "palika", W.annualReports, { kind: "annual-report-booklet" }),
-      leaf("palika-audit-reports", "palika", { ne: "लेखापरीक्षण प्रतिवेदन", en: "Audit reports" }, { kind: "audit-report" }),
-      leaf("palika-public-hearings", "palika", { ne: "सार्वजनिक सुनुवाइ प्रतिवेदन", en: "Public hearing reports" }, {
-        kind: "public-hearing-report",
-      }),
-      leaf("palika-tender-awards", "palika", { ne: "बोलपत्र स्वीकृतिका सूचना", en: "Tender award notices" }, {
-        kind: "tender-award-notice",
-      }),
-      leaf("palika-disclosure", "palika", { ne: "स्वतः प्रकाशन", en: "Proactive disclosure" }, {
-        kind: "proactive-disclosure",
-      }),
-      leaf("palika-programmes", "palika", { ne: "कार्यक्रम विवरण", en: "Programme details" }, { kind: "program-details" }),
-      leaf("palika-other", "palika", { ne: "अन्य कागजात", en: "Other documents" }, { kindExclude: PALIKA_KINDS }),
-    ]),
-    hideEmpty: true,
-  },
+  LOCAL_SHELF,
 
   // Others
   leaf("case-documents", "document", { ne: "मुद्दासम्बन्धी विविध कागजात", en: "Miscellaneous case documents" }),
@@ -525,32 +501,30 @@ function leavesOf(node: ArchiveNode): ArchiveLeaf[] {
  * lacks `folders`): the API's vocabulary at the time of writing. The API's own
  * list wins whenever it is there.
  */
+const PROVINCES_EN = "Koshi|Madhesh|Bagmati|Gandaki|Lumbini|Karnali|Sudurpashchim";
+const PROVINCES_NE = "कोशी|मधेश|बागमती|गण्डकी|लुम्बिनी|कर्णाली|सुदूरपश्चिम";
+const groups = (rows: readonly (readonly [string, string, string])[]) =>
+  rows.map(([key, ne, en]) => ({ key, name: { ne, en } }));
+const PROVINCE_GROUPS = groups(
+  ["Koshi", "Madhesh", "Bagmati", "Gandaki", "Lumbini", "Karnali", "Sudurpashchim"].map(
+    (en, i) => [en.toLowerCase(), `${PROVINCES_NE.split("|")[i]} प्रदेश`, `${en} Province`] as const,
+  ),
+);
+
 export const DEFAULT_FOLDERS: readonly DocumentSourceFolder[] = [
   {
     key: "government",
     name: { ne: "संघीय सरकार", en: "Federal government" },
-    subfolders: [
-      { key: "constitutional", name: { ne: "संवैधानिक निकाय", en: "Constitutional bodies" } },
-      { key: "ministries", name: { ne: "प्रधानमन्त्री कार्यालय तथा मन्त्रालय", en: "Prime Minister's Office and ministries" } },
-      { key: "departments", name: { ne: "विभाग तथा कार्यालय", en: "Departments and offices" } },
-      { key: "regulators", name: { ne: "नियामक निकाय", en: "Regulators" } },
-      { key: "public_bodies", name: { ne: "आयोग, बोर्ड तथा सार्वजनिक संस्थान", en: "Commissions, boards and public enterprises" } },
-    ],
+    subfolders: groups([
+      ["constitutional", "संवैधानिक निकाय", "Constitutional bodies"],
+      ["ministries", "प्रधानमन्त्री कार्यालय तथा मन्त्रालय", "Prime Minister's Office and ministries"],
+      ["departments", "विभाग तथा कार्यालय", "Departments and offices"],
+      ["regulators", "नियामक निकाय", "Regulators"],
+      ["public_bodies", "आयोग, बोर्ड तथा सार्वजनिक संस्थान", "Commissions, boards and public enterprises"],
+    ]),
   },
   { key: "parliament", name: { ne: "संघीय संसद", en: "Federal Parliament" } },
-  {
-    key: "provinces",
-    name: { ne: "प्रदेश", en: "Provinces" },
-    subfolders: [
-      { key: "koshi", name: { ne: "कोशी प्रदेश", en: "Koshi Province" } },
-      { key: "madhesh", name: { ne: "मधेश प्रदेश", en: "Madhesh Province" } },
-      { key: "bagmati", name: { ne: "बागमती प्रदेश", en: "Bagmati Province" } },
-      { key: "gandaki", name: { ne: "गण्डकी प्रदेश", en: "Gandaki Province" } },
-      { key: "lumbini", name: { ne: "लुम्बिनी प्रदेश", en: "Lumbini Province" } },
-      { key: "karnali", name: { ne: "कर्णाली प्रदेश", en: "Karnali Province" } },
-      { key: "sudurpashchim", name: { ne: "सुदूरपश्चिम प्रदेश", en: "Sudurpashchim Province" } },
-    ],
-  },
+  { key: "provinces", name: { ne: "प्रदेश", en: "Provinces" }, subfolders: PROVINCE_GROUPS },
   { key: "local", name: { ne: "स्थानीय तह", en: "Local governments" } },
   { key: "judiciary", name: { ne: "न्यायपालिका", en: "Judiciary" } },
   { key: "laws", name: { ne: "संघीय कानुन र राजपत्र", en: "Federal laws and gazette" } },
@@ -670,8 +644,6 @@ function withoutEmpty(node: ArchiveNode, catalogue: DocumentSourcesResponse | un
 // for ", Federal Parliament" on a House: it is already in the Parliament folder,
 // and for ", Lumbini Province" on a provincial office: it is already under its
 // province.
-const PROVINCES_EN = "Koshi|Madhesh|Bagmati|Gandaki|Lumbini|Karnali|Sudurpashchim";
-const PROVINCES_NE = "कोशी|मधेश|बागमती|गण्डकी|लुम्बिनी|कर्णाली|सुदूरपश्चिम";
 const OFFICE_TAIL_EN = new RegExp(
   `,\\s*(Government of Nepal|Nepal|Federal Parliament(?: of Nepal)?|(?:${PROVINCES_EN}) Province)\\s*$`,
   "i",
