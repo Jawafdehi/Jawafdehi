@@ -2,7 +2,8 @@
  * Test fixture: where the API files each source (`folder` / `subfolder` on
  * /api/document-sources/), as migration 0015 of JawafdehiAPI set it in
  * production on 18 Nov 2026 (JAW-87), plus the sources the registry has filed
- * since (checked on the live API, 21 Nov 2026). Tests build catalogue rows with
+ * since (checked on the live API, 21 Nov 2026), re-filed by tier by JawafdehiAPI
+ * migration 0027 (18 Dec 2026). Tests build catalogue rows with
  * `filedRow` so the archive tree places shelves the way production does.
  */
 
@@ -13,28 +14,28 @@ export const PRODUCTION_FOLDERS: Record<string, readonly [string, string?]> = {
   special_court_order: ["judiciary"],
   court_order: ["judiciary"],
   court_filing: ["judiciary"],
-  ciaa_press_release: ["government"],
-  press_release: ["government"],
-  ciaa_annual_report: ["government"],
-  ag: ["government"],
-  charge_sheet: ["government"],
-  attorney_general_report: ["government"],
-  official_report: ["government"],
-  cabinet_decision: ["government"],
-  bolpatra: ["government"],
-  ppmo: ["government"],
-  ppmo_blacklist: ["government"],
-  dfmis: ["government"],
-  dri: ["government"],
-  dmli: ["government"],
-  nepal_police: ["government"],
-  moha: ["government"],
-  nhrc: ["government"],
-  psc: ["government"],
-  trc: ["government"],
-  nea: ["government"],
-  election_commission: ["government"],
-  "province/koshi": ["government"],
+  ciaa_press_release: ["government", "constitutional"],
+  press_release: ["government", "constitutional"],
+  ciaa_annual_report: ["government", "constitutional"],
+  ag: ["government", "constitutional"],
+  charge_sheet: ["government", "constitutional"],
+  attorney_general_report: ["government", "constitutional"],
+  official_report: ["government", "constitutional"],
+  cabinet_decision: ["government", "ministries"],
+  bolpatra: ["government", "departments"],
+  ppmo: ["government", "departments"],
+  ppmo_blacklist: ["government", "departments"],
+  dfmis: ["government", "ministries"],
+  dri: ["government", "departments"],
+  dmli: ["government", "departments"],
+  nepal_police: ["government", "departments"],
+  moha: ["government", "ministries"],
+  nhrc: ["government", "constitutional"],
+  psc: ["government", "constitutional"],
+  trc: ["government", "public_bodies"],
+  nea: ["government", "public_bodies"],
+  election_commission: ["government", "constitutional"],
+  "province/koshi": ["provinces", "koshi"],
   nrb: ["government", "regulators"],
   sebon: ["government", "regulators"],
   nia: ["government", "regulators"],
@@ -54,8 +55,10 @@ export const PRODUCTION_FOLDERS: Record<string, readonly [string, string?]> = {
   us_sec: ["international"],
   us_doj: ["international"],
   document: ["others"],
-  // Its own folder from JawafdehiAPI migration 0022 (28 Nov 2026).
   nrna: ["nrna"],
+  palika: ["local"],
+  koshi_province: ["provinces", "koshi"],
+  lumbini_cabinet: ["provinces", "lumbini"],
 };
 
 /** A catalogue row with the folder production gives its source (others if unknown). */

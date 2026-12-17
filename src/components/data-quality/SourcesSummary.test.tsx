@@ -55,7 +55,7 @@ describe("SourcesSummary", () => {
     const summary = await screen.findByText(/dataQuality.materialsBySource.summary/);
     expect(summary.textContent).toContain('"total":"3,63,169"');
     expect(summary.textContent).toContain('"sources":"7"');
-    expect(summary.textContent).toContain('"folders":"8"');
+    expect(summary.textContent).toContain('"folders":"10"');
 
     // Every top-level folder of the /materials archive, in its fixed order, with its
     // live count, each linking into that folder in place.
@@ -64,16 +64,18 @@ describe("SourcesSummary", () => {
       .filter((item) => item.getAttribute("data-depth") === "0")
       .map((item) => item.textContent);
     expect(folders).toEqual([
+      "Federal government3,09,323",
+      "Federal Parliament0",
+      "Provinces0",
+      "Local governments0",
       "Judiciary53,842",
-      "Government bodies3,09,323",
-      "Parliament0",
-      "Laws0",
-      "News0",
+      "Federal laws and gazette0",
+      "News and media0",
       "International0",
       "Non-Resident Nepali Association (NRNA)0",
       "Others0",
     ]);
-    expect(screen.getByRole("link", { name: /Government bodies/ }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: /Federal government/ }).getAttribute("href")).toBe(
       "/materials/?path=government#archive",
     );
     expect(screen.getByRole("link", { name: /seeAll/ }).getAttribute("href")).toBe("/materials/#archive");
@@ -82,14 +84,15 @@ describe("SourcesSummary", () => {
     // with its own count, so the whole coverage table shows without a click.
     const text = rows.map((item) => item.textContent);
     const at = (label: string) => text.indexOf(label);
-    expect(at("Office of the Attorney General99,673")).toBeGreaterThan(at("Government bodies3,09,323"));
+    expect(at("Office of the Attorney General99,673")).toBeGreaterThan(at("Federal government3,09,323"));
     expect(at("Charge sheets99,673")).toBeGreaterThan(at("Office of the Attorney General99,673"));
-    expect(at("Court orders43,288")).toBeGreaterThan(at("Judiciary53,842"));
-    expect(at("Court orders43,288")).toBeLessThan(at("Government bodies3,09,323"));
+    expect(at("Court orders and judgments43,288")).toBeGreaterThan(at("Judiciary53,842"));
+    expect(at("Court orders and judgments43,288")).toBeGreaterThan(at("Federal government3,09,323"));
     const office = rows[at("Office of the Attorney General99,673")];
     const series = rows[at("Charge sheets99,673")];
-    expect(office.getAttribute("data-depth")).toBe("1");
-    expect(series.getAttribute("data-depth")).toBe("2");
+    // Federal government › Constitutional bodies › office › series.
+    expect(office.getAttribute("data-depth")).toBe("2");
+    expect(series.getAttribute("data-depth")).toBe("3");
     expect(office.querySelector("a")?.getAttribute("href")).toMatch(/^\/materials\/\?path=government\/[^#]+#archive$/);
     expect(series.querySelector("a")?.getAttribute("href")).toMatch(/^\/search\?/);
   });
