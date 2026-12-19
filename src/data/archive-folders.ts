@@ -101,9 +101,7 @@ const branch = (slug: string, name: Bilingual, tint: number, children: ArchiveNo
 const W = {
   annualReports: { ne: "वार्षिक प्रतिवेदन", en: "Annual reports" },
   pressReleases: { ne: "प्रेस विज्ञप्ति", en: "Press releases" },
-  pressReleasesUploads: { ne: "प्रेस विज्ञप्ति (मुद्दासँग अपलोड गरिएका)", en: "Press releases (case uploads)" },
   chargeSheets: { ne: "अभियोगपत्र", en: "Charge sheets" },
-  chargeSheetsUploads: { ne: "अभियोगपत्र (मुद्दासँग अपलोड गरिएका)", en: "Charge sheets (case uploads)" },
   reports: { ne: "प्रतिवेदन", en: "Reports" },
   enforcement: { ne: "कारबाही", en: "Enforcement actions" },
   publications: { ne: "प्रकाशन", en: "Publications" },
@@ -213,6 +211,8 @@ const PAC_KINDS = ["pac-annual-report", "pac-meeting-decisions", "pac-subcommitt
  */
 const NRNA_KINDS = ["nrna-statute", "nrna-election", "nrna-finance", "nrna-ncc"] as const;
 
+
+
 /**
  * The office and series shelves, in no particular order: each lands in the
  * folder the API files its sources under, and every level below the top folders
@@ -239,18 +239,16 @@ export const ARCHIVE_SHELVES: readonly ArchiveNode[] = [
       kind: "judicial-council-annual-report",
     }),
   ]),
-  leaf("court-orders", "court_order", { ne: "अदालती आदेश", en: "Court orders" }),
-  leaf("court-filings", "court_filing", { ne: "अदालतमा दायर निवेदन", en: "Court filings" }),
+  leaf("court-orders", "court_order", { ne: "अदालतका आदेश तथा फैसला", en: "Court orders and judgments" }),
+  leaf("court-filings", "court_filing", { ne: "अदालतसम्बन्धी अन्य कागजात", en: "Other court documents" }),
 
   // Government bodies
   branch("ciaa", { ne: "अख्तियार दुरुपयोग अनुसन्धान आयोग", en: "Commission for the Investigation of Abuse of Authority" }, 1, [
     curated("ciaa-press-releases", W.pressReleases),
-    leaf("ciaa-press-releases-uploads", "press_release", W.pressReleasesUploads),
     curated("ciaa-annual-reports", W.annualReports),
   ]),
   branch("attorney-general", { ne: "महान्यायाधिवक्ताको कार्यालय", en: "Office of the Attorney General" }, 5, [
     curated("charge-sheets", W.chargeSheets),
-    leaf("charge-sheets-uploads", "charge_sheet", W.chargeSheetsUploads),
     leaf("attorney-general-annual-reports", "attorney_general_report", W.annualReports),
   ]),
   branch("auditor-general", { ne: "महालेखापरीक्षकको कार्यालय", en: "Office of the Auditor General" }, 3, [
@@ -281,7 +279,9 @@ export const ARCHIVE_SHELVES: readonly ArchiveNode[] = [
   branch("nepal-police", { ne: "नेपाल प्रहरी", en: "Nepal Police" }, 6, [
     leaf("nepal-police-press-releases", "nepal_police", W.pressReleases),
   ]),
-  branch("koshi-province", { ne: "कोशी प्रदेश", en: "Koshi Province" }, 2, [
+  // Provinces › Koshi. The office every Koshi government source (its laws, its
+  // publications) joins by publisher, so the budget lines sit beside them.
+  branch("koshi-province", { ne: "कोशी प्रदेश सरकार", en: "Government of Koshi Province" }, 2, [
     leaf("koshi-budget", "province/koshi", { ne: "बजेट विवरण", en: "Budget lines" }),
   ]),
   branch("home-ministry", { ne: "गृह मन्त्रालय", en: "Ministry of Home Affairs" }, 6, [
@@ -397,13 +397,17 @@ export const ARCHIVE_SHELVES: readonly ArchiveNode[] = [
   // volume › part › issue layout once that hierarchy is in the data.
   leaf("rajpatra", "rajpatra", { ne: "राजपत्र", en: "Nepal Rajpatra" }),
 
-  // News
+  // News. Four outlets were each given a source key for a single saved report;
+  // they are one "Other news outlets" group here rather than four one-item
+  // shelves beside the 1,100 articles (new reports go under `news`).
   leaf("news-articles", "news", { ne: "समाचार लेख", en: "News articles" }),
-  leaf("ratopati", "ratopati", { ne: "रातोपाटी", en: "Ratopati" }),
-  leaf("setopati", "news_setopati", { ne: "सेतोपाटी", en: "Setopati" }),
-  leaf("shilapatra", "news_shilaptra", { ne: "शिलापत्र", en: "Shilapatra" }),
-  leaf("occrp", "occrp", { ne: "संगठित अपराध तथा भ्रष्टाचार रिपोर्टिङ परियोजना (OCCRP)", en: "Organized Crime and Corruption Reporting Project (OCCRP)" }),
-  leaf("social-media", "social_media", { ne: "सामाजिक सञ्जाल", en: "Social media posts" }),
+  branch("news-outlets", { ne: "अन्य समाचार माध्यम", en: "Other news outlets" }, 6, [
+    leaf("ratopati", "ratopati", { ne: "रातोपाटी", en: "Ratopati" }),
+    leaf("setopati", "news_setopati", { ne: "सेतोपाटी", en: "Setopati" }),
+    leaf("shilapatra", "news_shilaptra", { ne: "शिलापत्र", en: "Shilapatra" }),
+    leaf("occrp", "occrp", { ne: "संगठित अपराध तथा भ्रष्टाचार रिपोर्टिङ परियोजना (OCCRP)", en: "Organized Crime and Corruption Reporting Project (OCCRP)" }),
+  ]),
+  leaf("social-media", "social_media", { ne: "सामाजिक सञ्जालका पोस्ट", en: "Social media posts" }),
 
   // International
   leaf("us-court-records", "us_court", { ne: "अमेरिकी संघीय अदालतका अभिलेख", en: "United States federal court records" }),
@@ -458,19 +462,19 @@ function leavesOf(node: ArchiveNode): ArchiveLeaf[] {
 
 /**
  * The folders to draw before the catalogue arrives (and if a response ever
- * lacks `folders`): the API's vocabulary at the time of writing. The API's own
- * list wins whenever it is there.
+ * lacks `folders`): the API's top level at the time of writing. The API's own
+ * list wins whenever it is there, and it alone carries the sub-groups (federal
+ * government's five, one per province): without it a source simply sits in its
+ * top-level folder.
  */
 export const DEFAULT_FOLDERS: readonly DocumentSourceFolder[] = [
+  { key: "government", name: { ne: "संघीय सरकार", en: "Federal government" } },
+  { key: "parliament", name: { ne: "संघीय संसद", en: "Federal Parliament" } },
+  { key: "provinces", name: { ne: "प्रदेश", en: "Provinces" } },
+  { key: "local", name: { ne: "स्थानीय तह", en: "Local governments" } },
   { key: "judiciary", name: { ne: "न्यायपालिका", en: "Judiciary" } },
-  {
-    key: "government",
-    name: { ne: "सरकारी निकाय", en: "Government bodies" },
-    subfolders: [{ key: "regulators", name: { ne: "नियामक निकाय", en: "Regulators" } }],
-  },
-  { key: "parliament", name: { ne: "संघीय संसद", en: "Parliament" } },
-  { key: "laws", name: { ne: "कानुन", en: "Laws" } },
-  { key: "news", name: { ne: "समाचार", en: "News" } },
+  { key: "laws", name: { ne: "संघीय कानुन र राजपत्र", en: "Federal laws and gazette" } },
+  { key: "news", name: { ne: "समाचार तथा सञ्चार माध्यम", en: "News and media" } },
   { key: "international", name: { ne: "अन्तर्राष्ट्रिय", en: "International" } },
   { key: "nrna", name: { ne: "गैरआवासीय नेपाली संघ", en: "Non-Resident Nepali Association (NRNA)" } },
   { key: UNFILED_FOLDER, name: { ne: "अन्य", en: "Others" } },
@@ -482,6 +486,8 @@ const FOLDER_TINT: Record<string, number> = {
   government: 1,
   regulators: 3,
   parliament: 4,
+  provinces: 2,
+  local: 7,
   laws: 5,
   news: 6,
   international: 7,
@@ -581,9 +587,11 @@ function withoutEmpty(node: ArchiveNode, catalogue: DocumentSourcesResponse | un
 
 // Country tails some publishers carry ("…, Nepal", "…, नेपाल सरकार"): the
 // archive is all Nepal's, so an office is named without them. The same goes
-// for ", Federal Parliament" on a House: it is already in the Parliament folder.
-const OFFICE_TAIL_EN = /,\s*(Government of Nepal|Nepal|Federal Parliament(?: of Nepal)?)\s*$/i;
-const OFFICE_TAIL_NE = /,\s*(नेपाल सरकार|नेपाल|संघीय संसद)\s*$/;
+// for ", Federal Parliament" on a House: it is already in the Parliament folder,
+// and for ", Lumbini Province" on a provincial office: it is already under its
+// province.
+const OFFICE_TAIL_EN = /,\s*(Government of Nepal|Nepal|Federal Parliament(?: of Nepal)?|\S+ Province)\s*$/i;
+const OFFICE_TAIL_NE = /,\s*(नेपाल सरकार|नेपाल|संघीय संसद|\S+ प्रदेश)\s*$/;
 
 /**
  * The office a source not on any shelf is grouped under: its API publisher,
@@ -610,7 +618,7 @@ export function seriesName(name: BilingualLabel | null | undefined, office: Bili
   }
   let shortNe = ne;
   if (office.ne && ne.startsWith(office.ne)) {
-    const rest = /^(?:का|को|की)?\s+(.+)$/.exec(ne.slice(office.ne.length));
+    const rest = /^\s*(?:का|को|की)?\s+(.+)$/.exec(ne.slice(office.ne.length));
     if (rest) shortNe = rest[1].trim();
   }
   return { ne: shortNe, en: shortEn || source };
@@ -703,8 +711,8 @@ export function withUnfiled(
     if (existing) existing.children.push(entry);
     else container.children.push(branch(officeSlug(office), office, container.tint, [entry]));
   }
-  // The top level keeps the API's fixed order (damo: Judiciary, Government
-  // bodies, Laws, News, International, Others); everything below it is sorted.
+  // The top level keeps the API's fixed order (by tier of the state, then the
+  // courts, laws, news and the rest); everything below it is sorted.
   return tree.map((folder) => ({
     ...folder,
     children: sortTree(

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ARCHIVE_SHELVES, COMMITTEE_KINDS, COMMITTEE_TEMPLATE, committeeLeafBySlug, childrenAt, findLeafChain, leafSeries, leavesUnder, nodeCount, nodeName, shelfLeafBySlug, unfiledSlug, validPath, withUnfiled, leafHref, archiveSeriesBySlug, DEFAULT_FOLDERS, officeName, officeSlug, seriesName } from "@/data/archive-folders";
-import { filedRow } from "@/data/archive-folders.fixtures";
+import { API_FOLDERS, filedRow } from "@/data/archive-folders.fixtures";
 import type { DocumentSourcesResponse } from "@/lib/document-sources";
 
 // Each row carries the folder the API files its source under in production.
@@ -17,6 +17,7 @@ const row = (source: string, count: number, series?: { bucket: string; count: nu
 
 const catalogue: DocumentSourcesResponse = {
   ready: true,
+  folders: API_FOLDERS,
   sources: [
     row("nkp", 10_554),
     row("judiciary_report", 35, [
@@ -67,22 +68,27 @@ describe("archive folder tree", () => {
   });
 
   it("keeps the top-level folders in their fixed order in both languages", () => {
+    // By tier of the state first: federal, provinces, local (API migration 0027).
     expect(withUnfiled(catalogue, "en").map((folder) => nodeName(folder, "en"))).toEqual([
+      "Federal government",
+      "Federal Parliament",
+      "Provinces",
+      "Local governments",
       "Judiciary",
-      "Government bodies",
-      "Parliament",
-      "Laws",
-      "News",
+      "Federal laws and gazette",
+      "News and media",
       "International",
       "Non-Resident Nepali Association (NRNA)",
       "Others",
     ]);
     expect(withUnfiled(catalogue, "ne").map((folder) => nodeName(folder, "ne"))).toEqual([
-      "न्यायपालिका",
-      "सरकारी निकाय",
+      "संघीय सरकार",
       "संघीय संसद",
-      "कानुन",
-      "समाचार",
+      "प्रदेश",
+      "स्थानीय तह",
+      "न्यायपालिका",
+      "संघीय कानुन र राजपत्र",
+      "समाचार तथा सञ्चार माध्यम",
       "अन्तर्राष्ट्रिय",
       "गैरआवासीय नेपाली संघ",
       "अन्य",
@@ -90,11 +96,12 @@ describe("archive folder tree", () => {
   });
 
   it("sorts every level below the top alphabetically in the language shown, Other last", () => {
-    const offices = childrenAt(withUnfiled(catalogue, "en"), ["government"]).map((node) => nodeName(node, "en"));
+    const offices = childrenAt(withUnfiled(catalogue, "en"), ["government", "constitutional"]).map((node) => nodeName(node, "en"));
+    expect(offices.length).toBeGreaterThan(1);
     expect(offices).toEqual([...offices].sort(new Intl.Collator("en").compare));
-    const neOffices = childrenAt(withUnfiled(catalogue, "ne"), ["government"]).map((node) => nodeName(node, "ne"));
+    const neOffices = childrenAt(withUnfiled(catalogue, "ne"), ["government", "constitutional"]).map((node) => nodeName(node, "ne"));
     expect(neOffices).toEqual([...neOffices].sort(new Intl.Collator("ne").compare));
-    const oag = childrenAt(withUnfiled(catalogue, "en"), ["government", "auditor-general"]);
+    const oag = childrenAt(withUnfiled(catalogue, "en"), ["government", "constitutional", "auditor-general"]);
     expect(nodeName(oag.at(-1)!, "en")).toBe("Other publications");
   });
 
@@ -122,6 +129,7 @@ describe("archive folder tree", () => {
   it("gives an auto-filed source with a slash in its token a path-safe slug that resolves", () => {
     const withSlash: DocumentSourcesResponse = {
       ready: true,
+      folders: API_FOLDERS,
       sources: [{ ...row("province/bagmati", 3) }],
     };
     const tree = withUnfiled(withSlash);
@@ -134,22 +142,23 @@ describe("archive folder tree", () => {
     expect(chain.at(-1)?.type === "leaf" && chain.at(-1)!.slug).toBe(slug);
   });
 
-  it("files the Nepal Rajpatra under Laws and Nepal Police under Government bodies", () => {
+  it("files the Nepal Rajpatra under Laws and Nepal Police under federal departments", () => {
     const tree = withUnfiled({
       ready: true,
+      folders: API_FOLDERS,
       sources: [row("rajpatra", 120), row("nepal_police", 2)],
     });
     const chainOf = (source: string) =>
       findLeafChain(tree, (leaf) => leaf.source === source)!.map((node) => node.slug);
     expect(chainOf("rajpatra")).toEqual(["laws", "rajpatra"]);
-    expect(chainOf("nepal_police")).toEqual(["government", "nepal-police", "nepal-police-press-releases"]);
-    expect(nodeCount(tree.find((folder) => folder.slug === "others")!, { ready: true, sources: [row("rajpatra", 120), row("nepal_police", 2)] })).toBe(0);
+    expect(chainOf("nepal_police")).toEqual(["government", "departments", "nepal-police", "nepal-police-press-releases"]);
+    expect(nodeCount(tree.find((folder) => folder.slug === "others")!, { ready: true, folders: API_FOLDERS, sources: [row("rajpatra", 120), row("nepal_police", 2)] })).toBe(0);
   });
 });
 
 describe("the Parliament folder", () => {
   it("files the Public Accounts Committee under Parliament, one shelf per kind", () => {
-    const catalogue = { ready: true, sources: [row("parliament_pac", 138)] };
+    const catalogue = { ready: true, folders: API_FOLDERS, sources: [row("parliament_pac", 138)] };
     const tree = withUnfiled(catalogue);
     const committee = findLeafChain(tree, (leaf) => leaf.slug === "pac-meeting-decisions")!;
     expect(committee.map((node) => node.slug)).toEqual([
@@ -199,6 +208,7 @@ describe("Parliament committees get the standard sub-folders", () => {
   );
   const catalogue: DocumentSourcesResponse = {
     ready: true,
+    folders: API_FOLDERS,
     sources: [
       committee("parliament_pac", 138, { en: "Public Accounts Committee", ne: "सार्वजनिक लेखा समिति" }, HOUSE, [
         { bucket: "pac-meeting-decisions", count: 100 },
@@ -328,7 +338,7 @@ describe("archive folders from the API (JAW-87)", () => {
     });
     expect(chainOf(tree, "judicial_council")).toEqual(["judiciary", unfiledSlug("judicial_council")]);
     expect(chainOf(tree, "beema_samiti")).toEqual(["government", "regulators", unfiledSlug("beema_samiti")]);
-    expect(nodeCount(tree.find((folder) => folder.slug === "others")!, { ready: true, sources: [] })).toBe(0);
+    expect(nodeCount(tree.find((folder) => folder.slug === "others")!, { ready: true, folders: API_FOLDERS, sources: [] })).toBe(0);
   });
 
   it("moves a curated shelf when the API moves its source", () => {
@@ -385,19 +395,23 @@ describe("every source under an office, with a short series name", () => {
 
   it("files each source loaded in November under its office", () => {
     const sources = ["moha", "nhrc", "psc", "trc", "nea", "election_commission", "nta", "erc"];
-    const tree = withUnfiled({ ready: true, sources: sources.map((source) => row(source, 5)) });
-    expect(chainOf(tree, "moha")).toEqual(["government", "home-ministry", "home-ministry-documents"]);
-    expect(chainOf(tree, "nhrc")).toEqual(["government", "nhrc", "nhrc-reports-releases"]);
+    const tree = withUnfiled({ ready: true, folders: API_FOLDERS, sources: sources.map((source) => row(source, 5)) });
+    expect(chainOf(tree, "moha")).toEqual(["government", "ministries", "home-ministry", "home-ministry-documents"]);
+    expect(chainOf(tree, "nhrc")).toEqual(["government", "constitutional", "nhrc", "nhrc-reports-releases"]);
     expect(chainOf(tree, "election_commission")).toEqual([
       "government",
+      "constitutional",
       "election-commission",
       "election-commission-documents",
     ]);
     expect(chainOf(tree, "nta")).toEqual(["government", "regulators", "nta", "nta-reports-directives"]);
     expect(chainOf(tree, "erc")).toEqual(["government", "regulators", "erc", "erc-reports-decisions"]);
-    // Nothing loose: every child of Government bodies (and of Regulators) is an office.
+    // Nothing loose: every child of the federal government is a sub-group, and
+    // every child of a sub-group is an office.
     const government = childrenAt(tree, ["government"]);
     expect(government.filter((node) => node.type === "leaf")).toEqual([]);
+    for (const group of ["constitutional", "ministries", "public_bodies"])
+      expect(childrenAt(tree, ["government", group]).filter((node) => node.type === "leaf")).toEqual([]);
     expect(childrenAt(tree, ["government", "regulators"]).filter((node) => node.type === "leaf")).toEqual([]);
   });
 
@@ -409,7 +423,7 @@ describe("every source under an office, with a short series name", () => {
       { bucket: "fiu-annual-report", count: 14 },
       { bucket: "fisd-supervision-report", count: 5 },
     ]);
-    const catalogue = { ready: true, sources: [nrb] };
+    const catalogue = { ready: true, folders: API_FOLDERS, sources: [nrb] };
     const tree = withUnfiled(catalogue, "en");
     const leaves = childrenAt(tree, ["government", "regulators", "nrb"]);
     expect(leaves.map((leaf) => [nodeName(leaf, "en"), nodeCount(leaf, catalogue)])).toEqual([
@@ -427,6 +441,7 @@ describe("every source under an office, with a short series name", () => {
     const tree = withUnfiled(
       {
         ready: true,
+        folders: API_FOLDERS,
         sources: [
           withPublisher(
             "mof_budget",
@@ -461,19 +476,27 @@ describe("every source under an office, with a short series name", () => {
     const before = JSON.stringify(ARCHIVE_SHELVES);
     const catalogue = {
       ready: true,
+      folders: API_FOLDERS,
       sources: [
         row("ppmo", 108),
-        withPublisher("ppmo_debarment", 3, { en: "PPMO debarment notices" }, { en: "Public Procurement Monitoring Office" }),
+        withPublisher(
+          "ppmo_debarment",
+          3,
+          { en: "PPMO debarment notices" },
+          { en: "Public Procurement Monitoring Office" },
+          "government",
+          "departments",
+        ),
       ],
     };
     const tree = withUnfiled(catalogue);
     withUnfiled(catalogue);
-    expect(chainOf(tree, "ppmo_debarment")).toEqual(["government", "ppmo", unfiledSlug("ppmo_debarment")]);
+    expect(chainOf(tree, "ppmo_debarment")).toEqual(["government", "departments", "ppmo", unfiledSlug("ppmo_debarment")]);
     expect(JSON.stringify(ARCHIVE_SHELVES)).toBe(before);
   });
 
   it("keeps a source with no publisher as a leaf of its folder", () => {
-    const tree = withUnfiled({ ready: true, sources: [withPublisher("loose", 1, { en: "Loose papers" }, null)] });
+    const tree = withUnfiled({ ready: true, folders: API_FOLDERS, sources: [withPublisher("loose", 1, { en: "Loose papers" }, null)] });
     expect(chainOf(tree, "loose")).toEqual(["government", unfiledSlug("loose")]);
   });
 
@@ -590,5 +613,73 @@ describe("the Non-Resident Nepali Association folder", () => {
     withUnfiled({ ready: true, folders, sources: [nrna()] });
     withUnfiled({ ready: true, folders, sources: [nrna(classified)] });
     expect(JSON.stringify(ARCHIVE_SHELVES)).toBe(before);
+  });
+});
+
+describe("the archive by tier of the state (API migration 0027)", () => {
+  const filed = (source: string, count: number, series?: { bucket: string; count: number }[]) =>
+    filedRow({ source, name: { en: `${source} name` }, publisher: null, labelled: true, count, ...(series ? { series } : {}) });
+  const chainOf = (tree: ReturnType<typeof withUnfiled>, source: string) =>
+    findLeafChain(tree, (leaf) => leaf.source === source)?.map((node) => node.slug);
+
+  it("files a province's budget lines under that province, not the federal government", () => {
+    const tree = withUnfiled({ ready: true, folders: API_FOLDERS, sources: [filed("province/koshi", 5)] });
+    expect(chainOf(tree, "province/koshi")).toEqual(["provinces", "koshi", "koshi-province", "koshi-budget"]);
+    expect(nodeCount(tree.find((folder) => folder.slug === "government")!, { ready: true, folders: API_FOLDERS, sources: [] })).toBe(0);
+  });
+
+  it("joins a provincial source to its provincial office, named without the province", () => {
+    const tree = withUnfiled({
+      ready: true,
+      folders: API_FOLDERS,
+      sources: [
+        {
+          source: "lumbini_cabinet",
+          name: { en: "Lumbini Province Council of Ministers", ne: "लुम्बिनी प्रदेश मन्त्रिपरिषद्" },
+          publisher: {
+            en: "Office of the Chief Minister and Council of Ministers, Lumbini Province",
+            ne: "मुख्यमन्त्री तथा मन्त्रिपरिषद्को कार्यालय, लुम्बिनी प्रदेश",
+          },
+          labelled: true,
+          count: 300,
+          folder: "provinces",
+          subfolder: "lumbini",
+        },
+      ],
+    });
+    const office = childrenAt(tree, ["provinces", "lumbini"])[0];
+    expect(nodeName(office, "en")).toBe("Office of the Chief Minister and Council of Ministers");
+    expect(nodeName(office, "ne")).toBe("मुख्यमन्त्री तथा मन्त्रिपरिषद्को कार्यालय");
+  });
+
+  it("files local-government documents in their own top-level folder", () => {
+    const tree = withUnfiled({ ready: true, folders: API_FOLDERS, sources: [filed("palika", 2_264)] });
+    expect(chainOf(tree, "palika")?.[0]).toBe("local");
+  });
+
+  it("groups the one-report news outlets in one folder beside the articles", () => {
+    const tree = withUnfiled({ ready: true, folders: API_FOLDERS, sources: ["news", "ratopati", "news_setopati", "news_shilaptra", "occrp"].map((s) => filed(s, 1)) });
+    expect(childrenAt(tree, ["news"]).map((node) => node.slug)).toEqual(["news-articles", "news-outlets"]);
+    expect(childrenAt(tree, ["news", "news-outlets"]).length).toBe(4);
+  });
+
+  it("has no '(case uploads)' shelves for the retired duplicate keys", () => {
+    const slugs = ARCHIVE_SHELVES.flatMap((shelf) => leavesUnder(shelf)).map((leaf) => leaf.slug);
+    expect(slugs).not.toContain("charge-sheets-uploads");
+    expect(slugs).not.toContain("ciaa-press-releases-uploads");
+  });
+
+  it("strips an office that ends in a year before the possessive (\"…, २०८३ का कागजात\")", () => {
+    const office = { en: "Property Investigation Commission, 2083", ne: "सम्पत्ति छानबिन आयोग, २०८३" };
+    expect(seriesName({ en: "Property Investigation Commission, 2083 documents", ne: "सम्पत्ति छानबिन आयोग, २०८३ का कागजात" }, office, "pic")).toEqual({
+      en: "Documents",
+      ne: "कागजात",
+    });
+  });
+
+  it("before the API's folder list arrives, a sub-grouped source still lands in its top-level folder", () => {
+    const tree = withUnfiled({ ready: true, sources: [filed("province/koshi", 5), filed("ag", 9)] });
+    expect(chainOf(tree, "province/koshi")?.[0]).toBe("provinces");
+    expect(chainOf(tree, "ag")?.[0]).toBe("government");
   });
 });
