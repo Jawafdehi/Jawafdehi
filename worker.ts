@@ -1128,8 +1128,9 @@ const MAX_PURGE_BODY_BYTES = 16 * 1024;
 // slashed form; the assets binding still 307s the slashless one to it.
 const NEW_CASES_PATH = '/new-cases/';
 // Pages built from a data file in the bundle (no API call), rendered at the edge
-// the same way so the whole page is in the HTML: /lists/water/.
-const EDGE_STATIC_PAGES = new Set(['/lists/water/']);
+// the same way so the whole page is in the HTML: /lists/water/ and the white
+// paper at /lists/evidence-for-lawmaking/.
+const EDGE_STATIC_PAGES = new Set(['/lists/water/', '/lists/evidence-for-lawmaking/']);
 
 // Headers EdgePages sets for the cache or for the gateway, never for a browser.
 const EDGE_INTERNAL_HEADERS = ['Cache-Tag', 'Cloudflare-CDN-Cache-Control', 'X-Edge-SSR-Reason'];
