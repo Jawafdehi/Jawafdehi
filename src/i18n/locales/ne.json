@@ -88,6 +88,7 @@
       "region": "Where are you?",
       "regionUnset": "Select your region",
       "regionHelp": "We've guessed from your device. Change it if it's wrong.",
+      "whatsapp": "WhatsApp number (optional)",
       "whatsappHelp": "So we can send you the join link shortly before the session. Include your country code.",
       "whatsappInvalid": "Please use digits, spaces, brackets or hyphens, with an optional leading +.",
       "forOrganisation": "I'm asking on behalf of an organisation",
