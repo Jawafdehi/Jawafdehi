@@ -212,6 +212,9 @@
     "hintClose": "to close"
   },
   "footer": {
+    "staffSignIn": "Staff sign in",
+    "signOut": "Sign out",
+    "signInFailed": "Sign-in didn't work. Please try again.",
     "github": "GitHub",
     "title": "Jawafdehi",
     "subtitle": "Nepal",
@@ -3312,6 +3315,7 @@
     }
   },
   "materialProfile": {
+    "staffOnly": "Staff only: this document is hidden from the public",
     "breadcrumb": "Documents",
     "notFoundTitle": "Document not found",
     "notFoundLine": "This material could not be found in the Jawafdehi governance archive.",
