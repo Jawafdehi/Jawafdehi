@@ -91,7 +91,7 @@ describe("MaterialProfile, private document", () => {
     getMaterial.mockResolvedValue(STAFF);
     const client = renderPage();
     expect(await screen.findByRole("heading", { level: 1, name: `Charge sheet, ${SECRET}` })).toBeTruthy();
-    expect(screen.getByTestId("staff-only-note").textContent).toContain("hidden from the public");
+    expect(screen.getByTestId("staff-only-note").textContent).toContain("the public cannot see this full version");
     expect(screen.queryByText("Staff Only")).toBeNull();
     expect(screen.getByRole("tab", { name: "Document text" })).toBeTruthy();
     await waitFor(() => expect(document.title).toContain("Private document"));

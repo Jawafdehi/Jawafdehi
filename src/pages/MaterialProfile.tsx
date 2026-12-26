@@ -463,8 +463,8 @@ export default function MaterialProfile() {
                 >
                   <Lock className="mt-1 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
                   {i18n.language?.startsWith("ne")
-                    ? "कर्मचारीका लागि मात्र: यो कागजात सार्वजनिक छैन"
-                    : "Staff only: this document is hidden from the public"}
+                    ? "कर्मचारीका लागि मात्र: यो पूर्ण संस्करण सार्वजनिक छैन"
+                    : "Staff only: the public cannot see this full version"}
                 </p>
               ) : null}
               {/* No type pill here: the Summary's "Type" row already says it. */}
