@@ -13,6 +13,13 @@ import { cn } from "@/lib/utils";
 import { ShaderBackdrop } from "@/components/brand-shaders/shader-backdrop";
 import { NewsletterForm } from "@/components/home/newsletter-form";
 import { currentSiteVariant } from "@/lib/site-host";
+import { lazyChart } from "@/components/charts/lazy";
+
+// Its own chunk: the initial bundle is at its budget. The empty line holds the row's height.
+const StaffSession = lazyChart<Record<string, never>>(
+  () => import("@/components/StaffSession").then((m) => m.StaffSession),
+  () => <span aria-hidden="true">&nbsp;</span>,
+);
 
 type FooterLink = {
   label: string;
@@ -253,7 +260,8 @@ export const Footer = () => {
           <p>
             {t("footer.allDataPublicDomain")}
           </p>
-          <div className="flex gap-4">
+          <div className="flex flex-wrap gap-x-4 gap-y-2">
+            <StaffSession />
             <Link to="/privacy/" className="transition-colors hover:text-[var(--footer-fg)]">
               {t("footer.privacy")}
             </Link>

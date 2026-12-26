@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import ResourceTable, { type Column } from "@/components/admin/ResourceTable";
 import {
@@ -6,6 +6,7 @@ import {
   getMaterialByIri,
   adminErrorMessage,
 } from "@/services/admin-api";
+import { cursorFromNextUrl } from "@/services/datalake-api";
 import { parseMaterialIri } from "@/lib/datalake-forms";
 import { FormError } from "@/components/admin/FormError";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +16,8 @@ import { Loader2, Pencil, Plus, Search } from "@/components/icons";
 
 type Row = Record<string, unknown>;
 
-const PAGE_SIZE = 25;
+// The API's own page size; it ignores `limit`.
+const PAGE_SIZE = 50;
 
 // A material name is a bilingual language map {en, ne} or a plain string.
 function displayName(name: unknown): string {
@@ -61,6 +63,17 @@ const columns: Column<Row>[] = [
       </span>
     ),
   },
+  {
+    header: "Page",
+    cell: (r) => {
+      const tail = editTail(r["@id"]);
+      return tail ? (
+        <Link to={`/material/${tail}`} className="underline" onClick={(e) => e.stopPropagation()}>
+          View
+        </Link>
+      ) : null;
+    },
+  },
 ];
 
 // Materials browse page. The backend now exposes a paginated list
@@ -71,6 +84,26 @@ export default function Materials() {
   const [iri, setIri] = useState("");
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
+
+  // Staff title search: the API matches REAL titles, private ones included, and
+  // answers 403 without the unredacted permission.
+  const [titleInput, setTitleInput] = useState("");
+  const [title, setTitle] = useState("");
+  // The list is cursor-paginated: page N opens with the cursor page N-1 gave.
+  // Keyed by search too: a slow answer to the last one must not page this one.
+  const cursors = useRef<Record<string, string | null>>({});
+  const fetchPage = useCallback(
+    async (page: number) => {
+      const cursor = page > 1 ? cursors.current[`${page}:${title}`] : null;
+      const res = await listMaterials<Row>({
+        ...(title ? { title } : {}),
+        ...(cursor ? { cursor } : {}),
+      });
+      cursors.current[`${page + 1}:${title}`] = cursorFromNextUrl(res.next ?? null);
+      return res;
+    },
+    [title],
+  );
 
   // Look up a single material by IRI and jump to its edit page.
   const lookup = async (e: React.FormEvent) => {
@@ -92,6 +125,27 @@ export default function Materials() {
 
   return (
     <div className="space-y-4">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          setTitle(titleInput.trim());
+        }}
+        className="flex gap-2"
+      >
+        <Input
+          value={titleInput}
+          onChange={(e) => setTitleInput(e.target.value)}
+          minLength={3}
+          maxLength={200}
+          aria-label="Search by real title"
+          placeholder="Search by real title or name, private documents included…"
+          className="max-w-xl"
+        />
+        <Button type="submit" variant="secondary">
+          <Search className="mr-1 h-4 w-4" /> Search
+        </Button>
+      </form>
+
       <form onSubmit={lookup} className="flex gap-2">
         <Input
           value={iri}
@@ -111,6 +165,7 @@ export default function Materials() {
       <FormError message={lookupError} />
 
       <ResourceTable<Row>
+        key={title}
         title="Materials"
         description="Governance documents (JSON-LD keyed by @id). Mostly bulk-ingested; you can create, edit, and delete by hand."
         columns={columns}
@@ -131,12 +186,7 @@ export default function Materials() {
           const tail = editTail(r["@id"]);
           if (tail) navigate(`/admin/datalake/materials/edit/${tail}`);
         }}
-        fetchPage={(page) =>
-          listMaterials<Row>({
-            limit: PAGE_SIZE,
-            offset: (page - 1) * PAGE_SIZE,
-          })
-        }
+        fetchPage={fetchPage}
       />
 
       <p className="flex items-center gap-1 text-xs text-muted-foreground">

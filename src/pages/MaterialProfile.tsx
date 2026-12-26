@@ -2,12 +2,13 @@ import { PageBreadcrumb } from "@/components/ui/page-breadcrumb";
 import { useEffect, useState } from "react";
 import { useParams, useLocation, useSearchParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
   Download,
   ExternalLink,
   FileText,
+  Lock,
 } from "@/components/icons";
 
 import { EmptyState } from "@/components/ui/empty-state";
@@ -46,6 +47,7 @@ import {
 } from "@/lib/material-links";
 import { StaffOriginals } from "@/components/materials/StaffOriginals";
 import { staffOriginalsOf } from "@/lib/staff-originals";
+import { useIsLoggedIn } from "@/hooks/use-is-logged-in";
 import {
   materialBilingual as bilingual,
   materialCanonicalUrl,
@@ -167,6 +169,7 @@ const HANDLED_KEYS = new Set([
   "jawafdehi:visibility",
   "jawafdehi:visibilityPolicy",
   "jawafdehi:indexable",
+  "jawafdehi:staffOnly",
   // Rendered by ChargeSheetDetails (labelled, lists, "and others") or internal
   // to it (courtId, caseType code, provenance), never as raw generic rows.
   ...CHARGE_SHEET_KEYS,
@@ -187,9 +190,21 @@ export default function MaterialProfile() {
   const { t, i18n } = useTranslation();
   const params = useParams();
   const tail = params["*"] || "";
+  const signedIn = useIsLoggedIn();
+  const queryClient = useQueryClient();
   const { data, isLoading, isError, error } = useQuery({
-    queryKey: ["datalake-material", tail],
-    queryFn: () => getMaterial(tail),
+    // The server-rendered page arrives with the PUBLIC payload already cached
+    // under the plain key, so a signed-in reader asks again under their own.
+    queryKey: ["datalake-material", tail, ...(signedIn ? ["signed-in"] : [])],
+    queryFn: () =>
+      getMaterial(tail).catch((err) => {
+        // A failed signed-in request must not take down the public page.
+        const publicCopy = signedIn && queryClient.getQueryData<Material>(["datalake-material", tail]);
+        if (publicCopy) return publicCopy;
+        throw err;
+      }),
+    // Keep the public view up while that second request runs, for this document only.
+    placeholderData: (previous, query) => (query?.queryKey[1] === tail ? previous : undefined),
     enabled: tail.length > 0,
     retry: false,
     staleTime: 5 * 60 * 1000,
@@ -277,8 +292,18 @@ export default function MaterialProfile() {
     i18n.language,
   );
 
+  // Staff see a private document in full here, but its title stays out of the
+  // head and the share sheet: browser history, synced tabs and link previews
+  // all copy those. The API sets the flag, for permitted staff only.
+  const staffOnly = data?.["jawafdehi:staffOnly"] === true;
+  const headData: Material | undefined =
+    data && staffOnly
+      ? { "@id": data["@id"], "@type": data["@type"], name: { en: "Private document", ne: "गोप्य कागजात" } }
+      : data;
+  const headName = materialDisplayName(headData, tail);
+
   // The head, built by the same module the edge uses — see @/lib/material-meta.
-  const metaDescription = materialMetaDescription(data, displayName, typeLabel);
+  const metaDescription = materialMetaDescription(headData, headName, typeLabel);
   const robots = materialRobots(data);
   // schema.org JSON-LD for crawlers (parity with the retired R2 HTML landing page).
   //
@@ -286,8 +311,8 @@ export default function MaterialProfile() {
   // passes the stripped form, and passing a different one here would make the
   // structured data differ edge vs hydrated — the exact drift this shared module
   // exists to prevent.
-  const jsonLd = data
-    ? materialJsonLd(data, displayName, materialDescriptionText(data))
+  const jsonLd = headData
+    ? materialJsonLd(headData, headName, materialDescriptionText(headData))
     : null;
 
   const summaryPanel = data ? (
@@ -378,7 +403,7 @@ export default function MaterialProfile() {
       className="min-h-screen bg-background pb-20 pt-8 md:pt-12"
     >
       <Helmet>
-        <title>{materialMetaTitle(displayName)}</title>
+        <title>{materialMetaTitle(headName)}</title>
         <meta name="description" content={metaDescription} />
         {/*
           Canonical and Open Graph were both missing here, so even after hydration
@@ -389,15 +414,15 @@ export default function MaterialProfile() {
         {robots ? <meta name="robots" content={robots} /> : null}
         <meta property="og:type" content="article" />
         <meta property="og:url" content={materialCanonicalUrl(tail)} />
-        <meta property="og:title" content={materialMetaTitle(displayName)} />
+        <meta property="og:title" content={materialMetaTitle(headName)} />
         <meta property="og:description" content={metaDescription} />
         <meta property="og:image" content={materialCardUrl(tail)} />
         <meta property="og:image:width" content={String(MATERIAL_CARD_WIDTH)} />
         <meta property="og:image:height" content={String(MATERIAL_CARD_HEIGHT)} />
-        <meta property="og:image:alt" content={displayName} />
+        <meta property="og:image:alt" content={headName} />
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:image" content={materialCardUrl(tail)} />
-        <meta name="twitter:title" content={materialMetaTitle(displayName)} />
+        <meta name="twitter:title" content={materialMetaTitle(headName)} />
         <meta name="twitter:description" content={metaDescription} />
         {jsonLd ? <script type="application/ld+json">{jsonLd}</script> : null}
       </Helmet>
@@ -438,6 +463,17 @@ export default function MaterialProfile() {
         ) : data ? (
           <article>
             <header className="mt-8 md:mt-10">
+              {staffOnly ? (
+                <p
+                  data-testid="staff-only-note"
+                  className="mb-5 inline-flex items-start gap-2 rounded-2xl bg-muted px-4 py-2.5 text-[15px] leading-6 text-primary"
+                >
+                  <Lock className="mt-1 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+                  {i18n.language?.startsWith("ne")
+                    ? "कर्मचारीका लागि मात्र: यो पूर्ण संस्करण सार्वजनिक छैन"
+                    : "Staff only: the public cannot see this full version"}
+                </p>
+              ) : null}
               {/* No type pill here: the Summary's "Type" row already says it. */}
               <h1 className="font-home-display max-w-4xl text-balance break-words text-4xl text-primary sm:text-5xl lg:text-[3.5rem] [:root[lang=en]_&]:leading-[1.06]">
                 {displayName}
@@ -697,8 +733,8 @@ export default function MaterialProfile() {
                     ) : null}
                     <ShareButton
                       url={data["@id"]}
-                      title={displayName}
-                      description={descText}
+                      title={headName}
+                      description={staffOnly ? "" : descText}
                       variant="ghost"
                       size="default"
                       showLabel
