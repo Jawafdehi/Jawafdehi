@@ -43,7 +43,8 @@ export interface EdgeRenderConfig {
 }
 
 export type EdgeRenderOutcome =
-  | { kind: 'ok'; html: string; tails: string[] }
+  // `partial`: an entity page whose optional case list failed to load.
+  | { kind: 'ok'; html: string; tails: string[]; partial?: boolean }
   | { kind: 'not_found' }
   // The API's 410: the record existed and was withdrawn (a closed case).
   | { kind: 'gone' }
@@ -198,7 +199,8 @@ export async function renderEdgePage(
     }
   }
 
-  return { kind: 'ok', html: injectIntoTemplate(bundle.template, result), tails };
+  const partial = kind === 'entity' && queryData(result.dehydratedState, 'entity-related-cases').length === 0;
+  return { kind: 'ok', html: injectIntoTemplate(bundle.template, result), tails, partial };
 }
 
 // A record link in rendered HTML: what a listing exists to provide.
