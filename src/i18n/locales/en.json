@@ -2712,7 +2712,7 @@
           {
             "id": "ai-accuracy",
             "question": "Can an AI assistant get our cases wrong?",
-            "answer": "Yes, it can. The MCP tools return the archive's own records together with links to the source documents, so every claim an assistant makes can be checked against the original. **Always check before you quote or publish.** The tools are read-only: an assistant can read the archive but cannot change it."
+            "answer": "Yes, it can. The MCP tools return the archive's own records together with links to the source documents, so every claim an assistant makes can be checked against the original. **Always check before you quote or publish.** With a public account, an assistant can read the archive, send your feedback or ask us to read a document we have not read yet. It cannot edit the archive."
           },
           {
             "id": "reuse-information",
@@ -3193,7 +3193,7 @@
     },
     "tools": {
       "title": "What your AI can read",
-      "body": "Published accountability cases, the people and offices Jawafdehi tracks, court cases and their hearings, source documents, read-only queries over the court records, and a Bikram Sambat date converter. Every public tool only reads, except one: it sends your feedback to the Jawafdehi team when you ask it to, after showing you the message.",
+      "body": "Published accountability cases, the people and offices Jawafdehi tracks, court cases and their hearings, source documents, read-only queries over the court records, and a Bikram Sambat date converter. Every public tool only reads, except two: one sends your feedback to the Jawafdehi team, and one asks us to read a document we have not read yet. Your AI is told to ask you before using either.",
       "courtNames": "Court records: anyone can look up a single case by its number and see its parties, as on the court's own website. In lists, searches and queries, party names are shown for corruption-related cases; for other cases they are replaced with placeholders such as “plaintiff-1”. Searching every court party by name is for Jawafdehi staff only."
     },
     "support": {
