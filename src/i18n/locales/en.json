@@ -2712,7 +2712,7 @@
           {
             "id": "ai-accuracy",
             "question": "Can an AI assistant get our cases wrong?",
-            "answer": "Yes, it can. The MCP tools return the archive's own records together with links to the source documents, so every claim an assistant makes can be checked against the original. **Always check before you quote or publish.** With a public account, an assistant can read the archive, send your feedback or ask us to read a document we have not read yet. It cannot edit the archive."
+            "answer": "Yes, it can. The MCP tools return the archive's own records together with links to the source documents, so every claim an assistant makes can be checked against the original. **Always check before you quote or publish.** With a public account, an assistant cannot edit the archive."
           },
           {
             "id": "reuse-information",
