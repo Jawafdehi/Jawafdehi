@@ -10,6 +10,9 @@ const getAccessToken = vi.hoisted(() => vi.fn());
 vi.mock("@/services/oidc", () => ({ getUserManager: () => um, getAccessToken }));
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ i18n: { language: "en" } }) }));
 
+const toastError = vi.hoisted(() => vi.fn());
+vi.mock("sonner", () => ({ toast: { error: toastError } }));
+
 import { StaffSession } from "./StaffSession";
 
 const ui = (
@@ -37,6 +40,16 @@ describe("StaffSession", () => {
     expect((await screen.findByTestId("footer-account")).textContent).toBe("Sita Sharma");
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
     await waitFor(() => expect(um.signoutRedirect).toHaveBeenCalled());
+  });
+
+  it("says so when signing out fails", async () => {
+    stored.value = true;
+    getAccessToken.mockResolvedValue("token");
+    um.getUser.mockResolvedValue({ profile: { sub: "1", name: "Sita Sharma" } });
+    um.signoutRedirect.mockRejectedValueOnce(new Error("offline"));
+    render(ui);
+    fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith(expect.stringContaining("may still be signed in")));
   });
 
   it("offers sign-in when the stored session is over, and on the server", async () => {

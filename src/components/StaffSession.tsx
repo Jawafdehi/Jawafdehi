@@ -7,8 +7,8 @@ import { hasStoredOidcSession } from "@/services/oidc-session";
 
 // Here, not in the locale files: those load on every page and are at the budget.
 const COPY = {
-  en: { signIn: "Staff sign in", signOut: "Sign out", failed: "Sign-in didn't work. Please try again." },
-  ne: { signIn: "कर्मचारी साइन इन", signOut: "साइन आउट", failed: "साइन इन हुन सकेन। फेरि प्रयास गर्नुहोस्।" },
+  en: { signIn: "Staff sign in", signOut: "Sign out", failed: "Sign-in didn't work. Please try again.", outFailed: "Sign-out didn't finish, so you may still be signed in. Please try again." },
+  ne: { signIn: "कर्मचारी साइन इन", signOut: "साइन आउट", failed: "साइन इन हुन सकेन। फेरि प्रयास गर्नुहोस्।", outFailed: "साइन आउट पूरा भएन, तपाईं अझै साइन इन हुन सक्नुहुन्छ। फेरि प्रयास गर्नुहोस्।" },
 };
 
 const CLASS =
@@ -53,7 +53,7 @@ export function StaffSession() {
       if (action === "out") await um.signoutRedirect();
       else await um.signinRedirect({ state: location.pathname + location.search + location.hash });
     } catch {
-      toast.error(copy.failed);
+      toast.error(action === "out" ? copy.outFailed : copy.failed);
     }
   }
 

@@ -86,6 +86,16 @@ describe("MaterialProfile, private document", () => {
     expect(screen.queryByTestId("staff-only-note")).toBeNull();
   });
 
+  it("keeps the public view when the signed-in request fails", async () => {
+    signedIn.value = true;
+    getMaterial.mockRejectedValue(new Error("network"));
+    const client = renderPage();
+    await waitFor(() =>
+      expect(client.getQueryState(["datalake-material", "ag/1", "signed-in"])?.status).toBe("success"),
+    );
+    expect(screen.getByRole("heading", { level: 1, name: "Private document" })).toBeTruthy();
+  });
+
   it("shows staff the real document with the note, and keeps it out of the head and share sheet", async () => {
     signedIn.value = true;
     getMaterial.mockResolvedValue(STAFF);

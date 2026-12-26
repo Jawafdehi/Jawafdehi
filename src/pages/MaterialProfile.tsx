@@ -2,7 +2,7 @@ import { PageBreadcrumb } from "@/components/ui/page-breadcrumb";
 import { useEffect, useState } from "react";
 import { useParams, useLocation, useSearchParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
   Download,
@@ -191,11 +191,18 @@ export default function MaterialProfile() {
   const params = useParams();
   const tail = params["*"] || "";
   const signedIn = useIsLoggedIn();
+  const queryClient = useQueryClient();
   const { data, isLoading, isError, error } = useQuery({
     // The server-rendered page arrives with the PUBLIC payload already cached
     // under the plain key, so a signed-in reader asks again under their own.
     queryKey: ["datalake-material", tail, ...(signedIn ? ["signed-in"] : [])],
-    queryFn: () => getMaterial(tail),
+    queryFn: () =>
+      getMaterial(tail).catch((err) => {
+        // A failed signed-in request must not take down the public page.
+        const publicCopy = signedIn && queryClient.getQueryData<Material>(["datalake-material", tail]);
+        if (publicCopy) return publicCopy;
+        throw err;
+      }),
     // Keep the public view up while that second request runs, for this document only.
     placeholderData: (previous, query) => (query?.queryKey[1] === tail ? previous : undefined),
     enabled: tail.length > 0,
