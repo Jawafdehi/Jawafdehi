@@ -462,7 +462,9 @@ export default function MaterialProfile() {
                   className="mb-5 inline-flex items-start gap-2 rounded-2xl bg-muted px-4 py-2.5 text-[15px] leading-6 text-primary"
                 >
                   <Lock className="mt-1 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
-                  {t("materialProfile.staffOnly", "Staff only: this document is hidden from the public")}
+                  {i18n.language?.startsWith("ne")
+                    ? "कर्मचारीका लागि मात्र: यो कागजात सार्वजनिक छैन"
+                    : "Staff only: this document is hidden from the public"}
                 </p>
               ) : null}
               {/* No type pill here: the Summary's "Type" row already says it. */}

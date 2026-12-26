@@ -5,6 +5,12 @@ import { toast } from "sonner";
 
 import { hasStoredOidcSession } from "@/services/oidc-session";
 
+// Here, not in the locale files: those load on every page and are at the budget.
+const COPY = {
+  en: { signIn: "Staff sign in", signOut: "Sign out", failed: "Sign-in didn't work. Please try again." },
+  ne: { signIn: "कर्मचारी साइन इन", signOut: "साइन आउट", failed: "साइन इन हुन सकेन। फेरि प्रयास गर्नुहोस्।" },
+};
+
 const CLASS =
   "rounded transition-colors hover:text-[var(--footer-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -16,7 +22,8 @@ const CLASS =
  * stored. It decides nothing about access: the API does.
  */
 export function StaffSession() {
-  const { t } = useTranslation();
+  const { i18n } = useTranslation();
+  const copy = COPY[i18n.language?.startsWith("ne") ? "ne" : "en"];
   const location = useLocation();
   // Null on the server and on first paint, so hydration matches.
   const [account, setAccount] = useState<string | null>(null);
@@ -46,14 +53,14 @@ export function StaffSession() {
       if (action === "out") await um.signoutRedirect();
       else await um.signinRedirect({ state: location.pathname + location.search + location.hash });
     } catch {
-      toast.error(t("footer.signInFailed"));
+      toast.error(copy.failed);
     }
   }
 
   if (!account) {
     return (
       <button type="button" className={CLASS} onClick={() => go("in")}>
-        {t("footer.staffSignIn")}
+        {copy.signIn}
       </button>
     );
   }
@@ -61,7 +68,7 @@ export function StaffSession() {
     <>
       <span className="min-w-0 break-words" data-testid="footer-account">{account}</span>
       <button type="button" className={CLASS} onClick={() => go("out")}>
-        {t("footer.signOut")}
+        {copy.signOut}
       </button>
     </>
   );

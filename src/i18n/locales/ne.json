@@ -212,9 +212,6 @@
     "hintClose": "बन्द गर्न"
   },
   "footer": {
-    "staffSignIn": "कर्मचारी साइन इन",
-    "signOut": "साइन आउट",
-    "signInFailed": "साइन इन हुन सकेन। फेरि प्रयास गर्नुहोस्।",
     "github": "GitHub",
     "title": "जवाफदेही",
     "subtitle": "नेपाल",
@@ -3315,7 +3312,6 @@
     }
   },
   "materialProfile": {
-    "staffOnly": "कर्मचारीका लागि मात्र: यो कागजात सार्वजनिक छैन",
     "breadcrumb": "कागजातहरू",
     "notFoundTitle": "कागजात भेटिएन",
     "notFoundLine": "यो सामग्री जवाफदेही अभिलेखमा भेटिएन।",

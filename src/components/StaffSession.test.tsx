@@ -8,7 +8,7 @@ vi.mock("@/services/oidc-session", () => ({ hasStoredOidcSession: () => stored.v
 const um = vi.hoisted(() => ({ getUser: vi.fn(), signinRedirect: vi.fn(), signoutRedirect: vi.fn() }));
 const getAccessToken = vi.hoisted(() => vi.fn());
 vi.mock("@/services/oidc", () => ({ getUserManager: () => um, getAccessToken }));
-vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
+vi.mock("react-i18next", () => ({ useTranslation: () => ({ i18n: { language: "en" } }) }));
 
 import { StaffSession } from "./StaffSession";
 
@@ -24,7 +24,7 @@ describe("StaffSession", () => {
   it("signs in and asks to come back to the same page", async () => {
     stored.value = false;
     render(ui);
-    fireEvent.click(screen.getByRole("button", { name: "footer.staffSignIn" }));
+    fireEvent.click(screen.getByRole("button", { name: "Staff sign in" }));
     await waitFor(() => expect(um.signinRedirect).toHaveBeenCalledWith({ state: "/material/nja/x?table=2" }));
     expect(getAccessToken).not.toHaveBeenCalled();
   });
@@ -35,7 +35,7 @@ describe("StaffSession", () => {
     um.getUser.mockResolvedValue({ profile: { sub: "1", name: "Sita Sharma" } });
     render(ui);
     expect((await screen.findByTestId("footer-account")).textContent).toBe("Sita Sharma");
-    fireEvent.click(screen.getByRole("button", { name: "footer.signOut" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
     await waitFor(() => expect(um.signoutRedirect).toHaveBeenCalled());
   });
 
@@ -44,7 +44,7 @@ describe("StaffSession", () => {
     getAccessToken.mockResolvedValue(null);
     render(ui);
     await waitFor(() => expect(getAccessToken).toHaveBeenCalled());
-    expect(screen.getByRole("button", { name: "footer.staffSignIn" })).toBeTruthy();
-    expect(renderToString(ui)).toContain("footer.staffSignIn");
+    expect(screen.getByRole("button", { name: "Staff sign in" })).toBeTruthy();
+    expect(renderToString(ui)).toContain("Staff sign in");
   });
 });
