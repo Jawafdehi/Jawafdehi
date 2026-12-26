@@ -50,6 +50,7 @@ import {
   CACHE_CONTROL_BROWSER,
   CACHE_CONTROL_FALLBACK,
   EDGE_CDN_CACHE_CONTROL,
+  ENTITY_CDN_CACHE_CONTROL,
   HOME_CACHE_TAG,
   HOME_CDN_CACHE_CONTROL,
   edgeKindForRoute,
@@ -1093,7 +1094,7 @@ async function handleShareCardMetaFallback(
 // hands record pages to EdgePages through ctx.exports, which goes through the
 // cache: a hit returns the stored page without EdgePages running at all.
 //
-// Freshness: an hour at the edge, then stale-while-revalidate for 7 days, and
+// Freshness: an hour at the edge (a day for entity pages), then stale-while-revalidate for 7 days, and
 // purge-on-change from the API (/_cache/purge, below) as the real mechanism.
 // Failure: on a timeout or API error EdgePages answers 5xx, so the cache keeps
 // serving its last good copy (stale-if-error, 7 days); with no copy at all,
@@ -1289,7 +1290,8 @@ async function handleEdgePageRequest(request: Request, env: Env, ctx?: WorkerCon
         headers: {
           'Content-Type': 'text/html; charset=utf-8',
           'Cache-Control': CACHE_CONTROL_BROWSER,
-          'Cloudflare-CDN-Cache-Control': EDGE_CDN_CACHE_CONTROL,
+          'Cloudflare-CDN-Cache-Control':
+            kind === 'entity' && !outcome.partial ? ENTITY_CDN_CACHE_CONTROL : EDGE_CDN_CACHE_CONTROL,
           'Cache-Tag': (await pageTags(kind, outcome.tails)).join(','),
           'X-Edge-SSR': 'render',
         },

@@ -42,6 +42,17 @@ export const EDGE_CDN_CACHE_CONTROL =
   'max-age=3600, stale-while-revalidate=604800, stale-if-error=604800';
 
 /**
+ * Entity pages, kept for a day: they are most of what a crawler re-reads, and
+ * each re-render costs the API a slow case lookup.
+ *
+ * Only safe while the API runs `reconcile_edge_purge` (every 20 minutes), which
+ * purges changed records again when the purge message was lost. Without it a
+ * removed person could stay visible for a day or more: go back to an hour.
+ */
+export const ENTITY_CDN_CACHE_CONTROL =
+  'max-age=86400, stale-while-revalidate=604800, stale-if-error=604800';
+
+/**
  * Edge freshness for the homepage (`/`), which has no record to purge on: the
  * API sends no purge when a case is published, so a short edge TTL is what
  * keeps its cards and counts fresh. Five minutes at the edge, then an hour of
