@@ -122,6 +122,8 @@ export default function CaseImageField({
     }
   };
 
+  const creditKey = (c?: ImageCredit | null) => [c?.text, c?.url, c?.license].map((v) => v?.trim() ?? "").join("\n");
+  const creditChanged = creditKey(credit) !== creditKey(preview?.credit);
   const removesCredit = !!preview?.credit && !credit?.text.trim();
   const creditAction = removesCredit ? "Remove credit" : "Save credit";
 
@@ -235,16 +237,18 @@ export default function CaseImageField({
             variant="outline"
             size="sm"
             disabled={
-              uploading || disabled || credit === preview.credit || !(credit?.text.trim() || removesCredit)
+              uploading || disabled || !creditChanged || !(credit?.text.trim() || removesCredit)
             }
             onClick={saveCredit}
             aria-label={actionLabel(creditAction)}
           >
             {savingCredit ? "Saving…" : creditAction}
           </Button>
-          {credit !== (preview.credit ?? null) && (
+          {creditChanged && (
             <p role="status" className="text-xs text-destructive">
-              Credit not saved yet. Saving the case does not save it: use "{creditAction}".
+              {credit?.text.trim() || removesCredit
+                ? `Credit not saved yet. Saving the case does not save it: use "${creditAction}".`
+                : "Credit not saved yet. Fill in the photo credit first."}
             </p>
           )}
         </>

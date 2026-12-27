@@ -133,6 +133,15 @@ describe("CaseImageField credit", () => {
     expect(saveCaseImageCredit).toHaveBeenCalledWith(9, saved);
   });
 
+  it("asks for the credit text, and stops warning when the draft is emptied again", () => {
+    renderField({ imageId: 9, preview: LADDER });
+    const source = screen.getByLabelText("Page the photo came from");
+    fireEvent.change(source, { target: { value: "https://x.org/p" } });
+    expect(screen.getByText(/Fill in the photo credit first/)).toBeTruthy();
+    fireEvent.change(source, { target: { value: "" } });
+    expect(screen.queryByText(/Credit not saved yet/)).toBeNull();
+  });
+
   it("removes a wrong credit when its text is emptied", async () => {
     saveCaseImageCredit.mockResolvedValue(null);
     const credit = { text: "Photo: wrong", url: "", license: "" };
