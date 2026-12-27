@@ -85,11 +85,11 @@ export default function EntityImageField({
   const credit = entityImageCredit({ [ENTITY_IMAGE_KEY]: value });
   // The one picture this field can author a credit on; an array stays opaque.
   const creditable =
-    typeof value === "string" && previewUrl
-      ? entityImageObject(previewUrl)
-      : value && typeof value === "object" && !Array.isArray(value)
+    !previewUrl || Array.isArray(value)
+      ? null
+      : value && typeof value === "object"
         ? value
-        : null;
+        : entityImageObject(previewUrl);
 
   // One setter for both the local spinner and the parent's save gate, so the
   // two can never disagree about whether an upload is still in flight.

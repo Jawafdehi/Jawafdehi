@@ -756,8 +756,13 @@ export async function uploadCaseImage(
   return data;
 }
 
-/** Stored on the library image, so it follows the photo to every case using it. */
-export async function saveCaseImageCredit(id: number, credit: ImageCredit): Promise<ImageCredit> {
+/** Stored on the library image, so it follows the photo to every case using it.
+ *  Blank text removes the credit. */
+export async function saveCaseImageCredit(id: number, credit: ImageCredit): Promise<ImageCredit | null> {
+  if (!credit.text.trim()) {
+    await client.delete(`/api/case-images/${id}/credit/`);
+    return null;
+  }
   const { data } = await client.put<ImageCredit>(`/api/case-images/${id}/credit/`, credit);
   return data;
 }

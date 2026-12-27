@@ -122,6 +122,9 @@ export default function CaseImageField({
     }
   };
 
+  const removesCredit = !!preview?.credit && !credit?.text.trim();
+  const creditAction = removesCredit ? "Remove credit" : "Save credit";
+
   // Its own request, not part of the case save: the credit belongs to the image.
   const saveCredit = async () => {
     if (imageId === null || !preview || !credit) return;
@@ -130,7 +133,7 @@ export default function CaseImageField({
     setError(null);
     try {
       onChange(imageId, { ...preview, credit: await saveCaseImageCredit(imageId, credit) });
-      toast({ title: "Photo credit saved" });
+      toast({ title: removesCredit ? "Photo credit removed" : "Photo credit saved" });
     } catch (err) {
       setError(adminErrorMessage(err, "The photo credit was not saved"));
     } finally {
@@ -231,11 +234,13 @@ export default function CaseImageField({
             type="button"
             variant="outline"
             size="sm"
-            disabled={uploading || disabled || !credit?.text.trim() || credit === preview.credit}
+            disabled={
+              uploading || disabled || credit === preview.credit || !(credit?.text.trim() || removesCredit)
+            }
             onClick={saveCredit}
-            aria-label={actionLabel("Save credit")}
+            aria-label={actionLabel(creditAction)}
           >
-            {savingCredit ? "Saving…" : "Save credit"}
+            {savingCredit ? "Saving…" : creditAction}
           </Button>
         </>
       )}

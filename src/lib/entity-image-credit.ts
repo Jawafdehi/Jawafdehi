@@ -19,12 +19,14 @@ export function entityImageCredit(
   return credit.text || credit.url || credit.license ? credit : null;
 }
 
-/** `image` with this credit; an emptied field drops its key. */
+/** `image` with this credit. An emptied field drops its key, unless the stored value
+ *  is one the form can't show (a schema.org object), which is left alone. */
 export function withEntityImageCredit(image: object, credit: ImageCredit | null): object {
-  return {
-    ...image,
-    creditText: credit?.text || undefined,
-    isBasedOn: credit?.url || undefined,
-    license: credit?.license || undefined,
-  };
+  const next: Record<string, unknown> = { ...image };
+  const fields = { creditText: credit?.text, isBasedOn: credit?.url, license: credit?.license };
+  for (const [key, value] of Object.entries(fields)) {
+    if (value) next[key] = value;
+    else if (typeof next[key] === "string") delete next[key];
+  }
+  return next;
 }

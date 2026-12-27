@@ -130,4 +130,15 @@ describe("CaseImageField credit", () => {
     await waitFor(() => expect(onChange).toHaveBeenCalledWith(9, { ...LADDER, credit: saved }));
     expect(saveCaseImageCredit).toHaveBeenCalledWith(9, saved);
   });
+
+  it("removes a wrong credit when its text is emptied", async () => {
+    saveCaseImageCredit.mockResolvedValue(null);
+    const credit = { text: "Photo: wrong", url: "", license: "" };
+    const { onChange } = renderField({ imageId: 9, preview: { ...LADDER, credit } });
+
+    fireEvent.change(screen.getByLabelText("Photo credit"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: /Remove credit/ }));
+
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith(9, { ...LADDER, credit: null }));
+  });
 });

@@ -308,8 +308,17 @@ describe("EntityImageField credit", () => {
     );
   });
 
-  it("offers no credit on a record storing several pictures", () => {
-    renderField({ value: [value, value] });
+  it("keeps a stored value the form cannot show, and drops an emptied one", () => {
+    const license = { "@type": "CreativeWork", url: "https://x.org/l" };
+    const { onChange } = renderField({ value: { ...value, license } });
+    fireEvent.change(screen.getByLabelText("Photo credit"), { target: { value: "" } });
+    const next = onChange.mock.calls[0][0];
+    expect(next.license).toEqual(license);
+    expect(next).not.toHaveProperty("creditText");
+  });
+
+  it.each([[[value, value]], [{ "@type": "ImageObject", caption: "no url" }]])("offers no credit without one usable picture", (stored) => {
+    renderField({ value: stored });
     expect(screen.queryByLabelText("Photo credit")).toBeNull();
   });
 });
