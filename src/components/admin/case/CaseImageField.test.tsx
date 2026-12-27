@@ -124,7 +124,9 @@ describe("CaseImageField credit", () => {
     saveCaseImageCredit.mockResolvedValue(saved);
     const { onChange } = renderField({ imageId: 9, preview: LADDER });
 
+    expect(screen.queryByText(/Credit not saved yet/)).toBeNull();
     fireEvent.change(screen.getByLabelText("Photo credit"), { target: { value: "Photo: X" } });
+    expect(screen.getByText(/Credit not saved yet/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Save credit/ }));
 
     await waitFor(() => expect(onChange).toHaveBeenCalledWith(9, { ...LADDER, credit: saved }));

@@ -242,6 +242,11 @@ export default function CaseImageField({
           >
             {savingCredit ? "Saving…" : creditAction}
           </Button>
+          {credit !== (preview.credit ?? null) && (
+            <p role="status" className="text-xs text-destructive">
+              Credit not saved yet. Saving the case does not save it: use "{creditAction}".
+            </p>
+          )}
         </>
       )}
 
