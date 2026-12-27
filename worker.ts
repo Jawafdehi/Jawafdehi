@@ -78,8 +78,9 @@ import {
   withCanonicalSlashes,
   withSiteSitemaps,
 } from './worker/sitemap';
+import { HUMAN_CHECK_PATH, handleHumanCheck, limitVisitor, type VisitorLimitsEnv } from './worker/visitor-limits';
 
-interface Env {
+interface Env extends VisitorLimitsEnv {
   ASSETS: {
     fetch(request: Request): Promise<Response>;
   };
@@ -1561,8 +1562,13 @@ export default {
       return handleOembed(request);
     }
 
+    if (endpoint === HUMAN_CHECK_PATH) {
+      return handleHumanCheck(request, env);
+    }
+
+    // Original files count towards the same limit as record pages.
     if (endpoint === '/document-preview') {
-      return handleDocumentPreview(request);
+      return (await limitVisitor(request, env)) ?? handleDocumentPreview(request);
     }
 
     // Author share cards. Matched here, ahead of the assets binding, because the
@@ -1852,6 +1858,13 @@ export default {
           ...secHeaders,
         },
       });
+    }
+
+    // The visitor limit. After the redirects, so one visit counts once, and
+    // ahead of EdgePages, so a cached page counts like a fresh one.
+    if (edgeKindForRoute(matched?.path)) {
+      const limited = await limitVisitor(request, env);
+      if (limited) return limited;
     }
 
     // Sitemaps come from the API through the cached EdgePages entrypoint.
