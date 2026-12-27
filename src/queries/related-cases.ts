@@ -55,23 +55,18 @@ export async function searchCaseLinks(params: CaseLinksParams): Promise<CaseLink
   };
 }
 
-// The group sizes are the same for every case page, so one read serves a
-// browser tab for ten minutes. At the edge they come from the shared cache.
+// The group sizes are the same for every case page, so one answer serves a
+// browser tab or a Worker isolate for ten minutes. The answer is kept, not the
+// pending request, so a failed read leaves nothing behind.
 const FACETS_TTL_MS = 10 * 60 * 1000;
-const FACETS_PARAMS: CaseLinksParams = { type: "case", page_size: 1 };
-let facetsMemo: { at: number; value: Promise<RelatedFacets> } | null = null;
+let facetsMemo: { at: number; facets: RelatedFacets } | undefined;
 
-function caseFacets(search: CaseLinksSearch): Promise<RelatedFacets> {
-  if (search !== searchCaseLinks) return search(FACETS_PARAMS).then((r) => r.facets);
-  const now = Date.now();
-  if (!facetsMemo || now - facetsMemo.at > FACETS_TTL_MS) {
-    const value = searchCaseLinks(FACETS_PARAMS).then((r) => r.facets);
-    value.catch(() => {
-      facetsMemo = null;
-    });
-    facetsMemo = { at: now, value };
+async function caseFacets(search: CaseLinksSearch): Promise<RelatedFacets> {
+  if (!facetsMemo || Date.now() - facetsMemo.at > FACETS_TTL_MS) {
+    const { facets } = await search({ type: "case", page_size: 1 });
+    facetsMemo = { at: Date.now(), facets };
   }
-  return facetsMemo.value;
+  return facetsMemo.facets;
 }
 
 /**
