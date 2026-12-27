@@ -309,6 +309,12 @@ describe("CaseDetailBanner photo credit", () => {
     expect(screen.queryByTestId("image-credit")).toBeNull();
   });
 
+  it("shows a licence stored as an address by its site name", () => {
+    const license = "https://www.example.com/a/very/long/story";
+    renderBanner(makeCase({ banner: { ...TEST_BANNER, credit: { ...credit, license } } }));
+    expect(screen.getByRole("link", { name: "example.com" }).getAttribute("href")).toBe(license);
+  });
+
   it("shows no line without a credit, and never links an unsafe address", () => {
     const { unmount } = renderBanner(makeCase({ banner: TEST_BANNER }));
     expect(screen.queryByTestId("image-credit")).toBeNull();
