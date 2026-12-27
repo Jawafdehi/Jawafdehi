@@ -49,17 +49,23 @@ import { shareCardForPath } from './src/lib/consultations/share-cards';
 import {
   CACHE_CONTROL_BROWSER,
   CACHE_CONTROL_FALLBACK,
+  CASE_LINKS_CDN_CACHE_CONTROL,
+  CASE_LIST_CDN_CACHE_CONTROL,
   EDGE_CDN_CACHE_CONTROL,
   ENTITY_CDN_CACHE_CONTROL,
   HOME_CACHE_TAG,
   HOME_CDN_CACHE_CONTROL,
   edgeKindForRoute,
+  linkedCases,
+  listingTags,
+  pageTag,
   pageTags,
   parsePurgeBody,
   routeTail,
   verifyPurgeSignature,
 } from './worker/edge-cache';
-import { renderEdgeHome, renderEdgeHub, renderEdgeListing, renderEdgePage } from './worker/edge-render';
+import type { CaseLinksSearch } from './src/lib/case-related';
+import { configureApi, renderEdgeHome, renderEdgeHub, renderEdgeListing, renderEdgePage } from './worker/edge-render';
 import { hubPath, parseBrowsePath } from './src/lib/browse-hubs';
 import { crawlableListing, listingPath } from './src/lib/crawlable-listing';
 import { entityCasesPage } from './src/lib/entity-cases-page';
@@ -1169,8 +1175,8 @@ async function handleListingRender(url: URL, env: Env, ctx?: WorkerContext): Pro
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': CACHE_CONTROL_BROWSER,
         'Cloudflare-CDN-Cache-Control': EDGE_CDN_CACHE_CONTROL,
-        // One tag for every listing page, so they can be purged together.
-        'Cache-Tag': 'listing',
+        // `listing` purges them together; a hidden case purges the pages linking to it.
+        'Cache-Tag': await listingTags(outcome.html),
         'X-Edge-SSR': 'render',
       },
     });
@@ -1181,7 +1187,7 @@ async function handleListingRender(url: URL, env: Env, ctx?: WorkerContext): Pro
 }
 
 // Render a case hub (/browse/…, lib/browse-hubs.ts) for EdgePages. Cached like
-// a listing: an hour at the edge, then stale-while-revalidate, which is how a
+// a listing, but for six hours, then stale-while-revalidate, which is how a
 // newly published case reaches its hubs (there is no single record to purge).
 // A hub the API has too few cases for is a real 404.
 async function handleHubRender(url: URL, env: Env, ctx?: WorkerContext): Promise<Response> {
@@ -1197,9 +1203,9 @@ async function handleHubRender(url: URL, env: Env, ctx?: WorkerContext): Promise
       headers: {
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': CACHE_CONTROL_BROWSER,
-        'Cloudflare-CDN-Cache-Control': EDGE_CDN_CACHE_CONTROL,
+        'Cloudflare-CDN-Cache-Control': CASE_LIST_CDN_CACHE_CONTROL,
         // Purged with the listings: both are archive-wide views.
-        'Cache-Tag': 'listing',
+        'Cache-Tag': await listingTags(outcome.html),
         'X-Edge-SSR': 'render',
       },
     });
@@ -1208,6 +1214,46 @@ async function handleHubRender(url: URL, env: Env, ctx?: WorkerContext): Promise
   const reason = 'reason' in outcome ? outcome.reason : outcome.kind;
   console.warn('[edge-ssr] hub not rendered', url.pathname + url.search, reason);
   return edgeMarker(outcome.kind === 'timeout' ? 504 : 503, outcome.kind === 'timeout' ? 'timeout' : 'error', reason);
+}
+
+// One case search shared by many case pages' "related cases" links. Internal:
+// only a render in EdgePages asks for this path, through the cache in front of
+// EdgePages, and the gateway never forwards it. Tagged with every case in it, so
+// hiding a case drops the copy.
+const CASE_LINKS_PATH = '/_case-links';
+
+function cachedCaseLinks(ctx?: WorkerContext): CaseLinksSearch | undefined {
+  const edgePages = ctx?.exports?.EdgePages;
+  if (!edgePages) return undefined;
+  return async (params) => {
+    const query = encodeURIComponent(JSON.stringify(params));
+    const res = await edgePages.fetch(new Request(`https://jawafdehi.org${CASE_LINKS_PATH}?q=${query}`));
+    if (!res.ok) throw new Error(`case links ${res.status}`);
+    return res.json();
+  };
+}
+
+async function handleCaseLinks(url: URL, env: Env, ctx?: WorkerContext): Promise<Response> {
+  configureApi(edgeBundle, {
+    apiTimeoutMs: positiveInt(env.EDGE_SSR_API_TIMEOUT_MS, DEFAULT_EDGE_API_TIMEOUT_MS),
+    deadlineMs: positiveInt(env.EDGE_SSR_DEADLINE_MS, DEFAULT_EDGE_DEADLINE_MS),
+    token: edgeApiTokenNoWait(env, ctx?.waitUntil ? (p) => ctx.waitUntil?.(p) : undefined),
+    edgeSecret: env.EDGE_SSR_API_SECRET?.trim() || null,
+  });
+  try {
+    const data = await edgeBundle.searchCaseLinks(JSON.parse(url.searchParams.get('q') ?? ''));
+    const slugs = data.links.flatMap((link) => (link ? [link.slug] : []));
+    return Response.json(data, {
+      headers: {
+        'Cloudflare-CDN-Cache-Control': CASE_LINKS_CDN_CACHE_CONTROL,
+        'Cache-Tag': (await pageTags('case', slugs)).join(','),
+      },
+    });
+  } catch (err) {
+    const reason = String((err as Error)?.message ?? err);
+    console.warn('[edge-ssr] case links failed', url.search, reason);
+    return edgeMarker(503, 'error', reason);
+  }
 }
 
 // Render the homepage for EdgePages. A 200 is cached for five minutes at the
@@ -1249,6 +1295,7 @@ async function handleEdgePageRequest(request: Request, env: Env, ctx?: WorkerCon
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return new Response('Method Not Allowed', { status: 405 });
   }
+  if (url.pathname === CASE_LINKS_PATH) return handleCaseLinks(url, env, ctx);
   const sitemapPath = sitemapUpstreamPath(url.pathname, url.search);
   if (sitemapPath) return handleSitemap(sitemapPath);
 
@@ -1276,6 +1323,7 @@ async function handleEdgePageRequest(request: Request, env: Env, ctx?: WorkerCon
   if (!tail || (kind === 'material' && !isMaterialTail(tail))) return edgeMarker(404, 'not-found');
 
   const outcome = await renderEdgePage(edgeBundle, kind, tail, edgePagePath(url), {
+    cachedCaseLinks: kind === 'case' ? cachedCaseLinks(ctx) : undefined,
     apiTimeoutMs: positiveInt(env.EDGE_SSR_API_TIMEOUT_MS, DEFAULT_EDGE_API_TIMEOUT_MS),
     deadlineMs: positiveInt(env.EDGE_SSR_DEADLINE_MS, DEFAULT_EDGE_DEADLINE_MS),
     // Never wait on a token mint: see edgeApiTokenNoWait.
@@ -1292,7 +1340,11 @@ async function handleEdgePageRequest(request: Request, env: Env, ctx?: WorkerCon
           'Cache-Control': CACHE_CONTROL_BROWSER,
           'Cloudflare-CDN-Cache-Control':
             kind === 'entity' && !outcome.partial ? ENTITY_CDN_CACHE_CONTROL : EDGE_CDN_CACHE_CONTROL,
-          'Cache-Tag': (await pageTags(kind, outcome.tails)).join(','),
+          'Cache-Tag': [
+            ...(await pageTags(kind, outcome.tails)),
+            // The "related cases" links show other cases' titles.
+            ...(kind === 'case' ? await Promise.all(linkedCases(outcome.html).map((slug) => pageTag('case', slug))) : []),
+          ].join(','),
           'X-Edge-SSR': 'render',
         },
       });

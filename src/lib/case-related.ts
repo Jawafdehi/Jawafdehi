@@ -95,6 +95,52 @@ export function relatedPage(slug: string, group: RelatedGroup, count: number, pe
   return (hash32(`${slug}|${JSON.stringify(group)}`) % pages) + 1;
 }
 
+/** One link in a case page's "related cases" block. */
+export interface RelatedCaseLink {
+  slug: string;
+  title: string;
+}
+
+/** A case search cut down to what the block needs. A row with no link is null, so positions hold. */
+export interface CaseLinks {
+  facets: RelatedFacets;
+  links: (RelatedCaseLink | null)[];
+}
+
+export interface CaseLinksParams extends RelatedGroup {
+  type: "case";
+  sort?: "title";
+  page?: number;
+  page_size: number;
+  include_facets?: boolean;
+}
+
+/** Runs a case-link search. */
+export type CaseLinksSearch = (params: CaseLinksParams) => Promise<CaseLinks>;
+
+/**
+ * The big page that holds small page `page` whole, and where it starts in it.
+ * Many cases' slices fall in one big page, so they can share one cached search.
+ */
+export function relatedBlock(page: number, perPage: number): { page: number; page_size: number; from: number } {
+  const perBlock = Math.floor(50 / perPage); // 50: the search API's page-size ceiling
+  return {
+    page: Math.floor((page - 1) / perBlock) + 1,
+    page_size: perBlock * perPage,
+    from: ((page - 1) % perBlock) * perPage,
+  };
+}
+
+/** `cached`, asked only for big pages; each small page is cut out of one. Server only (entry-server.tsx). */
+export function searchInBlocks(cached: CaseLinksSearch): CaseLinksSearch {
+  return async (params) => {
+    if (!params.page) return cached(params);
+    const { from, ...paging } = relatedBlock(params.page, params.page_size);
+    const { facets, links } = await cached({ ...params, ...paging, include_facets: false });
+    return { facets, links: links.slice(from, from + params.page_size) };
+  };
+}
+
 /** The slugs to link, in group order, without the case itself or repeats, at most `limit`. */
 export function mergeRelated<T extends { slug: string }>(selfSlug: string, slices: readonly T[][], limit = RELATED_LIMIT): T[] {
   const seen = new Set([selfSlug]);

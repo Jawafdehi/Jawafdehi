@@ -414,3 +414,21 @@ describe("CaseDetail withdrawn case (API 410)", () => {
     expect(queryByText("This case has been withdrawn")).toBeNull();
   });
 });
+
+// The printed page once listed petitioners under "Accused" when nobody was.
+describe("CaseDetail printed party list", () => {
+  it.each([
+    ["accused", "caseDetail.relationTypes.accused:"],
+    ["petitioner", "caseDetail.partiesInvolved:"],
+  ])("labels a case whose only party is %s", async (type, label) => {
+    getCaseById.mockResolvedValue({
+      ...makeCase("print-case"),
+      entities: [{ nes_id: null, display_name: "Sita Sharma", type, outcome: null, notes: "" }],
+    });
+
+    const { findByText } = renderAt("print-case");
+
+    const row = (await findByText("Sita Sharma")).closest("div.items-start");
+    expect(row?.firstElementChild?.textContent).toBe(label);
+  });
+});

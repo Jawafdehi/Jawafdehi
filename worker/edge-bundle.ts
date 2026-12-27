@@ -21,6 +21,7 @@ import type { EdgeBundle } from './edge-render';
 
 export const bundle: EdgeBundle = {
   render: ssrBundle.render,
+  searchCaseLinks: ssrBundle.searchCaseLinks,
   setApiTimeout: ssrBundle.setApiTimeout,
   setPrerenderToken: ssrBundle.setPrerenderToken,
   setEdgeSecret: ssrBundle.setEdgeSecret,

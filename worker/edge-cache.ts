@@ -53,6 +53,19 @@ export const ENTITY_CDN_CACHE_CONTROL =
   'max-age=86400, stale-while-revalidate=604800, stale-if-error=604800';
 
 /**
+ * For case lists: the /browse pages, and the shared searches behind the
+ * "related cases" links. Six hours, so a newly published case can take that
+ * long to join them. Safe to keep because each copy is tagged with every case
+ * it names (listingTags, pageTags): the API's purge for a hidden case, and
+ * its `reconcile_edge_purge` repair run, clear it.
+ */
+export const CASE_LIST_CDN_CACHE_CONTROL =
+  'max-age=21600, stale-while-revalidate=604800, stale-if-error=604800';
+
+/** Same life, but no stale copies: a page render can wait for a fresh search. */
+export const CASE_LINKS_CDN_CACHE_CONTROL = 'max-age=21600';
+
+/**
  * Edge freshness for the homepage (`/`), which has no record to purge on: the
  * API sends no purge when a case is published, so a short edge TTL is what
  * keeps its cards and counts fresh. Five minutes at the edge, then an hour of
@@ -108,6 +121,24 @@ export async function pageTags(kind: EdgeKind, tails: readonly string[]): Promis
   const unique = [...new Set(tails.filter(Boolean))];
   const recordTags = await Promise.all(unique.map((tail) => pageTag(kind, tail)));
   return [...recordTags, `type:${kind}`, 'ssr:all'];
+}
+
+/** The cases a rendered page links to, by slug. Their titles are on it, so their purge must reach it. */
+export function linkedCases(html: string): string[] {
+  const slugs = [...html.matchAll(/href="\/case\/([^"/?#]+)/g)].map((m) => {
+    try {
+      return decodeURIComponent(m[1]);
+    } catch {
+      return '';
+    }
+  });
+  return [...new Set(slugs.filter(Boolean))];
+}
+
+/** Cache-Tag for a case list: `listing`, plus the tags of the cases it links to. */
+export async function listingTags(html: string): Promise<string> {
+  const slugs = linkedCases(html);
+  return ['listing', ...(slugs.length ? await pageTags('case', slugs) : [])].join(',');
 }
 
 // `sitemap` tags the proxied API sitemaps (worker/sitemap.ts), `home` the

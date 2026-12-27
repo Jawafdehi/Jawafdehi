@@ -8,6 +8,7 @@
 // edge serves its stale copy or the meta-injection shell instead.
 
 import { encodeMaterialTail, isMaterialTail } from '../src/lib/material-meta';
+import type { CaseLinksSearch, CaseLinks, CaseLinksParams } from '../src/lib/case-related';
 import { injectIntoTemplate, type TemplateRenderResult } from '../src/lib/ssr-template';
 import type { EdgeKind } from './edge-cache';
 
@@ -21,10 +22,12 @@ export interface EdgeBundle {
   render(
     url: string,
     seed?: unknown,
-    options?: { edge?: boolean },
+    options?: { edge?: boolean; cachedCaseLinks?: CaseLinksSearch },
   ): Promise<
     TemplateRenderResult & { prefetch: { fulfilled: unknown[]; failed: FailedQuery[] } }
   >;
+  /** One case search, cut down to its links (src/queries/related-cases.ts). */
+  searchCaseLinks(params: CaseLinksParams): Promise<CaseLinks>;
   setApiTimeout(ms: number): void;
   setPrerenderToken(token: string | null): void;
   /** Optional so a bundle built before the export existed still renders. */
@@ -40,6 +43,8 @@ export interface EdgeRenderConfig {
   token: string | null;
   /** The API's `edge` throttle secret (Worker secret EDGE_SSR_API_SECRET). */
   edgeSecret?: string | null;
+  /** Case-link searches through the shared cache. Unset: the render searches the API itself. */
+  cachedCaseLinks?: CaseLinksSearch;
 }
 
 export type EdgeRenderOutcome =
@@ -87,6 +92,13 @@ const TIMEOUT_RE = /timeout|timed out|aborted|ECONNABORTED/i;
 
 type RenderResult = Awaited<ReturnType<EdgeBundle['render']>>;
 
+/** Set the bundle's API client up for one request. */
+export function configureApi(bundle: EdgeBundle, config: EdgeRenderConfig): void {
+  bundle.setApiTimeout(config.apiTimeoutMs);
+  bundle.setPrerenderToken(config.token);
+  bundle.setEdgeSecret?.(config.edgeSecret ?? null);
+}
+
 /**
  * Render one page and apply every check that holds for ANY page: the deadline,
  * failed and missing prefetches, and a title that proves the component used its
@@ -99,10 +111,11 @@ async function renderChecked(
   config: EdgeRenderConfig,
   needsData = true,
 ): Promise<{ kind: 'rendered'; result: RenderResult } | Exclude<EdgeRenderOutcome, { kind: 'ok' | 'moved' }>> {
-  bundle.setApiTimeout(config.apiTimeoutMs);
-  bundle.setPrerenderToken(config.token);
-  bundle.setEdgeSecret?.(config.edgeSecret ?? null);
+  configureApi(bundle, config);
 
+  const options = config.cachedCaseLinks
+    ? { edge: true, cachedCaseLinks: config.cachedCaseLinks }
+    : { edge: true };
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<typeof DEADLINE>((resolve) => {
     timer = setTimeout(() => resolve(DEADLINE), config.deadlineMs);
@@ -110,7 +123,7 @@ async function renderChecked(
 
   let result: RenderResult | typeof DEADLINE;
   try {
-    result = await Promise.race([bundle.render(path, undefined, { edge: true }), deadline]);
+    result = await Promise.race([bundle.render(path, undefined, options), deadline]);
   } catch (err) {
     return { kind: 'error', reason: `render threw: ${String((err as Error)?.message ?? err)}` };
   } finally {
