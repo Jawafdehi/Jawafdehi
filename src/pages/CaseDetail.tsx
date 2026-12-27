@@ -614,7 +614,12 @@ const CaseDetail = () => {
 
                   <div className="grid grid-cols-1 gap-4">
                     <div className="flex items-start text-muted-foreground">
-                      <span className="mr-2 font-semibold">{t("caseDetail.relationTypes.accused")}:</span>
+                      <span className="mr-2 font-semibold">
+                        {/* With nobody accused, this list holds every party, petitioners included. */}
+                        {t(bannerEntities.some((e) => e.type === "accused")
+                          ? "caseDetail.relationTypes.accused"
+                          : "caseDetail.partiesInvolved")}:
+                      </span>
                       <div className="flex flex-wrap gap-1 text-sm">
                         {visibleAccusedEntities.map((e, index, arr) => {
                           const entity = e.nes_id ? resolvedEntities[e.nes_id] : null;
