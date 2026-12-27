@@ -98,6 +98,21 @@ describe('edge SSR record pages', () => {
     expect(res.headers.get('Cache-Tag')).toBe('material:f87cc8b46c00a4d3ba9f89394670386e,type:material,ssr:all');
   });
 
+  it.each([
+    ['a day when its case list loaded', [{ queryKey: ['entity-related-cases', 'x', 1], state: { data: {} } }], 86400],
+    ['an hour when its case list failed', [], 3600],
+  ])('keeps an entity page for %s', async (_name, queries, maxAge) => {
+    vi.spyOn(bundle, 'render').mockResolvedValue({ ...renderResult(), dehydratedState: { queries } } as never);
+    const env = makeEnv();
+    const edgePages = new (EdgePages as unknown as new (ctx: unknown, env: unknown) => EdgePages)({ cache: {} }, env);
+
+    const res = await edgePages.fetch(new Request('https://jawafdehi.org/entity/person/ram'));
+
+    expect(res.headers.get('Cloudflare-CDN-Cache-Control')).toBe(
+      `max-age=${maxAge}, stale-while-revalidate=604800, stale-if-error=604800`,
+    );
+  });
+
   it('renders a case series and tags it with the series contract', async () => {
     const render = vi.spyOn(bundle, 'render').mockResolvedValue(renderResult());
     const env = makeEnv();
