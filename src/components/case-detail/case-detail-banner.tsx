@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { ArrowUpRight, Share2 } from "@/components/icons";
 import { CaseTagBadge, CaseTypeBadge } from "@/components/CaseBadge";
+import { ImageCredit } from "@/components/ImageCredit";
 import { Button } from "@/components/ui/button";
 import { useCaseImage } from "@/lib/use-case-image";
 import { cn } from "@/lib/utils";
@@ -189,6 +190,8 @@ export function CaseDetailBanner({
             className="block h-auto w-full rounded-[24px] border border-border/70 object-contain"
             data-testid="case-detail-hero-image"
           />
+          {/* srcSet is set only while the uploaded image shows, not a fallback URL. */}
+          <ImageCredit credit={srcSet ? caseData.banner?.credit : null} className="mt-2" />
         </div>
       )}
 

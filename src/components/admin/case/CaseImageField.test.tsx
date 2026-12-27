@@ -15,8 +15,10 @@ vi.mock("react-i18next", () => ({
 vi.mock("@/hooks/use-toast", () => ({ toast: vi.fn() }));
 
 const uploadCaseImage = vi.fn();
+const saveCaseImageCredit = vi.fn();
 vi.mock("@/services/admin-api", () => ({
   uploadCaseImage: (...args: unknown[]) => uploadCaseImage(...args),
+  saveCaseImageCredit: (...args: unknown[]) => saveCaseImageCredit(...args),
   adminErrorMessage: (_err: unknown, fallback: string) => fallback,
 }));
 
@@ -113,5 +115,19 @@ describe("CaseImageField upload pending state", () => {
     const buttons = screen.getAllByRole("button") as HTMLButtonElement[];
     expect(buttons.length).toBeGreaterThan(1); // Replace + Remove
     expect(buttons.every((b) => b.disabled)).toBe(true);
+  });
+});
+
+describe("CaseImageField credit", () => {
+  it("saves the credit to the image and hands it back in the preview", async () => {
+    const saved = { text: "Photo: X", url: "", license: "" };
+    saveCaseImageCredit.mockResolvedValue(saved);
+    const { onChange } = renderField({ imageId: 9, preview: LADDER });
+
+    fireEvent.change(screen.getByLabelText("Photo credit"), { target: { value: "Photo: X" } });
+    fireEvent.click(screen.getByRole("button", { name: /Save credit/ }));
+
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith(9, { ...LADDER, credit: saved }));
+    expect(saveCaseImageCredit).toHaveBeenCalledWith(9, saved);
   });
 });

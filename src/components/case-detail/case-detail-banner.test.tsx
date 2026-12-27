@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 import type { CaseDetail } from "@/types/jds";
@@ -296,5 +296,24 @@ describe("CaseDetailBanner English title", () => {
   ])("shows nothing when it is %s", (_, titleEn) => {
     const { container } = renderBanner(makeCase({ title: "नमुना सहकारी प्रकरण", title_en: titleEn }));
     expect(container.querySelector('p[lang="en"]')).toBeNull();
+  });
+});
+
+describe("CaseDetailBanner photo credit", () => {
+  const credit = { text: "Photo: Nepal Press", url: "https://example.com/story", license: "" };
+
+  it("links the credit to its source, and drops it when a fallback image takes over", () => {
+    renderBanner(makeCase({ banner: { ...TEST_BANNER, credit }, banner_url: "https://example.com/old.jpg" }));
+    expect(screen.getByRole("link", { name: credit.text }).getAttribute("href")).toBe(credit.url);
+    fireEvent.error(screen.getByTestId("case-detail-hero-image"));
+    expect(screen.queryByTestId("image-credit")).toBeNull();
+  });
+
+  it("shows no line without a credit, and never links an unsafe address", () => {
+    const { unmount } = renderBanner(makeCase({ banner: TEST_BANNER }));
+    expect(screen.queryByTestId("image-credit")).toBeNull();
+    unmount();
+    renderBanner(makeCase({ banner: { ...TEST_BANNER, credit: { ...credit, url: "javascript:alert(1)" } } }));
+    expect(screen.getByTestId("image-credit").querySelector("a")).toBeNull();
   });
 });

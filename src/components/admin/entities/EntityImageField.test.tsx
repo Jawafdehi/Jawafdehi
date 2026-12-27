@@ -289,3 +289,27 @@ describe("EntityImageField", () => {
     expect(input.disabled).toBe(true);
   });
 });
+
+describe("EntityImageField credit", () => {
+  const value = { "@type": "ImageObject", contentUrl: "https://x.org/a.jpg", caption: "c", creditText: "Photo: X" };
+
+  it("edits the credit without touching the rest of the picture", () => {
+    const { onChange } = renderField({ value });
+    fireEvent.change(screen.getByLabelText("Page the photo came from"), { target: { value: "https://x.org/p" } });
+    expect(onChange).toHaveBeenCalledWith({ ...value, isBasedOn: "https://x.org/p" });
+  });
+
+  it("keeps the credit when the picture is replaced", async () => {
+    uploadCaseImage.mockResolvedValue(RESULT);
+    const { input, onChange } = renderField({ value });
+    pick(input);
+    await waitFor(() =>
+      expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ contentUrl: THUMB.src, creditText: "Photo: X" })),
+    );
+  });
+
+  it("offers no credit on a record storing several pictures", () => {
+    renderField({ value: [value, value] });
+    expect(screen.queryByLabelText("Photo credit")).toBeNull();
+  });
+});

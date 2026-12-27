@@ -1,12 +1,13 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Loader2, Trash2, Upload } from "@/components/icons";
-import { uploadCaseImage, adminErrorMessage } from "@/services/admin-api";
+import { uploadCaseImage, saveCaseImageCredit, adminErrorMessage } from "@/services/admin-api";
+import ImageCreditFields from "@/components/admin/ImageCreditFields";
 import { FieldError } from "@/components/admin/FormError";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/hooks/use-toast";
-import type { CaseImage } from "@/types/jds";
+import type { CaseImage, ImageCredit } from "@/types/jds";
 
 // The backend's own cap (WAGTAILIMAGES_MAX_UPLOAD_SIZE). Checked here too so an
 // oversize file is refused before it is streamed, rather than after.
@@ -79,6 +80,9 @@ export default function CaseImageField({
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const [credit, setCredit] = useState<ImageCredit | null>(preview?.credit ?? null);
+  const [savingCredit, setSavingCredit] = useState(false);
+  useEffect(() => setCredit(preview?.credit ?? null), [imageId, preview]);
 
   // The two instances of this control sit side by side, so on their own the
   // buttons are two identical "Upload"s and two identical "Clear"s — a screen
@@ -115,6 +119,23 @@ export default function CaseImageField({
       // Reset the input so re-picking the SAME file fires onChange again (a
       // file input does not emit when the value is unchanged).
       if (inputRef.current) inputRef.current.value = "";
+    }
+  };
+
+  // Its own request, not part of the case save: the credit belongs to the image.
+  const saveCredit = async () => {
+    if (imageId === null || !preview || !credit) return;
+    setSavingCredit(true);
+    setPending(true);
+    setError(null);
+    try {
+      onChange(imageId, { ...preview, credit: await saveCaseImageCredit(imageId, credit) });
+      toast({ title: "Photo credit saved" });
+    } catch (err) {
+      setError(adminErrorMessage(err, "The photo credit was not saved"));
+    } finally {
+      setSavingCredit(false);
+      setPending(false);
     }
   };
 
@@ -202,6 +223,22 @@ export default function CaseImageField({
           </span>
         )}
       </div>
+
+      {imageId !== null && preview && (
+        <>
+          <ImageCreditFields credit={credit} onChange={setCredit} disabled={uploading || disabled} />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={uploading || disabled || !credit?.text.trim() || credit === preview.credit}
+            onClick={saveCredit}
+            aria-label={actionLabel("Save credit")}
+          >
+            {savingCredit ? "Saving…" : "Save credit"}
+          </Button>
+        </>
+      )}
 
       <FieldError message={error ?? false} />
     </div>

@@ -449,7 +449,12 @@ const DIR = arg("dir", "dist/client");
 // existing source-action path, and the player iframe was tried as a lazy chunk
 // (saved 49 bytes: lite-youtube keeps the embed helpers in the entry anyway).
 // CI measured it at the old limit to the byte, so it gets the usual ~1,000.
-const MAX_INITIAL_JS_GZIP = 700_200;
+//
+// 2026-12-27: 700_200 → 700_700 for the photo credit line. Measured locally,
+// same machine: main 700,108 bytes gzip, the branch 700,482 (+374). The line sits on
+// the server-rendered case and entity pages, so it can't be lazy; the admin
+// fields that edit it are in the lazy admin chunk.
+const MAX_INITIAL_JS_GZIP = 700_700;
 const GOAL_INITIAL_JS_GZIP = 350_000;
 
 // Packages that must not be in the initial payload, with a marker string that
