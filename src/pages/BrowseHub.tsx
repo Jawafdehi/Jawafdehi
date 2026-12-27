@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router-dom";
 
@@ -16,7 +16,6 @@ import {
   HUB_MIN_CASES,
   HUB_PAGE_SIZE,
   facetLabel,
-  hubIntroFacts,
   hubLabel,
   hubPath,
   listedHubs,
@@ -25,7 +24,7 @@ import {
   type HubKind,
 } from "@/lib/browse-hubs";
 import { caseCardPropsFromSearchResult } from "@/lib/case-card-props";
-import { hubIndexQuery, hubListQuery, hubSummaryQuery } from "@/queries/browse";
+import { hubIndexQuery, hubPageQuery } from "@/queries/browse";
 import { formatDateForLanguage } from "@/utils/date";
 import { formatCount } from "@/utils/number";
 import { SITE_NAME, SITE_URL, truncateMeta } from "@/utils/seo";
@@ -78,10 +77,13 @@ function HubMissing({ failed = false }: Readonly<{ failed?: boolean }>) {
 function HubPage({ hub }: Readonly<{ hub: Hub }>) {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
-  const summary = useQuery({ ...hubSummaryQuery(hub), retry: false, staleTime: 5 * 60 * 1000 });
-  const list = useQuery({ ...hubListQuery(hub), retry: false, staleTime: 5 * 60 * 1000 });
+  const { data, error, isLoading } = useQuery({
+    ...hubPageQuery(hub, useQueryClient()),
+    retry: false,
+    staleTime: 5 * 60 * 1000,
+  });
 
-  if (summary.isLoading || list.isLoading) {
+  if (isLoading) {
     return (
       <div aria-busy="true" className="layout-container pb-20 pt-8 md:pt-10">
         <Skeleton className="h-4 w-48" />
@@ -90,19 +92,17 @@ function HubPage({ hub }: Readonly<{ hub: Hub }>) {
       </div>
     );
   }
-  if (summary.isError || list.isError || !summary.data || !list.data) {
-    const notFound = [summary.error, list.error].some(
-      (e) => (e as { response?: { status?: number } } | null)?.response?.status === 404,
-    );
+  if (error || !data) {
+    const notFound = (error as { response?: { status?: number } } | null)?.response?.status === 404;
     return <HubMissing failed={!notFound} />;
   }
 
   const label = hubLabel(hub, language);
-  const n = formatCount(summary.data.newest.count, undefined, language);
+  const n = formatCount(data.facts.count, undefined, language);
   const title = t(`browse.title.${hub.kind}`, { label });
   const pageTitle =
     hub.page > 1 ? t("browse.pageTitle", { title, page: formatCount(hub.page, undefined, language) }) : title;
-  const facts = hubIntroFacts(hub, summary.data.newest, summary.data.oldest);
+  const { facts } = data;
   const bs = (iso: string) => formatDateForLanguage(iso, "PP", null, language).primary;
   const sentences = [
     t(`browse.count.${hub.kind}`, { label, n }),
@@ -164,7 +164,7 @@ function HubPage({ hub }: Readonly<{ hub: Hub }>) {
             {t("browse.listHeading")}
           </h2>
           <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {list.data.results.map((result) => (
+            {data.results.map((result) => (
               <CaseCard key={result.id} viewMode="grid" {...caseCardPropsFromSearchResult(result, language)} />
             ))}
           </div>
@@ -174,7 +174,7 @@ function HubPage({ hub }: Readonly<{ hub: Hub }>) {
             onPageChange={() => {}}
             page={hub.page}
             pageSize={HUB_PAGE_SIZE}
-            totalItems={list.data.count}
+            totalItems={data.count}
           />
         </section>
         <p className="mt-10">

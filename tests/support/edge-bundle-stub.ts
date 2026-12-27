@@ -10,6 +10,9 @@ export const bundle: EdgeBundle = {
   render: async () => {
     throw new Error('the SSR bundle is not available in unit tests');
   },
+  searchCaseLinks: async () => {
+    throw new Error('the SSR bundle is not available in unit tests');
+  },
   setApiTimeout: () => {},
   setPrerenderToken: () => {},
   template:

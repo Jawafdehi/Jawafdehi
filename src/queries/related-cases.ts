@@ -4,6 +4,10 @@ import {
   relatedGroups,
   relatedPage,
   sliceSizes,
+  type CaseLinksSearch,
+  type CaseLinks,
+  type CaseLinksParams,
+  type RelatedCaseLink,
   type RelatedFacets,
 } from "@/lib/case-related";
 import { getCasesCitingCourtCase, getCasesCitingEntity } from "@/services/jds-api";
@@ -38,16 +42,30 @@ export function entityRelatedCasesQuery(entityIri: string, page = 1) {
   };
 }
 
+/** One case search, cut down to its links. The Worker caches this at the edge (worker.ts). */
+export async function searchCaseLinks(params: CaseLinksParams): Promise<CaseLinks> {
+  const { facets, results } = await searchArchive(params);
+  return {
+    facets,
+    links: results.map((hit) => {
+      const slug = hit.card?.slug ?? hit.url.match(/^\/case\/([^/?#]+)/)?.[1];
+      const title = hit.title.ne || hit.title.en;
+      return slug && title ? { slug, title } : null;
+    }),
+  };
+}
+
 // The group sizes are the same for every case page, so one read serves a
-// Worker isolate (or a browser tab) for ten minutes.
-// ponytail: an in-memory memo, per isolate. Move it to the edge cache if the
-// facet read ever shows up in the API's load.
+// browser tab for ten minutes. At the edge they come from the shared cache.
 const FACETS_TTL_MS = 10 * 60 * 1000;
+const FACETS_PARAMS: CaseLinksParams = { type: "case", page_size: 1 };
 let facetsMemo: { at: number; value: Promise<RelatedFacets> } | null = null;
 
-function caseFacets(now = Date.now()): Promise<RelatedFacets> {
+function caseFacets(search: CaseLinksSearch): Promise<RelatedFacets> {
+  if (search !== searchCaseLinks) return search(FACETS_PARAMS).then((r) => r.facets);
+  const now = Date.now();
   if (!facetsMemo || now - facetsMemo.at > FACETS_TTL_MS) {
-    const value = searchArchive({ type: "case", page_size: 1 }).then((r) => r.facets as RelatedFacets);
+    const value = searchCaseLinks(FACETS_PARAMS).then((r) => r.facets);
     value.catch(() => {
       facetsMemo = null;
     });
@@ -56,43 +74,38 @@ function caseFacets(now = Date.now()): Promise<RelatedFacets> {
   return facetsMemo.value;
 }
 
-/** One link in a case page's "related cases" block. */
-export interface RelatedCaseLink {
-  slug: string;
-  title: string;
-}
-
 /**
  * A case page's "related cases" block (lib/case-related.ts), from the existing
- * /api/search/: one facet read for the group sizes, then one small page per
- * group, in parallel. Keyed on the slug alone; the case's tags, places and
- * type come from the case itself, which the page has already loaded.
+ * /api/search/: one facet read for the group sizes, then one slice per group,
+ * in parallel. Keyed on the slug alone; the case's tags, places and type come
+ * from the case itself, which the page has already loaded.
+ *
+ * The edge passes its own `search`, which goes through a cache other case pages
+ * share (searchInBlocks). Same links either way.
  */
-export function caseRelatedCasesQuery(item: Pick<Case, "slug" | "tags" | "offence_type" | "case_type" | "entities">) {
+export function caseRelatedCasesQuery(
+  item: Pick<Case, "slug" | "tags" | "offence_type" | "case_type" | "entities">,
+  search: CaseLinksSearch = searchCaseLinks,
+) {
   const slug = item.slug ?? "";
   return {
     queryKey: ["case-related-cases", slug] as const,
     queryFn: async (): Promise<RelatedCaseLink[]> => {
       const groups = relatedGroups(item);
       if (!slug || groups.length === 0) return [];
-      const facets = await caseFacets();
+      const facets = await caseFacets(search);
       const sizes = sliceSizes(groups.length);
       const slices = await Promise.all(
-        groups.map((group, i) =>
-          searchArchive({
+        groups.map(async (group, i) => {
+          const { links } = await search({
             type: "case",
             sort: "title",
             page_size: sizes[i],
             page: relatedPage(slug, group, groupCount(group, facets), sizes[i]),
             ...group,
-          }).then((page) =>
-            page.results.flatMap((hit) => {
-              const linkSlug = hit.card?.slug ?? hit.url.match(/^\/case\/([^/?#]+)/)?.[1];
-              const title = hit.title.ne || hit.title.en;
-              return hit.type === "case" && linkSlug && title ? [{ slug: linkSlug, title }] : [];
-            }),
-          ),
-        ),
+          });
+          return links.filter((link) => link !== null);
+        }),
       );
       return mergeRelated(slug, slices);
     },
