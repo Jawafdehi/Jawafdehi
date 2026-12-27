@@ -3,6 +3,7 @@
 //
 // node, not jsdom: react-helmet-async only fills helmetContext when there is no
 // DOM, and the head is what half of this checks. See case-page-ssr.test.ts.
+import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ArchiveSearchParams, ArchiveSearchResponse } from "@/types/search";
@@ -69,6 +70,7 @@ function respond(params: ArchiveSearchParams): ArchiveSearchResponse {
 }
 
 const { render } = await import("../../src/entry-server");
+const { hubPageQuery } = await import("@/queries/browse");
 const renderHub = (path: string) => render(path, undefined, { edge: true });
 
 describe("SSR of a case hub", () => {
@@ -90,6 +92,25 @@ describe("SSR of a case hub", () => {
     expect(html).not.toContain('aria-busy="true"');
     for (let i = 1; i <= 50; i++) expect(html).toContain(`href="/case/ram-survey-case-${i}/"`);
     expect(html).toContain('href="/browse/office/survey/?page=2"');
+  });
+
+  it.each([
+    ["/browse/office/survey/", 2],
+    ["/browse/office/survey/?page=2", 3],
+    ["/browse/district/", 1],
+    ["/browse/", 6],
+  ])("renders %s from %i searches", async (path, searches) => {
+    await renderHub(path);
+    expect(searchArchive).toHaveBeenCalledTimes(searches);
+  });
+
+  it("does not repeat the summary searches for page 2 in a tab that has page 1", async () => {
+    const client = new QueryClient();
+    const hub = { kind: "office", id: "survey", page: 1 } as const;
+    await client.fetchQuery(hubPageQuery(hub, client));
+    searchArchive.mockClear();
+    await client.fetchQuery(hubPageQuery({ ...hub, page: 2 }, client));
+    expect(searchArchive).toHaveBeenCalledTimes(1);
   });
 
   it("states the count, the BS date range and the top districts and charges from the data", async () => {

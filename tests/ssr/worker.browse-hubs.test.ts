@@ -5,6 +5,7 @@ import worker, { EdgePages } from '../../worker';
 // The module instance worker.ts imports as './worker/edge-bundle' (aliased in
 // vitest.config.ts), so spying on it drives the Worker's renders.
 import { bundle } from '../support/edge-bundle-stub';
+import { pageTags } from '../../worker/edge-cache';
 
 // Case hubs (/browse/…) through the Worker: rendered at the edge under one
 // canonical URL, a 404 for an unknown hub, and the shell as an uncached 503
@@ -70,8 +71,9 @@ describe('case hubs at the edge', () => {
     vi.spyOn(bundle, 'render').mockResolvedValue(hubRender() as never);
     const edgePages = new (EdgePages as unknown as new (ctx: unknown, env: unknown) => EdgePages)({ cache: {} }, makeEnv());
     const res = await edgePages.fetch(new Request('https://jawafdehi.org/browse/charge/bribery/'));
-    expect(res.headers.get('Cache-Tag')).toBe('listing');
-    expect(res.headers.get('Cloudflare-CDN-Cache-Control')).toContain('max-age=3600');
+    // And with the case it links to: hiding that case purges this page.
+    expect(res.headers.get('Cache-Tag')).toBe(['listing', ...(await pageTags('case', ['ram-survey-case-1']))].join(','));
+    expect(res.headers.get('Cloudflare-CDN-Cache-Control')).toContain('max-age=21600');
   });
 
   it('301s a slashless hub to its slashed canonical', async () => {
