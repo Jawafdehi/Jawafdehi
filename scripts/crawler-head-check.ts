@@ -188,10 +188,10 @@ const GOOGLEBOT = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.co
 // pages are genuinely short, so theirs sits between the two. Body length is the
 // backstop: the title, canonical, description and skeleton checks are what
 // catch an outage first.
+// Court cases left the sitemap on purpose (JawafdehiAPI #860), so none are sampled.
 const SECTIONS = [
   { name: "case", minBodyChars: 2500 },
   { name: "entity", minBodyChars: 1800 },
-  { name: "courtcase", minBodyChars: 1800 },
 ] as const;
 
 interface Fetched {
