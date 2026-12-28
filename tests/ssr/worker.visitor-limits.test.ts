@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Hippocratic-3.0
+import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -28,6 +29,7 @@ const NUMBERS = {
   VISITOR_DOCUMENTS: '5',
   VISITOR_DOCUMENTS_SIGNED_IN: '20',
   VISITOR_DOCUMENTS_ADDRESS: '100',
+  VISITOR_READER_PASSES_ADDRESS: '100',
 };
 const START = Date.parse('2026-12-27T00:00:00Z');
 
@@ -763,6 +765,38 @@ describe('signing in', () => {
   });
 });
 
+describe('the pass for the API', () => {
+  const ON = { ...KEYS, READER_PASS_SECRET: 'shared', VISITOR_READER_PASSES_ADDRESS: '2' };
+  const ask = async (env: unknown, level?: Pass['level'], id = 'a') =>
+    visit(env, {
+      url: 'https://jawafdehi.org/reader-pass',
+      headers: level ? { Cookie: await signPass(SECRET, { level, id: id.repeat(32) }, START) } : {},
+    });
+
+  it('goes only to a checked or signed-in browser, signed as the API expects', async () => {
+    const { env } = makeEnv(ON);
+    for (const level of [undefined, 'new', 'few'] as const) expect((await ask(env, level)).status).toBe(403);
+    const res = await ask(env, 'checked');
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+    const body = `${'a'.repeat(32)}.${START / 1000 + 1800}`;
+    const signature = createHmac('sha256', 'shared').update(`reader-pass:v1:${body}`).digest('hex');
+    expect(await res.text()).toBe(`${body}.${signature}`);
+  });
+
+  it('stops an address that keeps solving checks, but not a renewal or an account', async () => {
+    const { env } = makeEnv(ON);
+    const seen: number[] = [];
+    for (const id of ['a', 'b', 'a', 'd']) seen.push((await ask(env, 'checked', id)).status);
+    expect(seen).toEqual([200, 200, 200, 429]);
+    expect((await ask(env, 'member', 'e')).status).toBe(200);
+  });
+
+  it('is off without the shared secret, and closed when the counter is broken', async () => {
+    expect((await ask(makeEnv(KEYS).env, 'checked')).status).toBe(404);
+    expect((await ask(makeEnv({ ...ON, VISITOR_COUNTER: undefined }).env, 'checked')).status).toBe(503);
+  });
+});
+
 describe('failing open', () => {
   it.each([
     ['throws', async () => Promise.reject(new Error('boom'))],
@@ -790,7 +824,7 @@ it('wrangler.toml sets every number, or the limits would be off', () => {
   const toml = readFileSync(join(__dirname, '../../wrangler.toml'), 'utf8');
   for (const name of Object.keys(NUMBERS)) {
     const value = new RegExp(`^${name} = "(.+)"$`, 'm').exec(toml)?.[1];
-    expect([name, value]).toEqual([name, expect.stringMatching(name.includes('DOCUMENTS') ? /^\d+$/ : /^\d+\/\d+\/\d+$/)]);
+    expect([name, value]).toEqual([name, expect.stringMatching(/DOCUMENTS|PASSES/.test(name) ? /^\d+$/ : /^\d+\/\d+\/\d+$/)]);
   }
 });
 

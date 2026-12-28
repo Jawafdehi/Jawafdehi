@@ -55,6 +55,10 @@ export interface VisitorLimitsEnv {
   /** Secret. Also signs the pass cookie, so without it there is neither a check
    *  nor a sign-in level, and rotating it ends every pass. */
   TURNSTILE_SECRET_KEY?: string;
+  /** Secret shared with the API, which accepts the passes it signs. Unset = no passes. */
+  READER_PASS_SECRET?: string;
+  /** Browsers on one address that may get an API pass in a day. */
+  VISITOR_READER_PASSES_ADDRESS?: string;
   VISITOR_COUNTER?: {
     idFromName(name: string): unknown;
     get(id: unknown): {
@@ -91,6 +95,8 @@ const COUNTER_TIMEOUT_MS = 1000;
 export const HUMAN_CHECK_PATH = '/human-check';
 export const SIGN_IN_PATH = '/sign-in';
 export const DOCUMENTS_LEFT_PATH = '/documents-left';
+export const READER_PASS_PATH = '/reader-pass';
+const READER_PASS_SECONDS = 1800;
 
 /**
  * Is one more page allowed, given the times (ms, oldest first) of the pages
@@ -420,6 +426,36 @@ export async function finishVisit(request: Request, response: Response): Promise
     res.headers.set('Cache-Control', 'private, no-store');
   }
   return res;
+}
+
+/**
+ * GET /reader-pass: what the page sends to the API (X-Reader-Pass), which counts
+ * the browser by it: `<id>.<expires>.<signature>`, see allowances/reader_pass.py there.
+ * 403 = pass the human check first. A cookie alone is free, so it earns no pass.
+ */
+export async function handleReaderPass(request: Request, env: VisitorLimitsEnv): Promise<Response> {
+  const shared = env.READER_PASS_SECRET?.trim();
+  if (!shared || !siteKey(env) || !isOn(env) || request.method !== 'GET') return notFound();
+  const refuse = (status: number) => new Response(null, { status, headers: NO_STORE });
+  const pass = await readPass(env.TURNSTILE_SECRET_KEY!.trim(), request.headers.get('Cookie'), Date.now());
+  if (pass?.level !== 'checked' && pass?.level !== 'member') return refuse(403);
+  if (pass.level === 'checked') {
+    // Or solving the check again with a new cookie would buy a new allowance each time.
+    try {
+      const visitor = visitorKey(request.headers.get('CF-Connecting-IP'));
+      if (!visitor) throw new Error('no visitor address');
+      const counter = env.VISITOR_COUNTER!.get(env.VISITOR_COUNTER!.idFromName(`passes:${visitor}`));
+      const { over } = await counter.open(pass.id, documentLimit(env.VISITOR_READER_PASSES_ADDRESS), true);
+      if (over) return refuse(429);
+    } catch (err) {
+      console.warn('[visitor-limits] no reader pass', String((err as Error)?.message ?? err));
+      return refuse(503);
+    }
+  }
+  const body = `${pass.id}.${Math.floor(Date.now() / 1000) + READER_PASS_SECONDS}`;
+  return new Response(`${body}.${await hmac(shared, `reader-pass:v1:${body}`)}`, {
+    headers: { ...NO_STORE, 'Content-Type': 'text/plain' },
+  });
 }
 
 /** GET /documents-left: how many documents this visitor can still open today. Uses none up. */

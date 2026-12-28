@@ -91,6 +91,8 @@ VISITOR_DOCUMENTS = "5"
 VISITOR_DOCUMENTS_SIGNED_IN = "20"
 # Everyone on one address who is not signed in, together. Then sign-in. "0" = off.
 VISITOR_DOCUMENTS_ADDRESS = "100"
+# Browsers on one address that may get a pass for the API in a day.
+VISITOR_READER_PASSES_ADDRESS = "100"
 # Page types that ask for the check (or sign-in) from the first page: any of
 # case, entity, material, courtcase, series, document. "" = only at the limit.
 VISITOR_CHECK_FIRST = "courtcase,entity,material,series"
@@ -113,6 +115,9 @@ TURNSTILE_SITE_KEY = ""
 #   TURNSTILE_SECRET_KEY                        Turnstile's secret key; also signs the
 #                                               visitor pass (unset = no check and no
 #                                               signed-in level, only waiting)
+
+#   READER_PASS_SECRET   the same value as in the API; signs the passes that let a
+#                        checked browser use the API (unset = no passes)
 
 # Lives in its own Worker, which must be deployed first: see
 # wrangler.visitor-counter.toml.

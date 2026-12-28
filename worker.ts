@@ -88,6 +88,8 @@ import {
   DOCUMENTS_LEFT_PATH,
   finishVisit,
   handleDocumentsLeft,
+  handleReaderPass,
+  READER_PASS_PATH,
   limitVisitor,
   type VisitorLimitsEnv,
 } from './worker/visitor-limits';
@@ -1595,6 +1597,9 @@ const site = {
         return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
       }
       return (await limitVisitor(request, env, 'document')) ?? handleDocumentPreview(request);
+    }
+    if (endpoint === READER_PASS_PATH) {
+      return handleReaderPass(request, env);
     }
     if (endpoint === DOCUMENTS_LEFT_PATH) {
       return handleDocumentsLeft(request, env);

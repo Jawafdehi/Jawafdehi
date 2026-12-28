@@ -60,7 +60,18 @@ http.interceptors.request.use(async (config) => {
       config.headers["X-CSRFToken"] = csrf;
     }
   }
+  if (typeof window !== "undefined" && !token) {
+    const pass = await import("./reader-pass").then((m) => m.readerPass()).catch(() => null);
+    if (pass) config.headers["X-Reader-Pass"] = pass;
+  }
   return config;
+});
+
+http.interceptors.response.use(undefined, async (error) => {
+  if (typeof window !== "undefined" && !error?.config?.headers?.Authorization) {
+    await import("./reader-pass").then((m) => m.checkIfNeeded(error?.response?.status)).catch(() => {});
+  }
+  throw error;
 });
 
 /**

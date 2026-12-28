@@ -28,7 +28,7 @@ vi.mock("axios", () => {
     put: record("put"),
     patch: record("patch"),
     delete: record("delete"),
-    interceptors: { request: { use: () => undefined } },
+    interceptors: { request: { use: () => undefined }, response: { use: () => undefined } },
   };
   return { default: { create: () => instance } };
 });
