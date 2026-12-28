@@ -3,11 +3,11 @@ main = "worker.ts"
 compatibility_date = "2025-12-25"
 # The Worker now carries the SSR bundle (React, the app); minified it is ~1.6 MB gzip.
 minify = true
-# The site is served on its own domains only, not on the production workers.dev
-# address. Pull request previews stay on. Both are explicit because preview_urls
-# otherwise follows whatever was set before.
+# The site is served on its own domains only, not on workers.dev. Preview
+# addresses are off for now (temporary). Both are explicit so that a deploy
+# keeps them this way.
 workers_dev = false
-preview_urls = true
+preview_urls = false
 
 [assets]
 directory = "./dist"
