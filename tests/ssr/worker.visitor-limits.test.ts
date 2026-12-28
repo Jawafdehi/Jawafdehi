@@ -100,10 +100,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const WINDOWS = { VISITOR_LIMIT_NEW_ADDRESS: '20/100/500' };
+
 describe('the three windows', () => {
   it('serves 20 cached pages a minute, refuses the 21st, and recovers', async () => {
     const render = vi.spyOn(bundle, 'render');
-    const { env } = makeEnv();
+    const { env } = makeEnv(WINDOWS);
     expect(await statuses(env, 20)).toEqual(Array(20).fill(200));
 
     const refused = await visit(env);
@@ -125,7 +127,7 @@ describe('the three windows', () => {
   });
 
   it('refuses the 101st page in an hour and the 501st in a day', async () => {
-    const { env } = makeEnv();
+    const { env } = makeEnv(WINDOWS);
     let now = START;
     const batch = async () => {
       expect(await statuses(env, 20)).toEqual(Array(20).fill(200));
@@ -145,8 +147,8 @@ describe('the three windows', () => {
   });
 
   it('reads the limits from vars and has an off switch', async () => {
-    expect(await statuses(makeEnv({ VISITOR_LIMIT_NEW: '2/200/600' }).env, 3)).toEqual([200, 200, 429]);
-    const off = makeEnv({ VISITOR_LIMITS: 'off', VISITOR_LIMIT_NEW: '1/200/600' });
+    expect(await statuses(makeEnv({ VISITOR_LIMIT_NEW_ADDRESS: '2/200/600' }).env, 3)).toEqual([200, 200, 429]);
+    const off = makeEnv({ VISITOR_LIMITS: 'off', VISITOR_LIMIT_NEW_ADDRESS: '1/200/600' });
     expect(await statuses(off.env, 3)).toEqual([200, 200, 200]);
     expect(off.counters.objects.size).toBe(0);
   });
@@ -182,7 +184,7 @@ describe('what counts', () => {
     expect(visitorKey('192.0.2.11')).toBe('192.0.2.11');
     for (const bad of [null, '', 'unknown', '2001:db8:1']) expect(visitorKey(bad)).toBeNull();
 
-    const { env } = makeEnv({ VISITOR_LIMIT_NEW: '1/200/600' });
+    const { env } = makeEnv({ VISITOR_LIMIT_NEW_ADDRESS: '1/200/600' });
     expect((await visit(env, { ip: '2001:db8:1:2::1' })).status).toBe(200);
     expect((await visit(env, { ip: '2001:db8:1:2:ffff::2' })).status).toBe(429);
     expect((await visit(env, { ip: '2001:db8:1:3::1' })).status).toBe(200);
@@ -222,7 +224,7 @@ describe('search engines and link previews', () => {
       'PTR 11.2.0.192.in-addr.arpa': 'crawl-192-0-2-11.googlebot.com.',
       'PTR 12.2.0.192.in-addr.arpa': '12.2.0.192.bc.googleusercontent.com.',
     });
-    const { env } = makeEnv({ VISITOR_LIMIT_NEW: '1/200/600' });
+    const { env } = makeEnv({ VISITOR_LIMIT_NEW_ADDRESS: '1/200/600' });
     const headers = { 'User-Agent': GOOGLEBOT };
     // Google's cloud shares Google's network number, so that is no exemption.
     const cf = { asn: 15169 };
@@ -401,6 +403,20 @@ describe('original files', () => {
       seen.push((await visit(env, { url: doc(`${n}.pdf`), headers })).status);
     }
     expect(seen).toEqual([200, 200, 200, 200, 200, 429]);
+  });
+
+  it('sends no file for a method it does not count', async () => {
+    const { env } = makeEnv(KEYS);
+    for (const method of ['POST', 'PUT', 'OPTIONS']) {
+      expect((await visit(env, { url: doc('1.pdf'), method })).status).toBe(405);
+    }
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('tells the viewer about a check before the first file', async () => {
+    const { env } = makeEnv({ ...KEYS, VISITOR_CHECK_FIRST: 'document' });
+    const res = await visit(env, { url: doc('1.pdf') });
+    expect([res.status, res.headers.get('X-Visitor-Limit')]).toEqual([403, 'pages']);
   });
 
   it('takes nothing for a file that could not be sent', async () => {

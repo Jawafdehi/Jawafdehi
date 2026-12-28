@@ -315,7 +315,10 @@ async function count(
       checks.push({ name: `few:${visitor}`, limits: limitsFrom(env.VISITOR_LIMIT_WITHOUT_CHECK) });
     } else {
       const checked = pass?.level === 'checked';
-      const limits = limitsFrom(checked ? env.VISITOR_LIMIT_CHECKED : env.VISITOR_LIMIT_NEW);
+      // Without the keys there is no cookie and no check: neighbours on a shared
+      // address then get its whole ceiling, not one browser's share.
+      const unchecked = id ? env.VISITOR_LIMIT_NEW : env.VISITOR_LIMIT_NEW_ADDRESS;
+      const limits = limitsFrom(checked ? env.VISITOR_LIMIT_CHECKED : unchecked);
       checks.push({ name: own, limits, signInHelps: (over) => signedIn[over] > limits[over] });
       if (pass) {
         checks.push({
@@ -378,6 +381,15 @@ export function withVisitorCookie(request: Request, response: Response): Respons
   return res;
 }
 
+/** Tell the document viewer why: it reads files with fetch and cannot show our page. */
+function forViewer(res: Response, env: VisitorLimitsEnv, type: PageType, why: string): Response {
+  if (type === 'document') {
+    res.headers.set('X-Visitor-Limit', why);
+    res.headers.set('X-Visitor-Limit-Documents', String(env.VISITOR_DOCUMENTS));
+  }
+  return res;
+}
+
 /** Count this page view. Returns the page to send instead, or null to serve it. */
 export async function limitVisitor(request: Request, env: VisitorLimitsEnv, type: PageType): Promise<Response | null> {
   if (env.VISITOR_LIMITS?.trim().toLowerCase() !== 'on') return null;
@@ -400,7 +412,7 @@ export async function limitVisitor(request: Request, env: VisitorLimitsEnv, type
     const crawler = crawlers && address ? await isSearchCrawler(userAgent, address) : false;
     if (crawler) return null;
     if (crawler === null) return crawlerRetry();
-    return limitPage({ ...page, screen: 'check', retryAfter: null, first: true });
+    return forViewer(limitPage({ ...page, screen: 'check', retryAfter: null, first: true }), env, type, 'pages');
   }
 
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -440,12 +452,7 @@ export async function limitVisitor(request: Request, env: VisitorLimitsEnv, type
       retryAfter,
       documents: Number(env.VISITOR_DOCUMENTS),
     });
-    if (type === 'document') {
-      // For the document viewer, which reads files with fetch and cannot show this page.
-      res.headers.set('X-Visitor-Limit', screen === 'documents' ? 'documents' : member ? 'signed-in' : 'pages');
-      res.headers.set('X-Visitor-Limit-Documents', String(env.VISITOR_DOCUMENTS));
-    }
-    return res;
+    return forViewer(res, env, type, screen === 'documents' ? 'documents' : member ? 'signed-in' : 'pages');
   } catch (err) {
     console.warn('[visitor-limits] counter failed; allowing', String((err as Error)?.message ?? err));
     return null;

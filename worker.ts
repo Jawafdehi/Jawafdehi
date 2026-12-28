@@ -1589,6 +1589,10 @@ const site = {
 
     // Original files: a number a day for each visitor.
     if (endpoint === '/document-preview') {
+      // Only these two are counted.
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
+      }
       return (
         (await limitVisitor(request, env, 'document')) ??
         giveBackFailedFile(request, await handleDocumentPreview(request))
