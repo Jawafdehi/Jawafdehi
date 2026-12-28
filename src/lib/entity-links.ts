@@ -35,10 +35,8 @@ const ENTITY_MARKER = "/entity/";
 // Each segment is ASCII letters, digits, "-", "_" or non-ASCII characters (Nepali
 // letters). That is wider than the API's own format (ENTITY_IRI_RE in
 // jawafdehi_shared/entities/ids.py), which decides whether the record exists.
-const ENTITY_TAIL_RE = /^[\w\x80-\uffff-]+(\/[\w\x80-\uffff-]+)+\/*$/;
-
 export function isEntityRecordTail(tail: string | null | undefined): boolean {
-  return ENTITY_TAIL_RE.test(tail ?? "");
+  return /^([\w\x80-\uffff-]+(\/|$)){2,}$/.test(tail ?? "");
 }
 
 export function entityPath(iri: string | null | undefined): string | null {
