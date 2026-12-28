@@ -3,6 +3,7 @@ import { Fragment } from "react";
 import { ExternalLink } from "@/components/icons";
 import { linkifyText } from "@/lib/linkify";
 import { ORIGINAL_DOCUMENT_REL } from "@/lib/original-document";
+import { getDocumentLinkUrl } from "@/utils/document-preview-url";
 
 interface LinkifiedTextProps {
   text: string;
@@ -23,7 +24,7 @@ export function LinkifiedText({ text }: Readonly<LinkifiedTextProps>) {
         ) : (
           <a
             key={index}
-            href={segment.href}
+            href={getDocumentLinkUrl(segment.href)}
             target="_blank"
             rel={ORIGINAL_DOCUMENT_REL}
             title={segment.title}

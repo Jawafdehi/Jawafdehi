@@ -17,7 +17,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useRecordQuery } from "@/hooks/useRecordQuery";
 import { ChevronLeft, ChevronRight, FileText, X } from "@/components/icons";
 
 import { Button } from "@/components/ui/button";
@@ -137,7 +137,7 @@ export function TranscriptReader({
     data: stubs,
     isLoading: stubsLoading,
     isError: stubsError,
-  } = useQuery({
+  } = useRecordQuery({
     queryKey: ["material-transcript-stubs", tail],
     queryFn: () => listMaterialPages(tail),
     staleTime: 5 * 60 * 1000,
@@ -167,7 +167,7 @@ export function TranscriptReader({
   const from = start ?? firstPage;
   const to = Math.min(from + WINDOW - 1, lastPage);
 
-  const { data: windowPages, isLoading, isError } = useQuery({
+  const { data: windowPages, isLoading, isError } = useRecordQuery({
     queryKey: ["material-transcript-window", tail, from, to],
     queryFn: () => getMaterialPageRange(tail, from, to),
     enabled: start !== null && Boolean(stubs?.length),

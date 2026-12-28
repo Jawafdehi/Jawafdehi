@@ -1,8 +1,8 @@
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { CaseSectionHeading } from "@/components/case-detail/case-section-heading";
-import { DocumentPreviewDialog, type PreviewDocument } from "@/components/DocumentPreviewDialog";
+import type { PreviewDocument } from "@/components/DocumentPreviewDialog";
 import { DocumentSourceCard } from "@/components/DocumentSourceCard";
 import { ChevronDown, FileText, Lock } from "@/components/icons";
 import { chipVariants } from "@/components/ui/chip";
@@ -12,9 +12,13 @@ import {
   sortByDate,
   type EvidenceGroup,
 } from "@/lib/evidence-sources";
+import { lazyChunk } from "@/lib/chunk-reload";
 import { cn } from "@/lib/utils";
 import type { EvidenceEntry } from "@/types/jds";
 import { toNepaliDigits } from "@/utils/name-summary";
+
+// Fetched on the first preview, so the viewer is not in every page's first download.
+const DocumentPreviewDialog = lazy(lazyChunk(() => import("@/components/DocumentPreviewDialog"), (m) => m.DocumentPreviewDialog));
 
 interface EvidenceSectionProps {
   evidence: EvidenceEntry[];
@@ -170,13 +174,17 @@ export function EvidenceSection({ evidence, title }: Readonly<EvidenceSectionPro
         <p className="mt-5 max-w-3xl text-[12.5px] leading-6 text-muted-foreground">{t("caseSources.legend")}</p>
       ) : null}
 
-      <DocumentPreviewDialog
-        document={previewDocument}
-        open={Boolean(previewDocument)}
-        onOpenChange={(open) => {
-          if (!open) setPreviewDocument(null);
-        }}
-      />
+      {previewDocument ? (
+        <Suspense fallback={null}>
+          <DocumentPreviewDialog
+            document={previewDocument}
+            open
+            onOpenChange={(open) => {
+              if (!open) setPreviewDocument(null);
+            }}
+          />
+        </Suspense>
+      ) : null}
     </section>
   );
 }

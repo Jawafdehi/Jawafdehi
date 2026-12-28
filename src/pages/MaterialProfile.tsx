@@ -1,8 +1,8 @@
+import { useRecordQuery } from "@/hooks/useRecordQuery";
 import { PageBreadcrumb } from "@/components/ui/page-breadcrumb";
 import { useEffect, useState } from "react";
 import { useParams, useLocation, useSearchParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
   Download,
@@ -61,6 +61,7 @@ import {
   MATERIAL_CARD_WIDTH,
 } from "@/lib/material-meta";
 import { ORIGINAL_DOCUMENT_REL } from "@/lib/original-document";
+import { getDocumentLinkUrl, publisherUrl } from "@/utils/document-preview-url";
 import { LinkifiedText } from "@/components/LinkifiedText";
 import {
   CHARGE_SHEET_KEYS,
@@ -187,7 +188,7 @@ export default function MaterialProfile() {
   const { t, i18n } = useTranslation();
   const params = useParams();
   const tail = params["*"] || "";
-  const { data, isLoading, isError, error } = useQuery({
+  const { data, isLoading, isError, error } = useRecordQuery({
     queryKey: ["datalake-material", tail],
     queryFn: () => getMaterial(tail),
     enabled: tail.length > 0,
@@ -330,7 +331,7 @@ export default function MaterialProfile() {
               <dd className="min-w-0 break-words text-base text-primary">
                 {isHttpUrl(row.value) ? (
                   <a
-                    href={row.value}
+                    href={getDocumentLinkUrl(row.value)}
                     target="_blank"
                     rel={ORIGINAL_DOCUMENT_REL}
                     title={decodedUrl(row.value)}
@@ -573,6 +574,7 @@ export default function MaterialProfile() {
                               title: displayName,
                               type: link.previewType!,
                               url: link.href,
+                              sourceUrl: publisherUrl(data.url, ...links.map((l) => l.href)),
                             })
                           }
                         >
@@ -589,7 +591,7 @@ export default function MaterialProfile() {
                         variant="ghost"
                         className={ASIDE_ACTION}
                       >
-                        <a href={link.href} target="_blank" rel={ORIGINAL_DOCUMENT_REL}>
+                        <a href={getDocumentLinkUrl(link.href)} target="_blank" rel={ORIGINAL_DOCUMENT_REL}>
                           <ExternalLink
                             className="h-4 w-4 shrink-0"
                             aria-hidden="true"
@@ -605,7 +607,7 @@ export default function MaterialProfile() {
                           className={ASIDE_ACTION}
                         >
                           <a
-                            href={link.href}
+                            href={getDocumentLinkUrl(link.href)}
                             target="_blank"
                             rel={ORIGINAL_DOCUMENT_REL}
                           >
@@ -625,7 +627,7 @@ export default function MaterialProfile() {
                         className={ASIDE_ACTION}
                       >
                         <a
-                          href={data.url}
+                          href={getDocumentLinkUrl(data.url)}
                           target="_blank"
                           rel={ORIGINAL_DOCUMENT_REL}
                         >

@@ -71,7 +71,6 @@ import { WhatsNewRedirect } from "@/components/WhatsNewRedirect";
 import Donate from "./pages/Donate";
 import PaymentSuccess from "./pages/PaymentSuccess";
 import PaymentCancelled from "./pages/PaymentCancelled";
-import DocumentPreviewPage from "./pages/DocumentPreviewPage";
 // /entity/* was pre-rendered at build time for a while, and was lazy() when that
 // started — it shipped 1,544 pages of Suspense fallback with an empty <title>.
 // It is rendered at the edge now (which waits for lazy chunks), so eager is no
@@ -86,6 +85,7 @@ import DataQuality from "./pages/DataQuality";
 
 // Lazily imported pages. These routes are not pre-rendered, so client-side code
 // splitting costs nothing at SEO/first-paint time and shrinks the entry chunk.
+const DocumentPreviewPage = lazy(lazyChunk(() => import("./pages/DocumentPreviewPage"), (m) => m.default));
 const VolunteerApply = lazy(lazyChunk(() => import("./pages/VolunteerApply"), (m) => m.default));
 // /author/:slug is NOT pre-rendered (scripts/pre-render.ts emits the static
 // routes, the case browse pages and the update slugs — no author pages), so per

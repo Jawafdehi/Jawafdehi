@@ -19,8 +19,8 @@
  * crawler is a separate decision with a budget attached.
  */
 
-import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
+import { useRecordQuery } from "@/hooks/useRecordQuery";
 import { ArrowLeft } from "@/components/icons";
 
 import { Skeleton } from "@/components/ui/skeleton";
@@ -36,7 +36,7 @@ export function TableFocusView({
   tableKey: string;
   backTo: string;
 }) {
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError } = useRecordQuery({
     queryKey: ["material-content-table", tail, tableKey],
     queryFn: () => getMaterialTable(tail, tableKey),
     staleTime: 5 * 60 * 1000,

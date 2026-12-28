@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft } from "@/components/icons";
@@ -7,10 +7,13 @@ import {
   DocumentPreviewViewer,
   type PreviewDocument,
 } from "@/components/DocumentPreviewDialog";
+import { DocumentNotice } from "@/components/DocumentNotice";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import { TranscriptReader } from "@/components/materials/TranscriptReader";
+import { ORIGINAL_DOCUMENT_REL } from "@/lib/original-document";
+import { getDocumentProxyUrl, isOurDocument } from "@/utils/document-preview-url";
 
 /**
  * A count from the query string, or undefined.
@@ -23,6 +26,51 @@ import { TranscriptReader } from "@/components/materials/TranscriptReader";
 function positiveParam(raw: string | null): number | undefined {
   if (raw === null || !/^\d+$/.test(raw)) return undefined;
   return Number.parseInt(raw, 10);
+}
+
+/**
+ * A link to a file with no viewer (Word, Excel, a saved web page): asks whether
+ * the file is open, then goes to it, or says that documents are closed.
+ */
+function OpenFile({ url }: Readonly<{ url: string }>) {
+  const { t } = useTranslation();
+  const [state, setState] = useState<"asking" | "closed" | "open">("asking");
+
+  useEffect(() => {
+    let current = true;
+    setState("asking");
+    fetch(getDocumentProxyUrl(url), { method: "HEAD" })
+      .then((response) => response.status === 403, () => false)
+      .then((refused) => {
+        if (!current) return;
+        setState(refused ? "closed" : "open");
+        if (!refused) window.location.replace(url);
+      });
+    return () => {
+      current = false;
+    };
+  }, [url]);
+
+  return (
+    <div className="flex min-h-screen flex-col bg-background">
+      <Navbar />
+      <main id="main-content" className="layout-container flex flex-1 flex-col">
+        {state === "closed" ? (
+          <DocumentNotice />
+        ) : state === "open" ? (
+          // A download leaves this page where it is, so it can't go on saying "loading".
+          <a href={url} rel={ORIGINAL_DOCUMENT_REL} className="m-auto inline-flex min-h-11 items-center py-16 text-primary underline underline-offset-4">
+            {t("documentPreview.download")}
+          </a>
+        ) : (
+          <p role="status" className="m-auto py-16 text-muted-foreground">
+            {t("documentPreview.loading")}
+          </p>
+        )}
+      </main>
+      <Footer />
+    </div>
+  );
 }
 
 export default function DocumentPreviewPage() {
@@ -71,6 +119,10 @@ export default function DocumentPreviewPage() {
       </main>
     );
   }
+
+  // The address bar is anyone's to edit, so only our own files are followed.
+  const fileUrl = searchParams.get("type") === "file" ? searchParams.get("url") : null;
+  if (fileUrl && isOurDocument(fileUrl)) return <OpenFile url={fileUrl} />;
 
   if (!document) {
     return (
