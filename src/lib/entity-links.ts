@@ -31,8 +31,14 @@ const ENTITY_MARKER = "/entity/";
 // dead URLs all claiming to be the homepage is what Search Console reported as
 // "Duplicate, Google chose different canonical than user" on 2026-10-07; Google
 // refused the declaration and elected an arbitrary cluster member instead.
+//
+// Each segment is letters (any script), digits, "-" or "_". That is wider than the
+// API's own format (ENTITY_IRI_RE in jawafdehi_shared/entities/ids.py), which
+// decides whether the record exists.
+const ENTITY_TAIL_RE = /^[\p{L}\p{M}\p{N}_-]+(?:\/[\p{L}\p{M}\p{N}_-]+)+\/*$/u;
+
 export function isEntityRecordTail(tail: string | null | undefined): boolean {
-  return (tail ?? "").split("/").filter(Boolean).length >= 2;
+  return ENTITY_TAIL_RE.test(tail ?? "");
 }
 
 export function entityPath(iri: string | null | undefined): string | null {

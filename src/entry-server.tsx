@@ -21,6 +21,8 @@ import { featuredCasesQuery } from './queries/home';
 import { blogPostsQuery } from './queries/blog';
 import { caseRelatedCasesQuery, courtCaseIri, courtCaseRelatedCasesQuery, entityRelatedCasesQuery } from './queries/related-cases';
 import { entityCasesPage } from './lib/entity-cases-page';
+import { isEntityRecordTail } from './lib/entity-links';
+import { encodeMaterialTail } from './lib/material-meta';
 import { initialNewCasesQueries } from './queries/new-cases';
 import { nepalToday } from './lib/new-cases';
 import type { CaseDetail } from './types/jds';
@@ -381,6 +383,7 @@ async function prefetch(
   const entityRecordMatch = url.match(/^\/entity\/(.+?)\/?(?:[?#]|$)/);
   if (entityRecordMatch) {
     const tail = decodeURIComponent(entityRecordMatch[1]);
+    if (!isEntityRecordTail(tail)) return;
     // The page of the case list the URL names; the key must match the page's.
     const casesPage = entityCasesPage(new URL(url, 'https://jawafdehi.org').search);
 
@@ -439,7 +442,7 @@ async function prefetch(
     await queryClient.prefetchQuery({
       queryKey: ['datalake-material', tail],
       queryFn: async () => {
-        const res = await http.get(`/api/materials/${tail}`);
+        const res = await http.get(`/api/materials/${encodeMaterialTail(tail)}`);
         return res.data;
       },
     });

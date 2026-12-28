@@ -47,6 +47,17 @@ describe("isEntityRecordTail", () => {
     expect(isEntityRecordTail(undefined)).toBe(false);
   });
 
+  it("accepts a slug in Nepali letters", () => {
+    expect(isEntityRecordTail("person/राम-शाह")).toBe(true);
+  });
+
+  it.each(["person/ram shah", "person/ram.shah", "person//ram-shah", "person/%72am"])(
+    "rejects %o, which is not an entity address",
+    (tail) => {
+      expect(isEntityRecordTail(tail)).toBe(false);
+    },
+  );
+
   it("produces a path the /entity/* splat route resolves with the whole tail intact", () => {
     // The single route App.tsx registers for entities. It had a numeric
     // /entity/:id sibling until 2026-10; the tail must survive either way, so
