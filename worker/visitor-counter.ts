@@ -43,6 +43,13 @@ export class VisitorCounter extends DurableObject {
     return { over: null, retryAfter: 0, fresh: true };
   }
 
+  /** The file could not be sent after all. */
+  giveBack(code: string): void {
+    const { kv } = this.ctx.storage;
+    const saved = kv.get<{ day: number; codes: string[] }>('files');
+    if (saved) kv.put('files', { ...saved, codes: saved.codes.filter((other) => other !== code) });
+  }
+
   /** Forget the visitor a day after its last page, and files at midnight. */
   async alarm(): Promise<void> {
     const last = this.ctx.storage.kv.get<number[]>('times')?.at(-1) ?? 0;

@@ -85,6 +85,7 @@ import {
   handleHumanCheck,
   handleSignIn,
   handleSignInCallback,
+  giveBackFailedFile,
   limitVisitor,
   withVisitorCookie,
   type VisitorLimitsEnv,
@@ -1588,7 +1589,10 @@ const site = {
 
     // Original files: a number a day for each visitor.
     if (endpoint === '/document-preview') {
-      return (await limitVisitor(request, env, 'document')) ?? handleDocumentPreview(request);
+      return (
+        (await limitVisitor(request, env, 'document')) ??
+        giveBackFailedFile(request, await handleDocumentPreview(request))
+      );
     }
 
     // Author share cards. Matched here, ahead of the assets binding, because the

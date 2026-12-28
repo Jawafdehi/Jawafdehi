@@ -368,6 +368,21 @@ describe('original files', () => {
     expect(await open('6.pdf')).toBe(200);
   });
 
+  it('takes nothing for a file that could not be sent', async () => {
+    const { env } = makeEnv({ ...KEYS, VISITOR_DOCUMENTS: '1' });
+    const headers = { Cookie: await signPass(SECRET, { level: 'new', id: 'a'.repeat(32) }, START) };
+    const get = async (url: string) => (await visit(env, { url, headers })).status;
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('gone', { status: 404 })));
+    expect(await get(doc('missing.pdf'))).toBe(404);
+    expect(await get('https://jawafdehi.org/document-preview?url=https%3A%2F%2Fevil.example%2Fa.pdf')).toBe(403);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('%PDF')));
+    expect([await get(doc('1.pdf')), await get(doc('2.pdf'))]).toEqual([200, 429]);
+    // A later failure does not uncount a file already read.
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('down', { status: 502 })));
+    await get(doc('1.pdf'));
+    expect(await get(doc('2.pdf'))).toBe(429);
+  });
+
   it('does not mark a file as opened when a page limit refuses it', async () => {
     const { env } = makeEnv({ ...KEYS, VISITOR_LIMIT_NEW: '1/9/9' });
     const headers = { Cookie: await signPass(SECRET, { level: 'new', id: 'a'.repeat(32) }, START) };

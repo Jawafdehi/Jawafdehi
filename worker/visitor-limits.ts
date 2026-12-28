@@ -59,6 +59,7 @@ export interface VisitorLimitsEnv {
       /** `record` false only asks. */
       hit(limits: Limits, record: boolean): Promise<Verdict>;
       open(code: string, limit: number, record: boolean): Promise<Verdict & { fresh: boolean }>;
+      giveBack(code: string): Promise<void>;
     };
   };
 }
@@ -260,6 +261,8 @@ interface Counted extends Verdict {
   documents?: boolean;
   /** Signing in would let the visitor go on at once. */
   signInHelps?: boolean;
+  /** Uncount the file this request was the first to open. */
+  giveBack?: () => Promise<void>;
 }
 
 /** Count this page view. `id` is null when we can set no cookie (no keys yet). */
@@ -326,8 +329,23 @@ async function count(
   if (files) {
     const verdict = await files.open(file!.code, fileLimit, true);
     if (verdict.over) return { ...verdict, documents: true };
+    if (verdict.fresh) return { ...verdict, giveBack: () => files.giveBack(file!.code) };
   }
   return { over: null, retryAfter: 0 };
+}
+
+const openedFiles = new WeakMap<Request, () => Promise<void>>();
+
+/** A file that could not be sent must not use up one of the day's documents. */
+export async function giveBackFailedFile(request: Request, response: Response): Promise<Response> {
+  if (!response.ok) {
+    try {
+      await openedFiles.get(request)?.();
+    } catch (err) {
+      console.warn('[visitor-limits] could not uncount a file', String((err as Error)?.message ?? err));
+    }
+  }
+  return response;
 }
 
 /** First-visit cookies, for withVisitorCookie to add once the page is ready. */
@@ -375,13 +393,14 @@ export async function limitVisitor(request: Request, env: VisitorLimitsEnv, type
       code: (await hmac(secret || 'no key yet', `visitor-file:v1:${target}`)).slice(0, 16),
       text: /\.(md|txt)$/i.test(target.split(/[?#]/)[0]),
     };
-    const { over, retryAfter, documents, signInHelps } = await Promise.race([
+    const { over, retryAfter, documents, signInHelps, giveBack } = await Promise.race([
       count(env, visitor, pass, id, type, file || null),
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new Error('counter timed out')), COUNTER_TIMEOUT_MS);
       }),
     ]);
     if (!over) {
+      if (giveBack) openedFiles.set(request, giveBack);
       if (secret && id && !pass) newCookies.set(request, await passCookie(secret, { level: 'new', id }));
       return null;
     }
