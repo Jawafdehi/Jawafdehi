@@ -732,7 +732,7 @@ describe('the check before the first page', () => {
     expect(await statuses(env, 3, { url: COURT_CASE, headers })).toEqual([200, 200, 429]);
     const html = await (await visit(env, { url: COURT_CASE, headers })).text();
     expect(html).toContain('<b class="time">1 hour</b>');
-    // Neither would open another court case.
+    // The check would not open another. Signing in would, but the page does not offer it.
     expect(html).not.toContain('id="check"');
     expect(html).not.toContain('href="/sign-in');
     expect((await visit(env, { headers })).status).toBe(200);
