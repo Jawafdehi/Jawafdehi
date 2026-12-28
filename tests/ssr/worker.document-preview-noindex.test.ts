@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 
 import worker from '../../worker';
+import { signPass } from '../../worker/visitor-limits';
 
 // /document-preview proxies ORIGINAL source files (court orders, charge sheets,
 // scans) from the buckets and serves them under jawafdehi.org, the one host the
@@ -20,6 +21,13 @@ function makeEnv() {
     TURNSTILE_SITE_KEY: 'test-site-key',
     TURNSTILE_SECRET_KEY: 'test-secret',
     VISITOR_LIMIT_NO_COOKIE: '5/10/30',
+    VISITOR_LIMIT_NEW: '20/100/500',
+    VISITOR_LIMIT_NEW_ADDRESS: '20/100/500',
+    VISITOR_LIMIT_CHECKED: '20/100/500',
+    VISITOR_LIMIT_CHECKED_ADDRESS: '20/100/500',
+    VISITOR_LIMIT_WITHOUT_CHECK: '20/100/500',
+    VISITOR_LIMIT_SIGNED_IN: '20/100/500',
+    VISITOR_DOCUMENTS_SIGNED_IN: '20',
     VISITOR_DOCUMENTS: '5',
     VISITOR_DOCUMENTS_ADDRESS: '100',
     VISITOR_COUNTER: { idFromName: (name: string) => name, get: () => ({ hit: within, open: within, giveBack: async () => {} }) },
@@ -119,7 +127,7 @@ describe('/document-preview', () => {
 describe('the record of an opened document', () => {
   const READER = { 'CF-Connecting-IP': '203.0.113.9', 'CF-IPCountry': 'NP', 'User-Agent': 'Mozilla/5.0', Cookie: 'a=secret', Authorization: 'Bearer t' };
 
-  async function openFile({ method = 'GET', status = 200, api = async () => new Response(null, { status: 204 }), secret = 's3cret' } = {}) {
+  async function openFile({ method = 'GET', status = 200, api = async () => new Response(null, { status: 204 }), secret = 's3cret', cookie = '' } = {}) {
     const calls: [string, RequestInit][] = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
       if (!url.includes('/internal/document-opened/')) return new Response('%PDF', { status, headers: { 'content-type': 'application/pdf', 'content-length': '4' } });
@@ -128,7 +136,7 @@ describe('the record of an opened document', () => {
     }));
     const waiting: Promise<unknown>[] = [];
     const res = await worker.fetch(
-      new Request(`https://jawafdehi.org/document-preview?url=${encodeURIComponent(ORIGINAL)}`, { method, headers: READER }),
+      new Request(`https://jawafdehi.org/document-preview?url=${encodeURIComponent(ORIGINAL)}`, { method, headers: cookie ? { ...READER, Cookie: cookie } : READER }),
       { ...makeEnv(), EDGE_SSR_API_SECRET: secret },
       { waitUntil: (p: Promise<unknown>) => void waiting.push(p) },
     );
@@ -145,6 +153,23 @@ describe('the record of an opened document', () => {
     expect(JSON.parse(String(init.body))).toEqual({
       url: ORIGINAL, download: false, bytes: 4, client_ip: '203.0.113.9', country: 'NP', user_agent: 'Mozilla/5.0',
     });
+  });
+
+  it('names the random number of a reader who is not signed in, only from a pass we signed', async () => {
+    const id = 'ab'.repeat(16);
+    const visitorOf = async (cookie: string) => JSON.parse(String((await openFile({ cookie })).calls[0][1].body)).visitor;
+    const now = Date.now();
+    for (const level of ['new', 'checked', 'few'] as const) {
+      expect(await visitorOf(`other=1; ${await signPass('test-secret', { level, id }, now)}`)).toBe(id);
+    }
+    expect(await visitorOf(await signPass('test-secret', { level: 'member', id }, now))).toBeUndefined();
+    expect(await visitorOf(await signPass('another-secret', { level: 'checked', id }, now))).toBeUndefined();
+    expect(await visitorOf((await signPass('test-secret', { level: 'checked', id }, now)).replace('abab', 'cdcd'))).toBeUndefined();
+    expect(await visitorOf(await signPass('test-secret', { level: 'checked', id }, now - 2 * 86_400_000))).toBeUndefined();
+    // The first visit: the pass it is given now is not reported.
+    const first = await openFile();
+    expect(first.res.headers.get('Set-Cookie')).toContain('__Host-visitor-pass=new.');
+    expect(JSON.parse(String(first.calls[0][1].body))).not.toHaveProperty('visitor');
   });
 
   it.each([{ method: 'HEAD' }, { status: 404 }])('reports nothing when no file was sent (%o)', async (how) => {

@@ -89,6 +89,7 @@ import {
   finishVisit,
   handleDocumentsLeft,
   limitVisitor,
+  readPass,
   type VisitorLimitsEnv,
 } from './worker/visitor-limits';
 
@@ -375,6 +376,9 @@ async function reportDocumentOpened(request: Request, env: WorkerEnv, file: { ur
   try {
     const secret = env.EDGE_SSR_API_SECRET?.trim();
     if (!secret) throw new Error('no secret configured');
+    // Null for a forged or expired pass, and on a first visit.
+    const passSecret = env.TURNSTILE_SECRET_KEY?.trim();
+    const pass = passSecret ? await readPass(passSecret, request.headers.get('Cookie'), Date.now()) : null;
     const res = await fetch(`${JDS_API_BASE}/internal/document-opened/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Jawafdehi-Edge-Secret': secret },
@@ -383,6 +387,8 @@ async function reportDocumentOpened(request: Request, env: WorkerEnv, file: { ur
         client_ip: request.headers.get('CF-Connecting-IP'),
         country: request.headers.get('CF-IPCountry') ?? '',
         user_agent: (request.headers.get('User-Agent') ?? '').slice(0, 1000),
+        // The random number of a reader who is not signed in. A member's id stands for the account.
+        ...(pass && pass.level !== 'member' ? { visitor: pass.id } : {}),
       }),
       signal: AbortSignal.timeout(DOCUMENT_LOG_TIMEOUT_MS),
     });
