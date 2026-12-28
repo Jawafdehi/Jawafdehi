@@ -1579,7 +1579,7 @@ export default {
     }
 
     if (endpoint === HUMAN_CHECK_PATH) {
-      return handleHumanCheck(request, env);
+      return handleHumanCheck(request, env, (pathname) => edgeKindForRoute(matchRoute(pathname)?.path) ?? null);
     }
     if (endpoint === SIGN_IN_PATH) {
       return handleSignIn(request, env);
@@ -1587,7 +1587,7 @@ export default {
 
     // Original files count towards the same limit as record pages.
     if (endpoint === '/document-preview') {
-      return (await limitVisitor(request, env)) ?? handleDocumentPreview(request);
+      return (await limitVisitor(request, env, 'document')) ?? handleDocumentPreview(request);
     }
 
     // Author share cards. Matched here, ahead of the assets binding, because the
@@ -1881,8 +1881,9 @@ export default {
 
     // The visitor limit. After the redirects, so one visit counts once, and
     // ahead of EdgePages, so a cached page counts like a fresh one.
-    if (edgeKindForRoute(matched?.path)) {
-      const limited = await limitVisitor(request, env);
+    const recordType = edgeKindForRoute(matched?.path);
+    if (recordType) {
+      const limited = await limitVisitor(request, env, recordType);
       if (limited) return limited;
     }
 

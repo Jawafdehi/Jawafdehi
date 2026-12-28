@@ -12,8 +12,13 @@
 //               share a daily ceiling, or solving checks would buy unlimited pages
 //   signed in   counted per account, wherever it is used
 //
-// The counts live in Durable Objects (worker/visitor-counter.ts). Counting fails
-// OPEN: a broken counter must never take the site down.
+// Page types in VISITOR_CHECK_FIRST ask for the check (or sign-in) from the very
+// first page: on 28 Dec the copier moved to home addresses in some 50 countries
+// and took a few pages from each, which no limit per address can stop.
+//
+// The counts live in Durable Objects (worker/visitor-counter.ts). If they fail,
+// pages are served uncounted, but the check before a first page still stands: it
+// needs no counter.
 
 import { limitPage, type Notice } from './limit-page';
 
@@ -26,6 +31,12 @@ export interface VisitorLimitsEnv {
   VISITOR_LIMIT_SIGNED_IN?: string;
   /** Pages a day for all checked browsers on one address together. */
   VISITOR_LIMIT_CHECKED_ADDRESS_DAY?: string;
+  /** Page types that need the check or a sign-in from the first page, e.g.
+   *  "courtcase,entity". Off while either Turnstile key is missing: there would
+   *  be no way to pass. */
+  VISITOR_CHECK_FIRST?: string;
+  /** Lower caps an hour for single page types, e.g. "courtcase=50". */
+  VISITOR_HOURLY_CAPS?: string;
   /** Public Turnstile site key. */
   TURNSTILE_SITE_KEY?: string;
   /** Secret. Also signs the pass cookie, so without it there is neither a check
@@ -43,6 +54,7 @@ export interface Limits {
   day: number;
 }
 export type Window = keyof Limits;
+export type PageType = 'case' | 'entity' | 'material' | 'courtcase' | 'series' | 'document';
 /** `over` is null when the page may be served. `retryAfter` is in seconds. */
 export interface Verdict {
   over: Window | null;
@@ -90,27 +102,41 @@ export function visitorKey(address: string | null): string | null {
 
 // --- Search engines and link previews ---------------------------------------
 //
-// The User-Agent is never proof. What is:
+// Named ones only, the same list as the Cloudflare rule (infra,
+// terraform/cloudflare/security-rules.tf). Not Cloudflare's categories: "Page
+// Preview" also holds Meta's AI search crawler. AI crawlers get no exemption.
+//
+// The name alone is never proof. Next to it there must be one of:
 //  1. request.cf.verifiedBotCategory: Cloudflare sets it, a caller cannot. NOT
-//     confirmed to be filled in on a Free zone, so nothing depends on it.
-//  2. The network. These belong to one company that rents no servers to the
-//     public. Google (15169) and Microsoft (8075) must never be added: their
-//     cloud customers share them, the 22 December copier included.
+//     confirmed to be filled in on a Free zone, so Slack and Discord, which have
+//     no other proof, may be limited like anyone else.
+//  2. The company's own network. Google (15169) and Microsoft (8075) must never
+//     be added: their cloud customers share them, the 22 December copier included.
 //  3. Reverse DNS confirmed by forward DNS, the method Google, Bing and Apple
-//     document. Only looked up for a self-declared crawler over its limit.
-// The two AI ones look things up to answer a reader and are allowed in
-// public/robots.txt. Training crawlers ('AI Crawler') are not here.
-const VERIFIED_CATEGORIES = new Set(['Search Engine Crawler', 'Page Preview', 'AI Search', 'AI Assistant']);
-// Meta (publishing depends on it), Twitter/X, LinkedIn, Telegram (three).
-const PREVIEW_NETWORKS = new Set([32934, 13414, 14413, 62041, 62014, 59930]);
+//     document. Only looked up for a self-declared crawler that would be stopped.
+const NAMED_FETCHERS =
+  /googlebot|google-inspectiontool|bingbot|applebot|duckduckbot|facebookexternalhit|twitterbot|linkedinbot|slackbot|telegrambot|discordbot/i;
+const PREVIEW_NETWORKS: ReadonlyArray<[RegExp, readonly number[]]> = [
+  [/facebookexternalhit/i, [32934]],
+  [/twitterbot/i, [13414]],
+  [/linkedinbot/i, [14413]],
+  [/telegrambot/i, [62041, 62014, 59930]],
+];
 const CRAWLER_HOSTS: ReadonlyArray<[RegExp, string]> = [
   [/Googlebot|Google-InspectionTool/i, '.googlebot.com'],
   [/bingbot/i, '.search.msn.com'],
   [/Applebot/i, '.applebot.apple.com'],
 ];
 
-export function isKnownFetcher(cf: { asn?: unknown; verifiedBotCategory?: unknown } | undefined): boolean {
-  return VERIFIED_CATEGORIES.has(cf?.verifiedBotCategory as string) || PREVIEW_NETWORKS.has(cf?.asn as number);
+export function isKnownFetcher(
+  userAgent: string,
+  cf: { asn?: unknown; verifiedBotCategory?: unknown } | undefined,
+): boolean {
+  if (!NAMED_FETCHERS.test(userAgent)) return false;
+  return (
+    Boolean(cf?.verifiedBotCategory) ||
+    PREVIEW_NETWORKS.some(([name, networks]) => name.test(userAgent) && networks.includes(cf?.asn as number))
+  );
 }
 
 async function dns(name: string, type: 'PTR' | 'A' | 'AAAA'): Promise<string[]> {
@@ -202,56 +228,94 @@ function limitsFrom(value: string | undefined, fallback: Limits): Limits {
   return [minute, hour, day].every((n) => Number.isInteger(n) && n > 0) ? { minute, hour, day } : fallback;
 }
 
-/** Count this page view at the visitor's level. */
-async function count(env: VisitorLimitsEnv, visitor: string, pass: Pass | null): Promise<Verdict> {
+const levelLimits = (env: VisitorLimitsEnv) => ({
+  anonymous: limitsFrom(env.VISITOR_LIMIT_ANONYMOUS, { minute: 20, hour: 100, day: 500 }),
+  checked: limitsFrom(env.VISITOR_LIMIT_CHECKED, { minute: 20, hour: 100, day: 500 }),
+  member: limitsFrom(env.VISITOR_LIMIT_SIGNED_IN, { minute: 60, hour: 100, day: 500 }),
+});
+
+/** Must this page type be preceded by the check? */
+const needsCheckFirst = (env: VisitorLimitsEnv, type: PageType | null) =>
+  Boolean(type && siteKey(env)) && (env.VISITOR_CHECK_FIRST ?? '').split(',').some((name) => name.trim() === type);
+
+function hourlyCap(env: VisitorLimitsEnv, type: PageType): number | null {
+  const entry = (env.VISITOR_HOURLY_CAPS ?? '').split(',').find((item) => item.split('=')[0].trim() === type);
+  const cap = Number(entry?.split('=')[1]);
+  return Number.isInteger(cap) && cap > 0 ? cap : null;
+}
+
+/** Count this page view at the visitor's level. `capped`: the page type's own cap was reached. */
+async function count(
+  env: VisitorLimitsEnv,
+  visitor: string,
+  pass: Pass | null,
+  type: PageType,
+): Promise<Verdict & { capped?: boolean }> {
   const hit = (name: string, limits: Limits) =>
     env.VISITOR_COUNTER!.get(env.VISITOR_COUNTER!.idFromName(name)).hit(limits);
+  const limits = levelLimits(env);
+  const own = pass && pass.level !== 'few' ? `${pass.level}:${pass.id}` : visitor;
 
-  if (pass?.level === 'member') {
-    return hit(`member:${pass.id}`, limitsFrom(env.VISITOR_LIMIT_SIGNED_IN, { minute: 60, hour: 1000, day: 3000 }));
+  const cap = hourlyCap(env, type);
+  if (cap) {
+    const verdict = await hit(`${own}:${type}`, { minute: Infinity, hour: cap, day: Infinity });
+    if (verdict.over) return { ...verdict, capped: true };
   }
+  if (pass?.level === 'member') return hit(own, limits.member);
   if (pass?.level === 'checked') {
-    const own = await hit(
-      `checked:${pass.id}`,
-      limitsFrom(env.VISITOR_LIMIT_CHECKED, { minute: 40, hour: 400, day: 1200 }),
-    );
-    if (own.over) return own;
+    const verdict = await hit(own, limits.checked);
+    if (verdict.over) return verdict;
     const day = Number(env.VISITOR_LIMIT_CHECKED_ADDRESS_DAY) || 3000;
     return hit(`checked-address:${visitor}`, { minute: Infinity, hour: Infinity, day });
   }
-  const shared = await hit(visitor, limitsFrom(env.VISITOR_LIMIT_ANONYMOUS, { minute: 20, hour: 200, day: 600 }));
+  const shared = await hit(own, limits.anonymous);
   return shared.over && pass?.level === 'few' ? hit(`few:${visitor}`, FEW_LIMITS) : shared;
 }
 
-/** Count this page view. Returns the 429 to send, or null to serve the page. */
-export async function limitVisitor(request: Request, env: VisitorLimitsEnv): Promise<Response | null> {
+/** Count this page view. Returns the page to send instead, or null to serve it. */
+export async function limitVisitor(request: Request, env: VisitorLimitsEnv, type: PageType): Promise<Response | null> {
   if (env.VISITOR_LIMITS?.trim().toLowerCase() !== 'on') return null;
   if (request.method !== 'GET' && request.method !== 'HEAD') return null;
-  if (isKnownFetcher((request as { cf?: Parameters<typeof isKnownFetcher>[0] }).cf)) return null;
+  const userAgent = request.headers.get('User-Agent') ?? '';
+  if (isKnownFetcher(userAgent, (request as { cf?: Parameters<typeof isKnownFetcher>[1] }).cf)) return null;
+
+  const address = request.headers.get('CF-Connecting-IP');
+  const secret = env.TURNSTILE_SECRET_KEY?.trim();
+  const pass = secret ? await readPass(secret, request.headers.get('Cookie'), Date.now()) : null;
+  const url = new URL(request.url);
+  const next = url.pathname + url.search;
+
+  // Ahead of the counter and outside its try, so a broken counter opens nothing.
+  // The small allowance without a check does not count here, or it would be the
+  // way round: a few pages from each of thousands of addresses.
+  if (needsCheckFirst(env, type) && (!pass || pass.level === 'few')) {
+    if (address && (await isSearchCrawler(userAgent, address))) return null;
+    return limitPage({ siteKey: siteKey(env), signIn: true, level: 'anonymous', retryAfter: null, next, first: true });
+  }
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const address = request.headers.get('CF-Connecting-IP');
     const visitor = visitorKey(address);
     if (!address || !visitor || !env.VISITOR_COUNTER) throw new Error('no visitor address or no counter binding');
-    const secret = env.TURNSTILE_SECRET_KEY?.trim();
-    const pass = secret ? await readPass(secret, request.headers.get('Cookie'), Date.now()) : null;
-    const { over, retryAfter } = await Promise.race([
-      count(env, visitor, pass),
+    const { over, retryAfter, capped } = await Promise.race([
+      count(env, visitor, pass, type),
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new Error('counter timed out')), COUNTER_TIMEOUT_MS);
       }),
     ]);
-    if (!over || (await isSearchCrawler(request.headers.get('User-Agent') ?? '', address))) return null;
-    // The level and window only: no address or account in the logs.
-    console.warn('[visitor-limits] over the limit', pass?.level ?? 'anonymous', over);
-    const url = new URL(request.url);
+    if (!over || (await isSearchCrawler(userAgent, address))) return null;
+    // The level, window and page type only: no address or account in the logs.
+    console.warn('[visitor-limits] over the limit', pass?.level ?? 'anonymous', over, capped ? type : 'all pages');
+    const limits = levelLimits(env);
+    // After the check, signing in is offered only where it really gives more.
+    const signInHelps = pass?.level !== 'checked' || (!capped && limits.member[over] > limits.checked[over]);
     return limitPage({
       siteKey: siteKey(env),
-      signIn: Boolean(secret),
+      signIn: Boolean(secret) && signInHelps,
       level: pass?.level ?? 'anonymous',
       retryAfter,
-      next: url.pathname + url.search,
+      next,
+      courtCases: capped && type === 'courtcase',
     });
   } catch (err) {
     console.warn('[visitor-limits] counter failed; allowing', String((err as Error)?.message ?? err));
@@ -297,7 +361,12 @@ const tryAgain = (notice: Notice, next: string) =>
  * GET /human-check?next=: the check on its own page, for the file viewer and
  * after a failed try. POST: verify the answer, set the pass, go back.
  */
-export async function handleHumanCheck(request: Request, env: VisitorLimitsEnv): Promise<Response> {
+export async function handleHumanCheck(
+  request: Request,
+  env: VisitorLimitsEnv,
+  /** The page type of a path on this site: worker.ts knows the routes. */
+  typeOf: (path: string) => PageType | null,
+): Promise<Response> {
   const secret = env.TURNSTILE_SECRET_KEY?.trim();
   const address = request.headers.get('CF-Connecting-IP');
   if (!secret || !address) return notFound();
@@ -305,12 +374,14 @@ export async function handleHumanCheck(request: Request, env: VisitorLimitsEnv):
 
   if (request.method === 'GET' || request.method === 'HEAD') {
     const notice = url.searchParams.get('notice');
+    const next = safeNext(url.searchParams.get('next'), url.origin);
     return limitPage({
       siteKey: siteKey(env),
       signIn: true,
       level: 'anonymous',
       retryAfter: null,
-      next: safeNext(url.searchParams.get('next'), url.origin),
+      next,
+      first: needsCheckFirst(env, typeOf(new URL(next, url.origin).pathname)),
       notice: notice === 'check' || notice === 'sign-in' ? notice : undefined,
     });
   }

@@ -12,6 +12,7 @@ import { bundle } from '../support/edge-bundle-stub';
 // Addresses are from the documentation ranges (RFC 5737, RFC 3849).
 const VISITOR = '192.0.2.10';
 const PAGE = 'https://jawafdehi.org/case/ram-case/';
+const COURT_CASE = 'https://jawafdehi.org/courtcase/special/080-cr-0001';
 const SECRET = 'test-secret';
 const KEYS = { TURNSTILE_SITE_KEY: 'test-site-key', TURNSTILE_SECRET_KEY: SECRET };
 const GOOGLEBOT = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
@@ -109,15 +110,15 @@ describe('the three windows', () => {
     expect((await visit(env)).status).toBe(200);
   });
 
-  it('refuses the 201st page in an hour and the 601st in a day', async () => {
+  it('refuses the 101st page in an hour and the 501st in a day', async () => {
     const { env } = makeEnv();
     let now = START;
     const batch = async () => {
       expect(await statuses(env, 20)).toEqual(Array(20).fill(200));
       vi.setSystemTime((now += 60_000));
     };
-    for (let hour = 0; hour < 3; hour += 1) {
-      for (let i = 0; i < 10; i += 1) await batch();
+    for (let hour = 0; hour < 5; hour += 1) {
+      for (let i = 0; i < 5; i += 1) await batch();
       expect((await visit(env)).status).toBe(429);
       vi.setSystemTime((now += 3_600_000));
     }
@@ -184,19 +185,27 @@ describe('what counts', () => {
 });
 
 describe('search engines and link previews', () => {
+  const FACEBOOK = 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)';
   it.each([
-    ['Cloudflare says search engine', { verifiedBotCategory: 'Search Engine Crawler' }],
-    ['Cloudflare says page preview', { verifiedBotCategory: 'Page Preview' }],
-    ['Cloudflare says AI search', { verifiedBotCategory: 'AI Search' }],
-    ["Meta's own network", { asn: 32934 }],
-  ])('never limits: %s', async (_, cf) => {
-    const { env } = makeEnv({ VISITOR_LIMIT_ANONYMOUS: '1/200/600' });
-    expect(await statuses(env, 5, { cf })).toEqual(Array(5).fill(200));
+    ['a search engine Cloudflare verified', 'DuckDuckBot/1.1', { verifiedBotCategory: 'Search Engine Crawler' }],
+    ["Facebook's link preview from Meta's network", FACEBOOK, { asn: 32934 }],
+  ])('never stops %s', async (_, name, cf) => {
+    const { env } = makeEnv({ ...KEYS, VISITOR_LIMIT_ANONYMOUS: '1/200/600', VISITOR_CHECK_FIRST: 'courtcase' });
+    const headers = { 'User-Agent': name };
+    expect(await statuses(env, 3, { cf, headers })).toEqual([200, 200, 200]);
+    expect((await visit(env, { cf, headers, url: COURT_CASE })).status).toBe(200);
   });
 
-  it('limits training crawlers like anyone else', async () => {
-    const { env } = makeEnv({ VISITOR_LIMIT_ANONYMOUS: '1/200/600' });
-    expect(await statuses(env, 2, { cf: { verifiedBotCategory: 'AI Crawler' } })).toEqual([200, 429]);
+  it.each([
+    ["Meta's AI search crawler", 'meta-webindexer/1.1', { asn: 32934, verifiedBotCategory: 'Page Preview' }],
+    ['an AI search crawler', 'OAI-SearchBot/1.3', { verifiedBotCategory: 'AI Search' }],
+    ['an AI assistant', 'Claude-User', { verifiedBotCategory: 'AI Assistant' }],
+    ['a copied name', FACEBOOK, { asn: 64496 }],
+  ])('stops %s like anyone else', async (_, name, cf) => {
+    const { env } = makeEnv({ ...KEYS, VISITOR_LIMIT_ANONYMOUS: '1/200/600', VISITOR_CHECK_FIRST: 'courtcase' });
+    const headers = { 'User-Agent': name };
+    expect(await statuses(env, 2, { cf, headers })).toEqual([200, 429]);
+    expect((await visit(env, { cf, headers, url: COURT_CASE })).status).toBe(403);
   });
 
   it('lets a real Googlebot past the limit, and not a fake one', async () => {
@@ -351,6 +360,65 @@ describe('the human check', () => {
     expect(await readPass(SECRET, cookie.replace('checked', 'member'), START)).toBeNull();
     expect(await readPass(SECRET, cookie.replace(/[0-9a-f]{64}$/, '0'.repeat(64)), START)).toBeNull();
     expect(await readPass(SECRET, null, START)).toBeNull();
+  });
+});
+
+describe('the check before the first page', () => {
+  const FIRST = { ...KEYS, VISITOR_CHECK_FIRST: 'courtcase, entity' };
+  const passed = async (env: unknown) => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ success: true })));
+    return { Cookie: cookieOf(await solve(env)) };
+  };
+
+  it('asks at once on the listed page types, and leaves cases open', async () => {
+    const { env } = makeEnv(FIRST);
+    const res = await visit(env, { url: COURT_CASE });
+    expect(res.status).toBe(403);
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+    const html = await res.text();
+    expect(html).toContain('id="check"');
+    expect(html).toContain('id="sign-in"');
+    expect(html).toContain('data-next="/courtcase/special/080-cr-0001"');
+    expect((await visit(env)).status).toBe(200);
+    expect((await visit(env, { url: COURT_CASE, headers: await passed(env) })).status).toBe(200);
+  });
+
+  it('offers no way round: neither the small allowance nor another spelling', async () => {
+    const { env } = makeEnv(FIRST);
+    expect(await (await visit(env, { url: COURT_CASE })).text()).not.toContain('without-check');
+    const again = await send(env, '/human-check?notice=check&next=%2Fcourtcase%2Fspecial%2F080-cr-0001');
+    expect(await again.text()).not.toContain('without-check');
+    const few = { Cookie: cookieOf(await post(env, { next: '/', 'without-check': '1' })) };
+    expect((await visit(env, { url: COURT_CASE, headers: few })).status).toBe(403);
+    for (const path of ['/CourtCase/special/080-cr-0001', '/courtcase/special/080-cr-0001/', '/%63ourtcase/special/080-cr-0001']) {
+      expect([path, (await visit(env, { url: `https://jawafdehi.org${path}` })).status]).not.toEqual([path, 200]);
+    }
+  });
+
+  it('holds when the counter is broken, while cases stay open', async () => {
+    const { env } = makeEnv({ ...FIRST, VISITOR_COUNTER: undefined });
+    expect((await visit(env, { url: COURT_CASE })).status).toBe(403);
+    expect((await visit(env)).status).toBe(200);
+    expect((await visit(env, { url: COURT_CASE, headers: await passed(env) })).status).toBe(200);
+  });
+
+  it('is off without both keys, when nobody could pass it', async () => {
+    const { env } = makeEnv({ ...FIRST, TURNSTILE_SITE_KEY: '' });
+    expect((await visit(env, { url: COURT_CASE })).status).toBe(200);
+  });
+
+  it('caps court cases by themselves, for each browser', async () => {
+    const { env } = makeEnv({ ...FIRST, VISITOR_HOURLY_CAPS: 'courtcase=2' });
+    const headers = await passed(env);
+    expect(await statuses(env, 3, { url: COURT_CASE, headers })).toEqual([200, 200, 429]);
+    const html = await (await visit(env, { url: COURT_CASE, headers })).text();
+    expect(html).toContain('as many court cases');
+    // Neither would open another court case.
+    expect(html).not.toContain('id="check"');
+    expect(html).not.toContain('id="sign-in"');
+    expect((await visit(env, { headers })).status).toBe(200);
+    vi.setSystemTime(START + 3_600_000);
+    expect((await visit(env, { url: COURT_CASE, headers })).status).toBe(200);
   });
 });
 

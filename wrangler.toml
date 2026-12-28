@@ -65,13 +65,18 @@ EDGE_SSR_DEADLINE_MS = "12000"
 # Record pages and original files a visitor may open, a minute/hour/day
 # (worker/visitor-limits.ts). VISITOR_LIMITS = "off" stops counting and limiting.
 VISITOR_LIMITS = "on"
-# Per address.
-VISITOR_LIMIT_ANONYMOUS = "20/200/600"
+# Per address: where the check appears, not a stop.
+VISITOR_LIMIT_ANONYMOUS = "20/100/500"
 # Per browser, after the human check; and all such browsers on one address, a day.
-VISITOR_LIMIT_CHECKED = "40/400/1200"
+VISITOR_LIMIT_CHECKED = "20/100/500"
 VISITOR_LIMIT_CHECKED_ADDRESS_DAY = "3000"
 # Per account.
-VISITOR_LIMIT_SIGNED_IN = "60/1000/3000"
+VISITOR_LIMIT_SIGNED_IN = "60/100/500"
+# Page types that ask for the check (or sign-in) from the first page: any of
+# case, entity, material, courtcase, series, document. "" = only at the limit.
+VISITOR_CHECK_FIRST = "courtcase,entity,material,series"
+# Lower caps an hour for single page types, inside the limits above.
+VISITOR_HOURLY_CAPS = "courtcase=50"
 # Cloudflare Turnstile's public site key. Empty = no human check, a plain 429.
 TURNSTILE_SITE_KEY = ""
 # Secrets, set with `wrangler secret put` (never committed):

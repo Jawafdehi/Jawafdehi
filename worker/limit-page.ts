@@ -19,6 +19,10 @@ export interface LimitPageOptions {
   /** Path on this site to go back to. Must already be checked by the caller. */
   next: string;
   notice?: Notice;
+  /** This page type asks for the check before its first page; nothing was exceeded. */
+  first?: boolean;
+  /** Only the hourly number of court cases is used up; other pages still open. */
+  courtCases?: boolean;
 }
 
 /** One text in both languages. The page shows one at a time. */
@@ -106,7 +110,8 @@ s.onerror=failed;document.head.appendChild(s);
 })();
 `;
 
-export function limitPage({ siteKey, signIn, level, retryAfter, next, notice }: LimitPageOptions): Response {
+export function limitPage(options: LimitPageOptions): Response {
+  const { siteKey, signIn, level, retryAfter, next, notice, first, courtCases } = options;
   // A solved check does not raise its own limit, so it is offered below it only.
   const check = (level === 'anonymous' || level === 'few') && siteKey;
   const offerSignIn = signIn && level !== 'member';
@@ -114,8 +119,17 @@ export function limitPage({ siteKey, signIn, level, retryAfter, next, notice }: 
     ? ['यो पृष्ठ खोल्नुअघि एउटा छोटो जाँच', 'One quick check before this page']
     : ['अहिलेलाई पृष्ठ खोल्ने सीमा पुग्यो', 'You have reached the page limit for now'];
 
-  const why =
-    level === 'member' || level === 'checked'
+  const why = first
+    ? both(
+        'अदालती मुद्दा जस्ता केही पृष्ठ खोल्नुअघि हामी सबैलाई एउटा छोटो जाँच गराउँछौँ। एकपटक गरेपछि यो ब्राउजरमा एक दिनसम्म फेरि गर्नुपर्दैन।',
+        'We ask everyone for a short check before opening some pages, such as court cases. Once done, this browser is not asked again for a day.',
+      )
+    : courtCases
+      ? both(
+          'एक घण्टामा खोल्न मिल्ने अदालती मुद्दाको सङ्ख्या पुग्यो। वेबसाइटका अरू पृष्ठ भने अझै खोल्न सकिन्छ।',
+          'You have opened as many court cases as one hour allows. You can still open other pages on the site.',
+        )
+      : level === 'member' || level === 'checked'
       ? both(
           'छोटो समयमा धेरै पृष्ठ खोलिएकाले हामीले केही बेरका लागि रोकेका छौँ।',
           'Many pages were opened in a short time, so we have paused for a while.',
@@ -135,7 +149,11 @@ export function limitPage({ siteKey, signIn, level, retryAfter, next, notice }: 
 
   const nextField = `<input type="hidden" name="next" value="${escapeHtml(next)}">`;
   // The way on when the check cannot load. `without-check` is all the server needs.
-  const withoutCheck = `<form method="post" action="/human-check">${nextField}
+  // Not where the check comes first: there, signing in is the other way.
+  const withoutCheck = first
+    ? `<p>${both('जाँच नखुले तल साइन इन गरेर पनि यो पृष्ठ खोल्न सक्नुहुन्छ।', 'If the check will not open, you can sign in below to open this page.')}</p>
+<a class="button" href="${escapeHtml(next)}">${both('जाँच फेरि खोल्नुहोस्', 'Try the check again')}</a>`
+    : `<form method="post" action="/human-check">${nextField}
 <button class="button" name="without-check" value="1">${both('जाँचबिना अगाडि बढ्नुहोस्', 'Continue without the check')}</button></form>
 <p class="small">${both('यसरी एक घण्टामा केही पृष्ठ मात्र खुल्छन्।', 'This opens only a few pages an hour.')}</p>`;
 
@@ -160,14 +178,26 @@ export function limitPage({ siteKey, signIn, level, retryAfter, next, notice }: 
 
   const signInSection = offerSignIn
     ? `<section><h2>${both('साइन इन गर्नुहोस्', 'Sign in')}</h2>
-<p>${both(
-        'साइन इन गरेपछि अझ धेरै पृष्ठ खोल्न सकिन्छ। Google खाता भए पुग्छ।',
-        'You can open more pages when signed in. A Google account is enough.',
-      )}</p>
+<p>${
+        first
+          ? both(
+              'जाँचको सट्टा साइन इन गरे पनि पृष्ठ खुल्छ। Google खाता भए पुग्छ।',
+              'You can sign in instead of doing the check. A Google account is enough.',
+            )
+          : both(
+              'साइन इन गरेपछि अझ धेरै पृष्ठ खोल्न सकिन्छ। Google खाता भए पुग्छ।',
+              'You can open more pages when signed in. A Google account is enough.',
+            )
+      }</p>
 <a class="button${check ? '' : ' main'}" id="sign-in" href="/sign-in?next=${encodeURIComponent(next)}">${both('साइन इन गर्नुहोस्', 'Sign in')}</a></section>`
     : '';
 
-  const waitSection = `<section><h2>${both('वा केही बेर पर्खनुहोस्', 'Or wait a little')}</h2>
+  const [waitNe, waitEn] =
+    check || offerSignIn ? ['वा केही बेर पर्खनुहोस्', 'Or wait a little'] : ['केही बेर पर्खनुहोस्', 'Wait a little'];
+  // Nothing to wait for when the check comes first.
+  const waitSection = first
+    ? ''
+    : `<section><h2>${both(waitNe, waitEn)}</h2>
 ${
   retryAfter
     ? `<p id="waiting">${both('फेरि खोल्न मिल्ने समय:', 'You can try again in')} <span id="time">${waitText(retryAfter)}</span></p>
@@ -209,15 +239,15 @@ ${signInSection}
 ${waitSection}
 </div>
 <p class="small" style="margin-top:1rem">${both(
-    'कम्प्युटर प्रोग्रामले एकैचोटि हजारौँ पृष्ठ तान्दा साइट सबैका लागि ढिलो हुन्छ। त्यसैले यो सीमा राखिएको हो।',
-    'When computer programs copy thousands of pages at once, the site slows down for everyone. That is why there is a limit.',
+    `कम्प्युटर प्रोग्रामले एकैचोटि हजारौँ पृष्ठ तान्दा साइट सबैका लागि ढिलो हुन्छ। त्यसैले यो ${first ? 'जाँच' : 'सीमा'} राखिएको हो।`,
+    `When computer programs copy thousands of pages at once, the site slows down for everyone. That is why there is a ${first ? 'check' : 'limit'}.`,
   )}</p>${help}
 </main><script nonce="${nonce}">${SCRIPT}</script></body></html>`;
 
   const turnstile = check ? ' https://challenges.cloudflare.com' : '';
   return new Response(html, {
-    // Opened directly (/human-check), nothing has been refused.
-    status: retryAfter === null ? 200 : 429,
+    // Opened directly (/human-check), nothing has been refused. 403 as Cloudflare's own check answers.
+    status: retryAfter !== null ? 429 : first && !notice ? 403 : 200,
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
       ...(retryAfter === null ? {} : { 'Retry-After': String(retryAfter) }),
