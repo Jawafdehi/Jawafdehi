@@ -286,7 +286,10 @@ export const CLAUSES: Clause[] = [
 export const VOLUNTEER_SIGNING_STATEMENT =
   "I have read this Agreement, I understand it, and I agree to it. I confirm that I am giving my time voluntarily and that I expect no payment.";
 
-export const CODE_OF_CONDUCT_URL = "https://s3.jawafdehi.org/documents/jawafdehi-code-of-conduct-2083.pdf";
+// Served by this site (public/documents), so it opens on every host of ours. The
+// agreement prints the full address: it is read on paper and outside the site.
+export const CODE_OF_CONDUCT_PATH = "/documents/jawafdehi-code-of-conduct-2083.pdf";
+export const CODE_OF_CONDUCT_URL = `https://jawafdehi.org${CODE_OF_CONDUCT_PATH}`;
 
 export const DECLARATIONS: { ne: string; en: string }[] = [
   { ne: "म १८ वर्ष वा सोभन्दा माथिको छु।", en: "I am 18 or older." },
