@@ -966,7 +966,7 @@
     "checkButton": "Go to the check",
     "checkTitle": "One quick check first",
     "close": "Close preview",
-    "closed": "Original files cannot be opened or downloaded right now. This is temporary. The rest of the site is open.",
+    "closed": "Original files cannot be opened or downloaded right now. This is temporary.",
     "closedTitle": "Documents are closed for the moment",
     "currentPage": "Current page",
     "defaultTitle": "Document preview",
