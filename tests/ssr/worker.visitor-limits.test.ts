@@ -794,6 +794,8 @@ describe('the pass for the API', () => {
   it('is off without the shared secret, and closed when the counter is broken', async () => {
     expect((await ask(makeEnv(KEYS).env, 'checked')).status).toBe(404);
     expect((await ask(makeEnv({ ...ON, VISITOR_COUNTER: undefined }).env, 'checked')).status).toBe(503);
+    const silent = { idFromName: (name: string) => name, get: () => ({ open: () => new Promise(() => {}) }) };
+    expect((await ask(makeEnv({ ...ON, VISITOR_COUNTER: silent }).env, 'checked')).status).toBe(503);
   });
 });
 

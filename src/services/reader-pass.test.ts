@@ -23,6 +23,23 @@ it("asks once for a pass and reuses it", async () => {
   expect(mock).toHaveBeenCalledTimes(1);
 });
 
+it("renews by its own timer, whatever the device's clock says", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const mock = answer(`${"a".repeat(32)}.1.${"b".repeat(64)}`);
+    const { readerPass } = await import("./reader-pass");
+    expect(await readerPass()).not.toBeNull();
+    vi.setSystemTime(Date.now() + 27 * 60_000);
+    await readerPass();
+    expect(mock).toHaveBeenCalledTimes(1);
+    vi.setSystemTime(Date.now() + 2 * 60_000);
+    await readerPass();
+    expect(mock).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("takes nothing but a pass, such as the dev server's index page", async () => {
   answer("<!doctype html>");
   expect(await (await import("./reader-pass")).readerPass()).toBeNull();

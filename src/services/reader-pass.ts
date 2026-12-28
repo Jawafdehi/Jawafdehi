@@ -3,7 +3,9 @@
 // (worker/visitor-limits.ts, handleReaderPass). Loaded only when an API call goes
 // out without a sign-in, so it stays out of the first-load bundle.
 
-const PASS = /^[0-9a-f]{32}\.(\d+)\.[0-9a-f]{64}$/;
+const PASS = /^[0-9a-f]{32}\.\d+\.[0-9a-f]{64}$/;
+/** A pass lives 30 minutes. Timed from its arrival: the device's clock may be wrong. */
+const RENEW_AFTER_MS = 28 * 60_000;
 /** Pages whose records need the check. A refused call elsewhere never moves the reader:
  *  accountability cases open without a check. */
 const CHECKED_PAGES = /^\/(courtcase|entity|material|series|search)(\/|$)/;
@@ -15,11 +17,10 @@ async function load() {
   // Not again for a minute when there is none; a page load after the check starts afresh.
   renewAt = Date.now() + 60_000;
   try {
-    const response = await fetch("/reader-pass", { cache: "no-store" });
+    const response = await fetch("/reader-pass", { cache: "no-store", signal: AbortSignal.timeout(5000) });
     const text = response.ok ? await response.text() : "";
-    const expires = Number(PASS.exec(text)?.[1]) * 1000;
-    if (expires > Date.now()) {
-      renewAt = Math.max(renewAt, expires - 120_000);
+    if (PASS.test(text)) {
+      renewAt = Date.now() + RENEW_AFTER_MS;
       return { pass: text, checkNeeded: false };
     }
     return { pass: null, checkNeeded: response.status === 403 };

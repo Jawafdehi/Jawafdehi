@@ -441,15 +441,23 @@ export async function handleReaderPass(request: Request, env: VisitorLimitsEnv):
   if (pass?.level !== 'checked' && pass?.level !== 'member') return refuse(403);
   if (pass.level === 'checked') {
     // Or solving the check again with a new cookie would buy a new allowance each time.
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const visitor = visitorKey(request.headers.get('CF-Connecting-IP'));
       if (!visitor) throw new Error('no visitor address');
       const counter = env.VISITOR_COUNTER!.get(env.VISITOR_COUNTER!.idFromName(`passes:${visitor}`));
-      const { over } = await counter.open(pass.id, documentLimit(env.VISITOR_READER_PASSES_ADDRESS), true);
+      const { over } = await Promise.race([
+        counter.open(pass.id, documentLimit(env.VISITOR_READER_PASSES_ADDRESS), true),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('counter timed out')), COUNTER_TIMEOUT_MS);
+        }),
+      ]);
       if (over) return refuse(429);
     } catch (err) {
       console.warn('[visitor-limits] no reader pass', String((err as Error)?.message ?? err));
       return refuse(503);
+    } finally {
+      clearTimeout(timer);
     }
   }
   const body = `${pass.id}.${Math.floor(Date.now() / 1000) + READER_PASS_SECONDS}`;
