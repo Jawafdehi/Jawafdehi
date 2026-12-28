@@ -341,7 +341,35 @@ function attachmentHeader(targetUrl: URL): string {
 /** The types the viewer shows. Every other file is a download. */
 const INLINE_DOCUMENT = /^(application\/pdf|text\/markdown|text\/plain)\s*(;|$)/i;
 
-async function handleDocumentPreview(request: Request): Promise<Response> {
+const DOCUMENT_LOG_TIMEOUT_MS = 5000;
+
+/**
+ * Tells the API that a file was sent (its read_audit/documents.py). After the
+ * answer has started, so the reader never waits for it, and a failure costs the
+ * record, not the file. The log line here carries no details of the reader.
+ */
+async function reportDocumentOpened(request: Request, env: WorkerEnv, file: { url: string; download: boolean; bytes: number | null }) {
+  try {
+    const secret = env.EDGE_SSR_API_SECRET?.trim();
+    if (!secret) throw new Error('no secret configured');
+    const res = await fetch(`${JDS_API_BASE}/internal/document-opened/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Jawafdehi-Edge-Secret': secret },
+      body: JSON.stringify({
+        ...file,
+        client_ip: request.headers.get('CF-Connecting-IP'),
+        country: request.headers.get('CF-IPCountry') ?? '',
+        user_agent: (request.headers.get('User-Agent') ?? '').slice(0, 1000),
+      }),
+      signal: AbortSignal.timeout(DOCUMENT_LOG_TIMEOUT_MS),
+    });
+    if (!res.ok) throw new Error(`API answered ${res.status}`);
+  } catch (err) {
+    console.error('[document-log] not recorded:', String((err as Error)?.message ?? err));
+  }
+}
+
+async function handleDocumentPreview(request: Request, env: WorkerEnv, ctx?: WorkerContext): Promise<Response> {
   const url = new URL(request.url);
   const target = url.searchParams.get('url');
 
@@ -391,8 +419,16 @@ async function handleDocumentPreview(request: Request): Promise<Response> {
   const contentLength = upstream.headers.get('Content-Length');
   if (contentLength) headers.set('Content-Length', contentLength);
 
-  if (!inline || url.searchParams.get('download') === '1') {
-    headers.set('Content-Disposition', attachmentHeader(targetUrl));
+  const download = !inline || url.searchParams.get('download') === '1';
+  if (download) headers.set('Content-Disposition', attachmentHeader(targetUrl));
+
+  if (request.method === 'GET') {
+    const report = reportDocumentOpened(request, env, {
+      url: targetUrl.toString(),
+      download,
+      bytes: contentLength ? Number(contentLength) : null,
+    });
+    ctx?.waitUntil?.(report);
   }
 
   return new Response(upstream.body, {
@@ -1589,7 +1625,7 @@ export default {
           headers: { Location: `/document-viewer?${url.searchParams}`, 'Cache-Control': 'no-store', 'X-Robots-Tag': ORIGINAL_DOCUMENT_ROBOTS },
         });
       }
-      return handleDocumentPreview(request);
+      return handleDocumentPreview(request, env, ctx);
     }
 
     // Author share cards. Matched here, ahead of the assets binding, because the

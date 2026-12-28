@@ -126,3 +126,53 @@ describe('/document-preview', () => {
     expect(res.status).toBe(403);
   });
 });
+
+describe('the record of an opened document', () => {
+  const READER = { 'CF-Connecting-IP': '203.0.113.9', 'CF-IPCountry': 'NP', 'User-Agent': 'Mozilla/5.0', Cookie: 'a=secret', Authorization: 'Bearer t' };
+
+  async function openFile({ method = 'GET', status = 200, api = async () => new Response(null, { status: 204 }), secret = 's3cret' } = {}) {
+    const calls: [string, RequestInit][] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
+      if (!url.includes('/internal/document-opened/')) return new Response('%PDF', { status, headers: { 'content-type': 'application/pdf', 'content-length': '4' } });
+      calls.push([url, init]);
+      return api();
+    }));
+    const waiting: Promise<unknown>[] = [];
+    const res = await worker.fetch(
+      new Request(`https://jawafdehi.org/document-preview?url=${encodeURIComponent(ORIGINAL)}`, { method, headers: READER }),
+      { ...makeEnv(), EDGE_SSR_API_SECRET: secret },
+      { waitUntil: (p: Promise<unknown>) => void waiting.push(p) },
+    );
+    await Promise.all(waiting);
+    return { res, calls };
+  }
+
+  it('reports one file sent, without cookies or tokens', async () => {
+    const { calls } = await openFile();
+    expect(calls).toHaveLength(1);
+    const [url, init] = calls[0];
+    expect(url).toBe('https://api.jawafdehi.org/api/internal/document-opened/');
+    expect(init.headers).toEqual({ 'Content-Type': 'application/json', 'X-Jawafdehi-Edge-Secret': 's3cret' });
+    expect(JSON.parse(String(init.body))).toEqual({
+      url: ORIGINAL, download: false, bytes: 4, client_ip: '203.0.113.9', country: 'NP', user_agent: 'Mozilla/5.0',
+    });
+  });
+
+  it.each([{ method: 'HEAD' }, { status: 404 }])('reports nothing when no file was sent (%o)', async (how) => {
+    expect((await openFile(how)).calls).toHaveLength(0);
+  });
+
+  it.each([
+    { api: async () => new Response(null, { status: 503 }) },
+    { api: async () => { throw new Error('down'); } },
+    { secret: '' },
+  ])('still sends the file when it cannot be recorded, and says so without details', async (how) => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { res } = await openFile(how as Parameters<typeof openFile>[0]);
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe('%PDF');
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(log.mock.calls.join(' ')).not.toMatch(/203\.0|1235\.pdf|s3cret/);
+    log.mockRestore();
+  });
+});
