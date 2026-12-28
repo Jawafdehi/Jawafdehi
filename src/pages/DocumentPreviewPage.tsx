@@ -12,6 +12,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import { TranscriptReader } from "@/components/materials/TranscriptReader";
+import { ORIGINAL_DOCUMENT_REL } from "@/lib/original-document";
 import { getDocumentProxyUrl, isOurDocument } from "@/utils/document-preview-url";
 
 /**
@@ -33,17 +34,17 @@ function positiveParam(raw: string | null): number | undefined {
  */
 function OpenFile({ url }: Readonly<{ url: string }>) {
   const { t } = useTranslation();
-  const [closed, setClosed] = useState(false);
+  const [state, setState] = useState<"asking" | "closed" | "open">("asking");
 
   useEffect(() => {
     let current = true;
-    setClosed(false);
+    setState("asking");
     fetch(getDocumentProxyUrl(url), { method: "HEAD" })
       .then((response) => response.status === 403, () => false)
       .then((refused) => {
         if (!current) return;
-        if (refused) setClosed(true);
-        else window.location.replace(url);
+        setState(refused ? "closed" : "open");
+        if (!refused) window.location.replace(url);
       });
     return () => {
       current = false;
@@ -54,8 +55,13 @@ function OpenFile({ url }: Readonly<{ url: string }>) {
     <div className="flex min-h-screen flex-col bg-background">
       <Navbar />
       <main id="main-content" className="layout-container flex flex-1 flex-col">
-        {closed ? (
+        {state === "closed" ? (
           <DocumentNotice />
+        ) : state === "open" ? (
+          // A download leaves this page where it is, so it can't go on saying "loading".
+          <a href={url} rel={ORIGINAL_DOCUMENT_REL} className="m-auto inline-flex min-h-11 items-center py-16 text-primary underline underline-offset-4">
+            {t("documentPreview.download")}
+          </a>
         ) : (
           <p role="status" className="m-auto py-16 text-muted-foreground">
             {t("documentPreview.loading")}

@@ -86,6 +86,9 @@ describe("a plain file link", () => {
     answer(200);
     const replace = open(`${FILE}.docx`);
     await waitFor(() => expect(replace).toHaveBeenCalledWith(`${FILE}.docx`));
+    // The browser downloads it and stays here: a link, not an endless "loading".
+    expect(screen.getByRole("link").getAttribute("href")).toBe(`${FILE}.docx`);
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("never follows a link to another site", async () => {
