@@ -1,5 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
 
+import { useRecordQuery } from "@/hooks/useRecordQuery";
 import { getSeries } from "@/services/series-api";
 
 /**
@@ -19,7 +19,7 @@ export function seriesQuery(slug: string) {
  * banner passes the slug only once the case says it belongs to a series.
  */
 export function useSeries(slug: string | null | undefined) {
-  return useQuery({
+  return useRecordQuery({
     ...seriesQuery(slug ?? ""),
     enabled: Boolean(slug),
     retry: false,

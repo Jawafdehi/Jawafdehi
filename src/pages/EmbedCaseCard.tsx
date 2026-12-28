@@ -1,7 +1,7 @@
 import { useParams, Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Helmet } from "react-helmet-async";
-import { useQuery } from "@tanstack/react-query";
+import { useRecordQuery } from "@/hooks/useRecordQuery";
 import { getCaseById } from "@/services/jds-api";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Calendar, ExternalLink, MapPin, User } from "@/components/icons";
@@ -44,7 +44,7 @@ const EmbedCaseCard = () => {
     data: caseData,
     isLoading,
     isError,
-  } = useQuery({
+  } = useRecordQuery({
     queryKey: ["case", id],
     queryFn: () => getCaseById(id!),
     staleTime: 5 * 60 * 1000,
