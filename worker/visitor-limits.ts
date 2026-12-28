@@ -35,7 +35,7 @@ export interface VisitorLimitsEnv {
   VISITOR_LIMIT_CHECKED?: string;
   VISITOR_LIMIT_CHECKED_ADDRESS?: string;
   VISITOR_LIMIT_SIGNED_IN?: string;
-  /** Different documents (original files and material pages) a day. */
+  /** Different original files a day. */
   VISITOR_DOCUMENTS?: string;
   VISITOR_DOCUMENTS_SIGNED_IN?: string;
   /** For everyone on one address who is not signed in; "0" = no such limit. */
@@ -496,14 +496,11 @@ export async function limitVisitor(request: Request, env: VisitorLimitsEnv, type
     const visitor = visitorKey(address);
     if (!address || !visitor || !env.VISITOR_COUNTER) throw new Error('no visitor address or no counter binding');
     const id = pass?.id ?? (page.siteKey ? randomHex(16) : null);
-    // ponytail: a material page and its PDF count as two documents; making them
-    // one needs the API to say which record a file belongs to.
-    const target =
-      type === 'document' ? url.searchParams.get('url') : type === 'material' ? url.pathname.replace(/\/+$/, '') : null;
+    const target = type === 'document' ? url.searchParams.get('url') : null;
     const file = target && {
       // A one-way code: the counter must not know which document it was.
       code: (await hmac(secret || 'no key yet', `visitor-file:v1:${target}`)).slice(0, 16),
-      text: type === 'material' || /\.(md|txt)$/i.test(target.split(/[?#]/)[0]),
+      text: /\.(md|txt)$/i.test(target.split(/[?#]/)[0]),
     };
     const { over, retryAfter, documents, signInHelps, checkHelps, left, limit, giveBack } = await Promise.race([
       count(env, visitor, pass, id, type, file || null),

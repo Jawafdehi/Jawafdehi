@@ -492,16 +492,16 @@ describe('original files', () => {
     expect(numbers(await visit(makeEnv().env, { url: 'https://jawafdehi.org/documents-left' }))).toEqual([null, null, null]);
   });
 
-  it('counts material pages as documents, but as pages for a signed-in reader', async () => {
+  it('counts material pages as pages, not as documents', async () => {
     const { env } = makeEnv({ ...KEYS, VISITOR_DOCUMENTS: '2', VISITOR_DOCUMENTS_SIGNED_IN: '1' });
     const material = (n: number) => `https://jawafdehi.org/material/ciaa/report/${n}`;
     const headers = { Cookie: await signPass(SECRET, { level: 'checked', id: 'a'.repeat(32) }, START) };
     expect((await visit(env, { url: material(1), headers })).status).toBe(200);
     expect((await visit(env, { url: `${material(1)}?tab=text`, headers })).status).toBe(200);
     expect((await visit(env, { url: doc('1.pdf'), headers })).status).toBe(200);
-    const refused = await visit(env, { url: material(2), headers });
-    expect(refused.status).toBe(429);
-    expect(await refused.text()).toContain("You've opened today's 2 documents");
+    expect((await visit(env, { url: doc('2.pdf'), headers })).status).toBe(200);
+    expect((await visit(env, { url: doc('3.pdf'), headers })).status).toBe(429);
+    expect((await visit(env, { url: material(2), headers })).status).toBe(200);
     // Pages of other types stay open.
     expect((await visit(env, { headers })).status).toBe(200);
     for (const n of [1, 2, 3]) {
