@@ -6,17 +6,17 @@ import { documentsLeftOf, type DocumentsLeft } from "@/utils/document-preview-ur
 import { localiseNumber } from "@/utils/number";
 
 /** A full page load, not a router link: the Worker answers /sign-in. */
-function SignIn({ className }: Readonly<{ className: string }>) {
+function SignIn({ className, returnUrl }: Readonly<{ className: string; returnUrl: string }>) {
   const { t } = useTranslation();
   return (
-    <a href={`/sign-in?next=${encodeURIComponent(window.location.pathname + window.location.search)}`} className={className}>
+    <a href={`/sign-in?next=${encodeURIComponent(returnUrl)}`} className={className}>
       {t("documentPreview.signInShort")}
     </a>
   );
 }
 
-/** The thin line above an open document. */
-export function DocumentsLeftBar({ value }: Readonly<{ value: DocumentsLeft }>) {
+/** The thin line above an open document. Signing in comes back to that document, `returnUrl`. */
+export function DocumentsLeftBar({ value, returnUrl }: Readonly<{ value: DocumentsLeft; returnUrl: string }>) {
   const { t, i18n } = useTranslation();
   const { left, signedIn } = value;
   return (
@@ -26,7 +26,7 @@ export function DocumentsLeftBar({ value }: Readonly<{ value: DocumentsLeft }>) 
           ? t("documentPreview.leftLast")
           : t(`documentPreview.${signedIn ? "leftPdfs" : "left"}`, { count: left, n: localiseNumber(String(left), i18n.language) })}
       </span>
-      {signedIn ? null : <SignIn className="inline-flex min-h-11 items-center underline underline-offset-4" />}
+      {signedIn ? null : <SignIn returnUrl={returnUrl} className="inline-flex min-h-11 items-center underline underline-offset-4" />}
     </div>
   );
 }
@@ -54,7 +54,7 @@ export function DocumentsLeftNote() {
   return (
     <p className="mt-3 text-base leading-7 text-muted-foreground">
       {t("documentPreview.leftNote", { n: digits(value.limit), left: digits(value.left) })}{" "}
-      <SignIn className="inline-flex min-h-11 items-center text-primary underline underline-offset-4" />
+      <SignIn returnUrl={window.location.pathname + window.location.search} className="inline-flex min-h-11 items-center text-primary underline underline-offset-4" />
     </p>
   );
 }

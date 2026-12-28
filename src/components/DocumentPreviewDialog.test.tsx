@@ -112,7 +112,7 @@ describe("how many documents are left", () => {
       const { unmount } = view(type);
       const bar = await screen.findByRole("status");
       expect(bar.querySelector("span")!.textContent).toBe(text);
-      expect(Boolean(bar.querySelector("a"))).toBe(!signedIn);
+      expect(bar.querySelector("a")?.getAttribute("href")).toBe(signedIn ? undefined : `/sign-in?next=${encodeURIComponent(viewer(type))}`);
       unmount();
     }
   });
