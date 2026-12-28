@@ -2,10 +2,8 @@
 // Limits on record pages and original files, and the human check (Cloudflare
 // Turnstile) and sign-in that raise them.
 //
-// On 22 Dec 2026 three rented computers posing as desktop Chrome copied 24,330
-// pages; on 28 Dec two more took 27,600, then moved to home addresses in some 50
-// countries with a few pages from each. The API limits each address, but the
-// Worker calls it with its own allowance, so the website had no limit at all.
+// Records are public to read; these limits keep automated bulk copying from
+// overloading the site.
 //
 // Visitors are counted by BROWSER, with a signed cookie, because many people in
 // Nepal share one mobile address:
@@ -29,7 +27,7 @@ import { limitPage, type Notice } from './limit-page';
 export interface VisitorLimitsEnv {
   /** "on" turns the limits on; anything else is off. */
   VISITOR_LIMITS?: string;
-  /** Pages a minute/hour/day, e.g. "20/50/200". What each one means: wrangler.toml. */
+  /** Pages a minute/hour/day, e.g. "20/100/500". What each one means: wrangler.toml. */
   VISITOR_LIMIT_NO_COOKIE?: string;
   VISITOR_LIMIT_NEW?: string;
   VISITOR_LIMIT_NEW_ADDRESS?: string;
@@ -142,7 +140,7 @@ export function visitorKey(address: string | null): string | null {
 //     confirmed to be filled in on a Free zone, so DuckDuckBot, Slack and Discord, which have
 //     no other proof, may be limited like anyone else.
 //  2. The company's own network. Google (15169) and Microsoft (8075) must never
-//     be added: their cloud customers share them, the 22 December copier included.
+//     be added: their cloud customers share them.
 //  3. Reverse DNS confirmed by forward DNS, the method Google, Bing and Apple
 //     document. Only looked up for a self-declared crawler that would be stopped.
 const NAMED_FETCHERS =
@@ -174,10 +172,13 @@ async function dns(name: string, type: 'PTR' | 'A' | 'AAAA'): Promise<string[]> 
   const res = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=${type}`, {
     headers: { Accept: 'application/dns-json' },
     signal: AbortSignal.timeout(2000),
-    cf: { cacheEverything: true, cacheTtl: 3600 },
+    // Short, because a failed lookup is kept as long as a good one.
+    cf: { cacheEverything: true, cacheTtl: 60 },
   } as RequestInit);
   if (!res.ok) throw new Error(`DNS answered ${res.status}`);
-  const { Answer } = (await res.json()) as { Answer?: Array<{ data: string }> };
+  const { Status = 0, Answer } = (await res.json()) as { Status?: number; Answer?: Array<{ data: string }> };
+  // A failed lookup also arrives as HTTP 200. Only 0 (found) and 3 (no such name) are answers.
+  if (Status !== 0 && Status !== 3) throw new Error(`DNS status ${Status}`);
   return (Answer ?? []).map(({ data }) => data.replace(/\.$/, '').toLowerCase());
 }
 
@@ -290,6 +291,8 @@ interface Counted extends Verdict {
   limit?: number;
   /** Signing in would let the visitor go on at once. */
   signInHelps?: boolean;
+  /** False when the visitor would be refused again right after the check. */
+  checkHelps?: boolean;
   /** Uncount the file this request was the first to open. */
   giveBack?: () => Promise<void>;
 }
@@ -336,16 +339,18 @@ async function count(
   }
 
   // Every counter this page goes through, the most useful refusal first.
-  const checks: Array<{ name: string; limits: Limits; signInHelps?: (over: Window) => boolean }> = [];
+  const checks: Array<{ name: string; limits: Limits; signInHelps?: boolean; checkHelps?: (over: Window) => boolean }> = [];
   if (id && !pass) {
     // Only this one: a page view without the cookie creates no counter of its own.
     checks.push({ name: `no-cookie:${visitor}`, limits: limitsFrom(env.VISITOR_LIMIT_NO_COOKIE) });
   } else {
     const cap = hourlyCap(env, type);
-    if (cap) checks.push({ name: `${own}:${type}`, limits: { minute: Infinity, hour: cap, day: Infinity } });
-    const signedIn = limitsFrom(env.VISITOR_LIMIT_SIGNED_IN);
+    if (cap) {
+      const limits = { minute: Infinity, hour: cap, day: Infinity };
+      checks.push({ name: `${own}:${type}`, limits, checkHelps: () => false });
+    }
     if (member) {
-      checks.push({ name: own, limits: signedIn });
+      checks.push({ name: own, limits: limitsFrom(env.VISITOR_LIMIT_SIGNED_IN) });
     } else if (pass?.level === 'few') {
       checks.push({ name: `few:${visitor}`, limits: limitsFrom(env.VISITOR_LIMIT_WITHOUT_CHECK) });
     } else {
@@ -353,13 +358,16 @@ async function count(
       // Without the keys there is no cookie and no check: neighbours on a shared
       // address then get its whole ceiling, not one browser's share.
       const unchecked = id ? env.VISITOR_LIMIT_NEW : env.VISITOR_LIMIT_NEW_ADDRESS;
-      const limits = limitsFrom(checked ? env.VISITOR_LIMIT_CHECKED : unchecked);
-      checks.push({ name: own, limits, signInHelps: (over) => signedIn[over] > limits[over] });
+      const afterCheck = limitsFrom(env.VISITOR_LIMIT_CHECKED);
+      const limits = checked ? afterCheck : limitsFrom(unchecked);
+      // The check keeps the browser's count, so it helps only where its limit is
+      // higher. An account has a count of its own.
+      checks.push({ name: own, limits, signInHelps: true, checkHelps: (over) => afterCheck[over] > limits[over] });
       if (pass) {
         checks.push({
           name: `${pass.level}-address:${visitor}`,
           limits: limitsFrom(checked ? env.VISITOR_LIMIT_CHECKED_ADDRESS : env.VISITOR_LIMIT_NEW_ADDRESS),
-          signInHelps: () => true,
+          signInHelps: true,
         });
       }
     }
@@ -372,7 +380,8 @@ async function count(
     const refused = verdicts.findIndex(({ over }) => over);
     if (refused >= 0) {
       const verdict = verdicts[refused];
-      return { ...verdict, signInHelps: checks[refused].signInHelps?.(verdict.over!) };
+      const { signInHelps, checkHelps } = checks[refused];
+      return { ...verdict, signInHelps, checkHelps: checkHelps?.(verdict.over!) };
     }
   }
   if (!files.length) return { over: null, retryAfter: 0 };
@@ -498,6 +507,11 @@ function forViewer(res: Response, env: VisitorLimitsEnv, type: PageType, why: st
 
 /** Count this page view. Returns the page to send instead, or null to serve it. */
 export async function limitVisitor(request: Request, env: VisitorLimitsEnv, type: PageType): Promise<Response | null> {
+  if (type === 'document' && !(isOn(env) && siteKey(env))) {
+    // Nobody could be counted. No X-Visitor-Limit: the viewer says that documents are closed.
+    const text = 'कागजातहरू अहिलेका लागि बन्द छन्।\nDocuments are closed for the moment.';
+    return new Response(text, { status: 403, headers: { ...NO_STORE, 'Content-Type': 'text/plain; charset=utf-8' } });
+  }
   if (!isOn(env)) return null;
   if (request.method !== 'GET' && request.method !== 'HEAD') return null;
   const userAgent = request.headers.get('User-Agent') ?? '';
@@ -511,11 +525,6 @@ export async function limitVisitor(request: Request, env: VisitorLimitsEnv, type
   const pass = secret ? await readPass(secret, request.headers.get('Cookie'), Date.now()) : null;
   const url = new URL(request.url);
   const page = { siteKey: siteKey(env), signIn: Boolean(secret), next: url.pathname + url.search };
-  if (type === 'document' && !page.siteKey) {
-    // Nobody could be counted. No X-Visitor-Limit: the viewer says that documents are closed.
-    const text = 'कागजातहरू अहिलेका लागि बन्द छन्।\nDocuments are closed for the moment.';
-    return new Response(text, { status: 403, headers: { ...NO_STORE, 'Content-Type': 'text/plain; charset=utf-8' } });
-  }
   const mayCheck = !pass || pass.level === 'new' || pass.level === 'few';
 
   // Ahead of the counter and outside its try, so a broken counter opens nothing.
@@ -540,7 +549,7 @@ export async function limitVisitor(request: Request, env: VisitorLimitsEnv, type
       code: (await hmac(secret || 'no key yet', `visitor-file:v1:${target}`)).slice(0, 16),
       text: type === 'material' || /\.(md|txt)$/i.test(target.split(/[?#]/)[0]),
     };
-    const { over, retryAfter, documents, signInHelps, left, limit, giveBack } = await Promise.race([
+    const { over, retryAfter, documents, signInHelps, checkHelps, left, limit, giveBack } = await Promise.race([
       count(env, visitor, pass, id, type, file || null),
       new Promise<never>((_, reject) => {
         // A file is refused when this fails, so it gets longer.
@@ -564,7 +573,7 @@ export async function limitVisitor(request: Request, env: VisitorLimitsEnv, type
     // The level, window and page type only: no address or account in the logs.
     console.warn('[visitor-limits] over the limit', pass?.level ?? 'no cookie', over, type);
 
-    const screen = documents ? (member ? 'stop' : documents) : mayCheck && page.siteKey ? 'check' : 'stop';
+    const screen = documents ? (member ? 'stop' : documents) : mayCheck && page.siteKey && checkHelps !== false ? 'check' : 'stop';
     const res = limitPage({
       ...page,
       signIn: page.signIn && !member && (screen !== 'stop' || Boolean(signInHelps)),

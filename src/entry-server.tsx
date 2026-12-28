@@ -246,7 +246,7 @@ async function prefetch(
   // times in a single build. At that volume a 10s timeout stops being a
   // hypothetical: one case timed out on the first full build that rendered them
   // all. Retrying a timeout is cheap next to re-running a 3-minute deploy.
-  // A crawlable search listing: the UNFILTERED listing of one record type, one
+  // A crawlable search listing: the UNFILTERED listing of cases, one
   // page at a time — the only /search URLs the edge renders
   // (lib/crawlable-listing.ts). Their results are the archive's crawl path, so
   // they must be in the HTML, not fetched after hydration. The params come from

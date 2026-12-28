@@ -246,6 +246,12 @@ describe('search engines and link previews', () => {
     // A lookup the caller can stall must not let them through.
     vi.stubGlobal('fetch', async () => Promise.reject(new Error('timed out')));
     expect(await isSearchCrawler(GOOGLEBOT, '2001:db8::1')).toBeNull();
+    // DNS over HTTPS reports a failed lookup (2, SERVFAIL) as HTTP 200; 3 means no such name.
+    vi.stubGlobal('fetch', async () => Response.json({ Status: 2 }));
+    expect(await isSearchCrawler(GOOGLEBOT, '2001:db8::1')).toBeNull();
+    vi.stubGlobal('fetch', async () => Response.json({ Status: 3 }));
+    expect(await isSearchCrawler(GOOGLEBOT, '2001:db8::1')).toBe(false);
+    vi.stubGlobal('fetch', async () => Promise.reject(new Error('timed out')));
     // It is told to come back, not given the check page with its noindex.
     const { env } = makeEnv({ ...KEYS, VISITOR_LIMIT_NO_COOKIE: '1/9/9', VISITOR_CHECK_FIRST: 'courtcase' });
     const headers = { 'User-Agent': GOOGLEBOT };
@@ -408,6 +414,16 @@ describe('original files', () => {
     expect(seen).toEqual([200, 200, 200, 200, 200, 429]);
   });
 
+  it('stays closed when the limits are switched off, while pages open', async () => {
+    for (const value of ['off', undefined]) {
+      const { env } = makeEnv({ ...KEYS, VISITOR_LIMITS: value });
+      const closed = await visit(env, { url: doc('1.pdf') });
+      expect([closed.status, closed.headers.get('X-Visitor-Limit')]).toEqual([403, null]);
+      expect((await visit(env)).status).toBe(200);
+    }
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('stays closed without the keys, and when the counter is broken', async () => {
     const closed = await visit(makeEnv().env, { url: doc('1.pdf') });
     // Without the header the viewer says that documents are closed.
@@ -430,7 +446,12 @@ describe('original files', () => {
     const refused = await open('d', '3.pdf');
     expect([refused.status, refused.headers.get('X-Visitor-Limit')]).toEqual([429, 'address']);
     const html = await refused.text();
-    expect(html).toContain('Many documents were opened from this connection today');
+    expect(html).toContain('Daily document limit reached. Sign in to open more.');
+    expect(html).toContain('आजको कागजात सीमा पुग्यो। थप हेर्न साइन इन गर्नुहोस्।');
+    // The count is the connection's, and the line below does not repeat the title.
+    expect(html).toContain('This limit is shared by everyone on your internet connection.');
+    expect(html).toContain('यो सीमा तपाईंको इन्टरनेट जडान चलाउने सबैका लागि साझा हो।');
+    expect(html).not.toContain('Google');
     expect(html).toContain('href="/sign-in?next=');
     expect((await open('a', '1.pdf')).status).toBe(200);
     expect((await open('e', '3.pdf', 'member')).status).toBe(200);
@@ -578,6 +599,23 @@ describe('the human check', () => {
     expect(over).toContain('href="/sign-in');
   });
 
+  it('offers the check only where it helps, and sign-in where it does not', async () => {
+    // As in wrangler.toml: the check raises the minute, not the hour.
+    const { env } = makeEnv({ ...KEYS, VISITOR_LIMIT_NEW: '1/2/9', VISITOR_LIMIT_CHECKED: '2/2/9' });
+    const headers = { Cookie: cookieOf(await visit(env)) };
+    const screen = async () => (await visit(env, { headers })).text();
+    expect((await visit(env, { headers })).status).toBe(200);
+    expect(await screen()).toContain('id="check"');
+    vi.setSystemTime(START + 60_000);
+    expect((await visit(env, { headers })).status).toBe(200);
+    vi.setSystemTime(START + 120_000);
+    const hour = await screen();
+    expect(hour).not.toContain('id="check"');
+    expect(hour).toContain('href="/sign-in');
+    // An account has a count of its own, so that does open the page.
+    expect((await visit(env, { headers: { Cookie: await memberCookie() } })).status).toBe(200);
+  });
+
   it('caps an address that keeps solving checks with new cookies', async () => {
     accept();
     const { env } = makeEnv({ ...LIMITS, VISITOR_LIMIT_CHECKED_ADDRESS: '3/9/9' });
@@ -696,7 +734,7 @@ describe('the check before the first page', () => {
     expect(await statuses(env, 3, { url: COURT_CASE, headers })).toEqual([200, 200, 429]);
     const html = await (await visit(env, { url: COURT_CASE, headers })).text();
     expect(html).toContain('<b class="time">1 hour</b>');
-    // Neither would open another court case.
+    // The check would not open another. Signing in would, but the page does not offer it.
     expect(html).not.toContain('id="check"');
     expect(html).not.toContain('href="/sign-in');
     expect((await visit(env, { headers })).status).toBe(200);

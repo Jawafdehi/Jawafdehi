@@ -131,7 +131,7 @@ export function limitPage(options: LimitPageOptions): Response {
       `आजका ${nepaliDigits(documents)} कागजात हेरिसक्नुभयो`,
       `You've opened today's ${documents} document${documents === 1 ? '' : 's'}`,
     ],
-    address: ['यो इन्टरनेटबाट आज धेरै कागजात खुले', 'Many documents were opened from this connection today'],
+    address: ['आजको कागजात सीमा पुग्यो। थप हेर्न साइन इन गर्नुहोस्।', 'Daily document limit reached. Sign in to open more.'],
     stop: ['अहिलेको सीमा पुग्यो', "You've reached the limit for now"],
   }[screen];
 
@@ -160,8 +160,7 @@ export function limitPage(options: LimitPageOptions): Response {
     : `<form method="post" action="/human-check">${nextField}<button class="b" name="without-check" value="1">${both('जाँचबिना अगाडि बढ्नुहोस्', 'Continue without the check')}</button></form>`;
   const few = first ? ['', ''] : [' जाँचबिना एक घण्टामा केही पृष्ठ मात्र खुल्छन्।', ' Without it, only a few pages open each hour.'];
 
-  const signInButton = `<p>${both('थप कागजात हेर्न साइन इन गर्नुहोस्। Google खाता भए पुग्छ।', 'Sign in to open more. A Google account is enough.')}</p>
-<a class="b sign-in" href="${signInHref}">${both('साइन इन गर्नुहोस्', 'Sign in')}</a>`;
+  const signInButton = `<a class="b sign-in" href="${signInHref}">${both('साइन इन गर्नुहोस्', 'Sign in')}</a>`;
 
   const body = {
     check: () => `<p>${both(
@@ -174,8 +173,13 @@ export function limitPage(options: LimitPageOptions): Response {
 <p id="no-cookies" class="notice" hidden>${both('यो पृष्ठ खोल्न ब्राउजरमा कुकी चलाउन दिनुहोस्।', 'Please allow cookies in your browser to open this page.')}</p>
 <noscript><p class="notice">${both(`जाँचका लागि JavaScript चाहिन्छ।${few[0]}`, `The check needs JavaScript.${few[1]}`)}</p>${onward}</noscript>
 ${retry}`,
-    address: () => signInButton,
-    documents: () => `${signInButton}
+    address: () => `<p>${both(
+      'यो सीमा तपाईंको इन्टरनेट जडान चलाउने सबैका लागि साझा हो।',
+      'This limit is shared by everyone on your internet connection.',
+    )}</p>
+${signInButton}`,
+    documents: () => `<p>${both('थप कागजात हेर्न साइन इन गर्नुहोस्। Google खाता भए पुग्छ।', 'Sign in to open more. A Google account is enough.')}</p>
+${signInButton}
 <p class="s">${both(
       `साइन इन नगरे भोलि फेरि ${nepaliDigits(documents)} वटा हेर्न सकिन्छ।`,
       `Without signing in, you can open ${documents} more tomorrow.`,
