@@ -102,30 +102,16 @@ describe("SSR of a crawlable listing", () => {
     expect(keys).toContain("archive-search");
   });
 
-  it("renders an entity listing's records as links too", async () => {
-    // Entity cards query the record for their avatar only; the name and link
-    // render from the search hit, so an entity listing is walkable at the edge.
-    searchArchive.mockImplementation(async () => ({
-      ...response(1),
-      counts: { entity: 40 },
-      count: 40,
-      results: [
-        {
-          type: "entity",
-          id: "https://jawafdehi.org/entity/person/namuna-byakti",
-          source_app: "nes",
-          title: { ne: "नमुना व्यक्ति", en: "Namuna Byakti" },
-          snippet: { ne: null, en: null },
-          url: "/entity/person/namuna-byakti",
-          api_url: null,
-          matched_fields: [],
-          score: 1,
-          extra: { entity_type: "Person" },
-        },
-      ],
-    }));
-    const { html } = await render("/search/?type=entity", undefined, { edge: true });
-    expect(html).toMatch(/href="\/entity\/person\/namuna-byakti\/?"/);
+  it.each(["entity", "courtcase", "material"])("leaves the %s tab to the browser: no fetch, canonical to /search/", async (type) => {
+    for (const page of ["", "&page=2", "&page=400"]) {
+      const { html, helmetContext, prefetch } = await render(`/search/?type=${type}${page}`, undefined, { edge: true });
+      expect(prefetch.fulfilled).toEqual([]);
+      expect(html).not.toContain(`href="/search/?type=${type}&amp;page=`);
+      const helmet = (helmetContext as { helmet?: Record<string, { toString(): string }> }).helmet;
+      expect(helmet?.link?.toString() ?? "").toContain('rel="canonical" href="https://jawafdehi.org/search/"');
+      expect(/name="robots" content="noindex, follow"/.test(helmet?.meta?.toString() ?? "")).toBe(page !== "");
+    }
+    expect(searchArchive).not.toHaveBeenCalled();
   });
 
   it("names itself as canonical and stays indexable, so its links are followed", async () => {
@@ -140,10 +126,10 @@ describe("SSR of a crawlable listing", () => {
   });
 
   it("keeps page one's canonical free of ?page=1", async () => {
-    const { helmetContext } = await render("/search/?type=courtcase&page=1", undefined, { edge: true });
+    const { helmetContext } = await render("/search/?type=case&page=1", undefined, { edge: true });
     const helmet = (helmetContext as { helmet?: Record<string, { toString(): string }> }).helmet;
     expect(helmet?.link?.toString() ?? "").toContain(
-      'rel="canonical" href="https://jawafdehi.org/search/?type=courtcase"',
+      'rel="canonical" href="https://jawafdehi.org/search/?type=case"',
     );
   });
 

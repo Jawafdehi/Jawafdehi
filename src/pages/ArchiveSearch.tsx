@@ -214,7 +214,7 @@ export default function ArchiveSearch() {
   // /search is listed in sitemap.xml — which robots.txt would then contradict.
   // See the note at the bottom of public/robots.txt.
   const isFilteredResultSet = Boolean(params.q) || params.page > 1;
-  // The unfiltered listing of one record type is the archive's crawl path: the
+  // The unfiltered listing of cases is the archive's crawl path: the
   // edge renders it (lib/crawlable-listing.ts), and here its pager becomes real
   // links a crawler can follow. Any other view keeps button paging, per
   // PaginationControls' own rule — paging a filtered set by href would invite a

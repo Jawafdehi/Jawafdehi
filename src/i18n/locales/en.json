@@ -961,7 +961,8 @@
     }
   },
   "documentPreview": {
-    "addressTitle": "Many documents were opened from this connection today",
+    "address": "This limit is shared by everyone on your internet connection.",
+    "addressTitle": "Daily document limit reached. Sign in to open more.",
     "backToJawafdehi": "Back to Jawafdehi",
     "check": "Your document opens once the check is done.",
     "checkButton": "Go to the check",
