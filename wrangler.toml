@@ -102,7 +102,7 @@ VISITOR_CHECK_NETWORKS = "45102"
 VISITOR_HOURLY_CAPS = "courtcase=50"
 # Cloudflare Turnstile's public site key. Empty = no human check, a plain
 # 429 at the limit, and original files stay closed.
-TURNSTILE_SITE_KEY = ""
+TURNSTILE_SITE_KEY = "0x4AAAAAAHGJrZpVLQLR38lc"
 # Secrets, set with `wrangler secret put` (never committed):
 #   EDGE_API_CLIENT_ID, EDGE_API_CLIENT_SECRET  sa-prerender client credentials
 #                                               (optional; anonymous without)

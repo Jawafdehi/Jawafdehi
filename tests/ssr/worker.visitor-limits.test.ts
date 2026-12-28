@@ -444,7 +444,11 @@ describe('original files', () => {
     const refused = await open('d', '3.pdf');
     expect([refused.status, refused.headers.get('X-Visitor-Limit')]).toEqual([429, 'address']);
     const html = await refused.text();
-    expect(html).toContain('Many documents were opened from this connection today');
+    expect(html).toContain('Daily document limit reached. Sign in to open more.');
+    expect(html).toContain('आजको कागजात सीमा पुग्यो। थप हेर्न साइन इन गर्नुहोस्।');
+    // The count is the connection's, and the line below does not repeat the title.
+    expect(html).toContain('which other people may share');
+    expect(html).not.toContain('Sign in to open more. A Google account');
     expect(html).toContain('href="/sign-in?next=');
     expect((await open('a', '1.pdf')).status).toBe(200);
     expect((await open('e', '3.pdf', 'member')).status).toBe(200);
