@@ -14,7 +14,7 @@ import { ORIGINAL_DOCUMENT_REL } from "@/lib/original-document";
 import { cn } from "@/lib/utils";
 import { youtubeEmbedUrl, youtubePosterUrl } from "@/lib/youtube-embed";
 import { materialTail } from "@/services/datalake-api";
-import { canPreviewDocument } from "@/utils/document-preview-url";
+import { canPreviewDocument, getDocumentLinkUrl, publisherUrl } from "@/utils/document-preview-url";
 
 interface DocumentSourceCardProps {
   row: EvidenceRow;
@@ -112,6 +112,10 @@ export function DocumentSourceCard({ row, showGroup = false, onPreview }: Readon
   const title = row.title || t("documentSource.fallbackTitle", { id: row.materialIri });
   const details = row.details.join(" · ");
   const video = row.video;
+  const sourceUrl = publisherUrl(
+    ...row.actions.filter((a) => a.kind === "source").map((a) => a.href),
+    ...row.actions.map((a) => a.href),
+  );
   const [playing, setPlaying] = useState(false);
 
   return (
@@ -230,7 +234,7 @@ export function DocumentSourceCard({ row, showGroup = false, onPreview }: Readon
                   className={className}
                   title={hint}
                   aria-label={t("documentPreview.previewAria", { title: `${label}: ${title}` })}
-                  onClick={() => onPreview({ title, type: previewType, url: action.href })}
+                  onClick={() => onPreview({ title, type: previewType, url: action.href, sourceUrl })}
                 >
                   <Icon className="h-4 w-4" aria-hidden="true" />
                   {label}
@@ -240,7 +244,7 @@ export function DocumentSourceCard({ row, showGroup = false, onPreview }: Readon
             return (
               <a
                 key={action.href}
-                href={action.href}
+                href={getDocumentLinkUrl(action.href)}
                 target="_blank"
                 rel={ORIGINAL_DOCUMENT_REL}
                 className={className}

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Hippocratic-3.0
 import { describe, expect, it } from "vitest";
 
-import { canPreviewDocument, getDocumentProxyUrl } from "./document-preview-url";
+import { canPreviewDocument, getDocumentLinkUrl, getDocumentProxyUrl, publisherUrl } from "./document-preview-url";
 
 // A real PPMO annual report: its only PDF lives on the publisher's CDN, which
 // the /document-preview proxy refuses (403), so the in-site viewer could only
@@ -45,5 +45,22 @@ describe("getDocumentProxyUrl", () => {
   it("links a publisher-hosted file directly instead of to a proxy that 403s", () => {
     expect(getDocumentProxyUrl(PUBLISHER_PDF)).toBe(PUBLISHER_PDF);
     expect(getDocumentProxyUrl(PUBLISHER_PDF, true)).toBe(PUBLISHER_PDF);
+  });
+});
+
+describe("getDocumentLinkUrl", () => {
+  it("sends our documents through the viewer page, and leaves everything else alone", () => {
+    const word = "https://s3.jawafdehi.org/case_uploads/a.docx";
+    expect(getDocumentLinkUrl(word)).toBe(`/document-viewer?type=file&url=${encodeURIComponent(word)}`);
+    for (const url of [PUBLISHER_PDF, "https://s3.jawafdehi.org/case_uploads/a.WEBP", "/documents/1/report.docx"]) {
+      expect(getDocumentLinkUrl(url)).toBe(url);
+    }
+  });
+});
+
+describe("publisherUrl", () => {
+  it("picks the first link that is not ours", () => {
+    expect(publisherUrl(undefined, OUR_PDF, "https://jawafdehi.org/material/x/1", PUBLISHER_PDF)).toBe(PUBLISHER_PDF);
+    expect(publisherUrl("javascript:alert(1)", OUR_PDF)).toBeUndefined();
   });
 });

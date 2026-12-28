@@ -28,6 +28,8 @@ interface PdfDocumentPreviewProps {
   currentPage: number;
   getPageHeight: (pageNumber: number, width: number) => number;
   goToPage: (page: number) => void;
+  /** The file host answered 403. */
+  onRefused: () => void;
   pageCount: number;
   pageRefs: MutableRefObject<Record<number, HTMLDivElement | null>>;
   pdfError: boolean;
@@ -46,6 +48,7 @@ export function PdfDocumentPreview({
   currentPage,
   getPageHeight,
   goToPage,
+  onRefused,
   pageCount,
   pageRefs,
   pdfError,
@@ -143,7 +146,11 @@ export function PdfDocumentPreview({
               </div>
             }
             onLoadSuccess={handleLoadSuccess}
-            onLoadError={() => setPdfError(true)}
+            onLoadError={(error) => {
+              // pdf.js puts the HTTP status on its ResponseException.
+              if ((error as { status?: number }).status === 403) onRefused();
+              setPdfError(true);
+            }}
             className="flex flex-col items-center gap-6"
           >
             {!pdfError &&
