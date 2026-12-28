@@ -42,8 +42,8 @@
  */
 
 import { useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
+import { useRecordQuery } from "@/hooks/useRecordQuery";
 import {
   ChevronDown,
   Maximize2,
@@ -345,7 +345,7 @@ function TableBody({ tail, stub }: { tail: string; stub: ContentTableStub }) {
   const [showAll, setShowAll] = useState(false);
   // One report's tables come to ~830 KiB, which is why `?type=table` returns
   // stubs and the markdown is addressable only one table at a time.
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError } = useRecordQuery({
     queryKey: ["material-content-table", tail, stub.key],
     queryFn: () => getMaterialTable(tail, stub.key),
     staleTime: 5 * 60 * 1000,
@@ -708,7 +708,7 @@ function ContentSection<T>({
   const [open, setOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const narrowed = query?.trim() || "";
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError } = useRecordQuery({
     queryKey: ["datalake-material-content", id, narrowed],
     queryFn: () => load(narrowed || undefined),
     enabled: open,
