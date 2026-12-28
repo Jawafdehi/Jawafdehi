@@ -166,10 +166,13 @@ async function dns(name: string, type: 'PTR' | 'A' | 'AAAA'): Promise<string[]> 
   const res = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=${type}`, {
     headers: { Accept: 'application/dns-json' },
     signal: AbortSignal.timeout(2000),
-    cf: { cacheEverything: true, cacheTtl: 3600 },
+    // Kept as long as the answer itself allows, so a failure is not kept for an hour.
+    cf: { cacheEverything: true },
   } as RequestInit);
   if (!res.ok) throw new Error(`DNS answered ${res.status}`);
-  const { Answer } = (await res.json()) as { Answer?: Array<{ data: string }> };
+  const { Status = 0, Answer } = (await res.json()) as { Status?: number; Answer?: Array<{ data: string }> };
+  // A failed lookup also arrives as HTTP 200. Only 0 (found) and 3 (no such name) are answers.
+  if (Status !== 0 && Status !== 3) throw new Error(`DNS status ${Status}`);
   return (Answer ?? []).map(({ data }) => data.replace(/\.$/, '').toLowerCase());
 }
 

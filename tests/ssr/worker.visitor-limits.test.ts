@@ -244,6 +244,12 @@ describe('search engines and link previews', () => {
     // A lookup the caller can stall must not let them through.
     vi.stubGlobal('fetch', async () => Promise.reject(new Error('timed out')));
     expect(await isSearchCrawler(GOOGLEBOT, '2001:db8::1')).toBeNull();
+    // DNS over HTTPS reports a failed lookup (2, SERVFAIL) as HTTP 200; 3 means no such name.
+    vi.stubGlobal('fetch', async () => Response.json({ Status: 2 }));
+    expect(await isSearchCrawler(GOOGLEBOT, '2001:db8::1')).toBeNull();
+    vi.stubGlobal('fetch', async () => Response.json({ Status: 3 }));
+    expect(await isSearchCrawler(GOOGLEBOT, '2001:db8::1')).toBe(false);
+    vi.stubGlobal('fetch', async () => Promise.reject(new Error('timed out')));
     // It is told to come back, not given the check page with its noindex.
     const { env } = makeEnv({ ...KEYS, VISITOR_LIMIT_NO_COOKIE: '1/9/9', VISITOR_CHECK_FIRST: 'courtcase' });
     const headers = { 'User-Agent': GOOGLEBOT };
