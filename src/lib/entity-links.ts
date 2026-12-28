@@ -32,10 +32,10 @@ const ENTITY_MARKER = "/entity/";
 // "Duplicate, Google chose different canonical than user" on 2026-10-07; Google
 // refused the declaration and elected an arbitrary cluster member instead.
 //
-// Each segment is letters (any script), digits, "-" or "_". That is wider than the
-// API's own format (ENTITY_IRI_RE in jawafdehi_shared/entities/ids.py), which
-// decides whether the record exists.
-const ENTITY_TAIL_RE = /^[\p{L}\p{M}\p{N}_-]+(?:\/[\p{L}\p{M}\p{N}_-]+)+\/*$/u;
+// Each segment is ASCII letters, digits, "-", "_" or non-ASCII characters (Nepali
+// letters). That is wider than the API's own format (ENTITY_IRI_RE in
+// jawafdehi_shared/entities/ids.py), which decides whether the record exists.
+const ENTITY_TAIL_RE = /^[\w\x80-\uffff-]+(\/[\w\x80-\uffff-]+)+\/*$/;
 
 export function isEntityRecordTail(tail: string | null | undefined): boolean {
   return ENTITY_TAIL_RE.test(tail ?? "");
