@@ -962,6 +962,9 @@
   },
   "documentPreview": {
     "backToJawafdehi": "Back to Jawafdehi",
+    "check": "This keeps programs from copying files in bulk. The check opens on a page run by Cloudflare, in English. After it, your document opens.",
+    "checkButton": "Go to the check",
+    "checkTitle": "One quick check first",
     "close": "Close preview",
     "closed": "Original files cannot be opened or downloaded right now. This is temporary. The rest of the site is open.",
     "closedTitle": "Documents are closed for the moment",

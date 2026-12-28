@@ -130,7 +130,7 @@ test.describe("material page and PDF viewer on a phone", () => {
     for (const [what, locator] of [
       ["close button", dialog.getByRole("button").first()],
       ["title", dialog.getByText(MATERIAL.name.en).first()],
-      ["download button", dialog.locator("a[download]")],
+      ["download button", dialog.locator('a[href*="download=1"]')],
     ] as const) {
       const b = await locator.boundingBox();
       expect(b, `${what} not rendered`).not.toBeNull();

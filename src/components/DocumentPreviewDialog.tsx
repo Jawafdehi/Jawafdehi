@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/dialog";
 import { ClientOnly } from "@/components/ClientOnly";
 import { DocumentNotice } from "@/components/DocumentNotice";
-import { getDocumentProxyUrl, getDocumentViewerUrl } from "@/utils/document-preview-url";
+import { getDocumentCheckUrl, getDocumentProxyUrl, getDocumentViewerUrl, isHumanCheck } from "@/utils/document-preview-url";
 import { lazyChunk } from "@/lib/chunk-reload";
 import { ORIGINAL_DOCUMENT_REL } from "@/lib/original-document";
 
@@ -71,8 +71,8 @@ export function DocumentPreviewViewer({
   const { t } = useTranslation();
   const [markdown, setMarkdown] = useState("");
   const [markdownError, setMarkdownError] = useState(false);
-  // The file was refused (403), not broken: documents are closed to readers.
-  const [closed, setClosed] = useState(false);
+  // The file was refused, not broken: closed to readers, or behind a human check.
+  const [refused, setRefused] = useState<false | "closed" | "check">(false);
   const [isLoadingMarkdown, setIsLoadingMarkdown] = useState(false);
   const [pageCount, setPageCount] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
@@ -98,7 +98,7 @@ export function DocumentPreviewViewer({
   }, [currentPage]);
 
   useEffect(() => {
-    setClosed(false);
+    setRefused(false);
     if (document.type !== "markdown") {
       setMarkdown("");
       setMarkdownError(false);
@@ -114,8 +114,8 @@ export function DocumentPreviewViewer({
 
     fetch(previewUrl, { signal: controller.signal })
       .then((response) => {
-        if (response.status === 403) {
-          setClosed(true);
+        if (isHumanCheck(response) || response.status === 403) {
+          setRefused(isHumanCheck(response) ? "check" : "closed");
           return "";
         }
         if (!response.ok) {
@@ -164,6 +164,16 @@ export function DocumentPreviewViewer({
 
     return () => resizeObserver.disconnect();
   }, [fullPage]);
+
+  // pdf.js reports only the status, so ask again for the headers.
+  const askWhyRefused = () => {
+    const loadId = pdfLoadIdRef.current;
+    fetch(previewUrl, { method: "HEAD" })
+      .then((response) => (isHumanCheck(response) ? "check" : "closed"), () => "closed" as const)
+      .then((why) => {
+        if (pdfLoadIdRef.current === loadId) setRefused(why);
+      });
+  };
 
   const goToPage = (page: number) => {
     const nextPage = clamp(page, 1, Math.max(pageCount, 1));
@@ -278,7 +288,7 @@ export function DocumentPreviewViewer({
           </p>
         </div>
 
-        {!fullPage && !closed && (
+        {!fullPage && !refused && (
           <Button asChild variant="ghost" size="sm" className="hidden rounded-full text-white hover:bg-white/10 hover:text-white sm:inline-flex">
             <a href={viewerUrl} target="_blank" rel={ORIGINAL_DOCUMENT_REL}>
               <ExternalLink className="h-4 w-4" aria-hidden="true" />
@@ -287,9 +297,11 @@ export function DocumentPreviewViewer({
           </Button>
         )}
 
-        {!closed && (
+        {!refused && (
           <Button asChild variant="ghost" size="sm" className="rounded-full text-white hover:bg-white/10 hover:text-white">
-            <a href={downloadUrl} download target="_blank" rel={ORIGINAL_DOCUMENT_REL}>
+            {/* No `download` on our own files: with it, the browser saves the human check
+                instead of showing it. The Worker names the file. */}
+            <a href={downloadUrl} download={downloadUrl === document.url || undefined} target="_blank" rel={ORIGINAL_DOCUMENT_REL}>
               <Download className="h-4 w-4" aria-hidden="true" />
               <span className="hidden sm:inline">{t("documentPreview.download")}</span>
             </a>
@@ -297,7 +309,7 @@ export function DocumentPreviewViewer({
         )}
       </div>
 
-      {!isMarkdown && !closed && (
+      {!isMarkdown && !refused && (
         <div className="flex shrink-0 items-center gap-2 bg-code-surface px-3 py-2">
           <div className="flex min-w-0 flex-1 items-center gap-1 rounded-full bg-[#303134] px-3 py-2 text-sm text-white/85 shadow-sm">
             <span className="hidden text-white/70 sm:inline">{t("documentPreview.page")}</span>
@@ -387,8 +399,11 @@ export function DocumentPreviewViewer({
       )}
 
       <div ref={previewContainerRef} className="flex min-h-0 flex-1 overflow-hidden bg-[#050505]">
-        {closed ? (
-          <DocumentNotice sourceUrl={document.sourceUrl} />
+        {refused ? (
+          <DocumentNotice
+            checkUrl={refused === "check" ? getDocumentCheckUrl(document) : undefined}
+            sourceUrl={document.sourceUrl}
+          />
         ) : isMarkdown ? (
           <div ref={scrollContainerRef} className="min-h-0 flex-1 overflow-auto px-4 py-6">
             <div className="mx-auto min-h-full max-w-4xl rounded-sm bg-paper px-6 py-8 text-paper-foreground shadow-2xl sm:px-10">
@@ -430,7 +445,7 @@ export function DocumentPreviewViewer({
                 currentPage={currentPage}
                 getPageHeight={getPageHeight}
                 goToPage={goToPage}
-                onRefused={() => setClosed(true)}
+                onRefused={askWhyRefused}
                 pageCount={pageCount}
                 pageRefs={pageRefs}
                 pdfError={pdfError}

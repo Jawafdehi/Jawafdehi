@@ -1562,6 +1562,15 @@ export default {
     }
 
     if (endpoint === '/document-preview') {
+      // Back from the human check (getDocumentCheckUrl): Cloudflare let this
+      // request through, so open the document in the viewer.
+      if (url.searchParams.has('view')) {
+        url.searchParams.delete('view');
+        return new Response(null, {
+          status: 303,
+          headers: { Location: `/document-viewer?${url.searchParams}`, 'Cache-Control': 'no-store', 'X-Robots-Tag': ORIGINAL_DOCUMENT_ROBOTS },
+        });
+      }
       return handleDocumentPreview(request);
     }
 

@@ -36,8 +36,9 @@ beforeAll(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const FILE = "https://s3.jawafdehi.org/case_uploads/report";
-const answer = (status: number) =>
-  vi.stubGlobal("fetch", vi.fn(async () => new Response(status === 200 ? "# Text body" : "", { status })));
+const answer = (status: number, headers: Record<string, string> = {}) =>
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(status === 200 ? "# Text body" : "", { status, headers })));
+const CHECK = { "cf-mitigated": "challenge" };
 const view = (type: "markdown" | "pdf", sourceUrl?: string) =>
   render(<DocumentPreviewViewer document={{ title: "Report", type, url: `${FILE}.${type}`, sourceUrl }} />);
 
@@ -63,6 +64,20 @@ describe("a refused document", () => {
   });
 });
 
+describe("a document behind the human check", () => {
+  it.each(["markdown", "pdf"] as const)("offers the check as a full page that comes back to this document (%s)", async (type) => {
+    pdfStatus = 403;
+    answer(403, CHECK);
+    view(type, "https://www.ppmo.gov.np/content/1/");
+
+    const link = await screen.findByRole("link", { name: "documentPreview.checkButton" });
+    const to = new URL(link.getAttribute("href")!, "https://jawafdehi.org");
+    expect(to.pathname).toBe("/document-preview");
+    expect(Object.fromEntries(to.searchParams)).toEqual({ view: "1", title: "Report", type, url: `${FILE}.${type}` });
+    expect(screen.queryByText("documentPreview.closedTitle")).toBeNull();
+  });
+});
+
 describe("a plain file link", () => {
   const open = (url: string) => {
     const replace = vi.fn();
@@ -79,6 +94,14 @@ describe("a plain file link", () => {
     answer(403);
     const replace = open(`${FILE}.docx`);
     expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("offers the check, which the file host shows itself", async () => {
+    answer(403, CHECK);
+    const replace = open(`${FILE}.docx`);
+    const link = await screen.findByRole("link", { name: "documentPreview.checkButton" });
+    expect(link.getAttribute("href")).toBe(`${FILE}.docx`);
     expect(replace).not.toHaveBeenCalled();
   });
 

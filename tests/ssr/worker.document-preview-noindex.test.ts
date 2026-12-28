@@ -50,6 +50,18 @@ describe('/document-preview', () => {
     expect(res.headers.get('X-Robots-Tag')).toBe('noindex, nofollow, noarchive');
   });
 
+  it('opens the viewer on the same document after the human check', async () => {
+    const res = await worker.fetch(
+      new Request(`https://jawafdehi.org/document-preview?${new URLSearchParams({ view: '1', title: 'क & ख', type: 'pdf', url: ORIGINAL })}`),
+      makeEnv(),
+    );
+    expect(res.status).toBe(303);
+    const to = new URL(res.headers.get('Location')!, 'https://jawafdehi.org');
+    expect(to.origin + to.pathname).toBe('https://jawafdehi.org/document-viewer');
+    expect(Object.fromEntries(to.searchParams)).toEqual({ title: 'क & ख', type: 'pdf', url: ORIGINAL });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   // The site decides what to preview from the same host set the proxy uses
   // (src/utils/document-preview-url.ts), so pin the proxy's side of it.
   it.each([

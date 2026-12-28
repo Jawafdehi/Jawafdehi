@@ -13,7 +13,7 @@ import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import { TranscriptReader } from "@/components/materials/TranscriptReader";
 import { ORIGINAL_DOCUMENT_REL } from "@/lib/original-document";
-import { getDocumentProxyUrl, isOurDocument } from "@/utils/document-preview-url";
+import { getDocumentProxyUrl, isHumanCheck, isOurDocument } from "@/utils/document-preview-url";
 
 /**
  * A count from the query string, or undefined.
@@ -34,17 +34,17 @@ function positiveParam(raw: string | null): number | undefined {
  */
 function OpenFile({ url }: Readonly<{ url: string }>) {
   const { t } = useTranslation();
-  const [state, setState] = useState<"asking" | "closed" | "open">("asking");
+  const [state, setState] = useState<"asking" | "closed" | "check" | "open">("asking");
 
   useEffect(() => {
     let current = true;
     setState("asking");
     fetch(getDocumentProxyUrl(url), { method: "HEAD" })
-      .then((response) => response.status === 403, () => false)
-      .then((refused) => {
+      .then((r) => (isHumanCheck(r) ? "check" : r.status === 403 ? "closed" : "open"), () => "open" as const)
+      .then((answer) => {
         if (!current) return;
-        setState(refused ? "closed" : "open");
-        if (!refused) window.location.replace(url);
+        setState(answer);
+        if (answer === "open") window.location.replace(url);
       });
     return () => {
       current = false;
@@ -55,8 +55,9 @@ function OpenFile({ url }: Readonly<{ url: string }>) {
     <div className="flex min-h-screen flex-col bg-background">
       <Navbar />
       <main id="main-content" className="layout-container flex flex-1 flex-col">
-        {state === "closed" ? (
-          <DocumentNotice />
+        {state === "closed" || state === "check" ? (
+          // The file host shows the check itself, then the file.
+          <DocumentNotice checkUrl={state === "check" ? url : undefined} />
         ) : state === "open" ? (
           // A download leaves this page where it is, so it can't go on saying "loading".
           <a href={url} rel={ORIGINAL_DOCUMENT_REL} className="m-auto inline-flex min-h-11 items-center py-16 text-primary underline underline-offset-4">

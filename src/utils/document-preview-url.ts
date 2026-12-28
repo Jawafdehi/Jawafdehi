@@ -79,6 +79,25 @@ export function publisherUrl(...urls: Array<string | null | undefined>): string 
   });
 }
 
+/**
+ * Whether Cloudflare answered with its human check instead of the file. A
+ * fetch() can't show that page; the header is how Cloudflare marks it:
+ * developers.cloudflare.com/cloudflare-challenges/challenge-types/challenge-pages/detect-response/
+ */
+export function isHumanCheck(response: Response): boolean {
+  return response.headers.get("cf-mitigated") === "challenge";
+}
+
+/**
+ * Where to send the reader to pass the check as a full page. It sits on the
+ * checked path, so Cloudflare shows the check there; the Worker answers the
+ * request that gets through by opening this document in the viewer.
+ */
+export function getDocumentCheckUrl(document: DocumentPreviewUrlInput): string {
+  const { title, type, url } = document;
+  return `/document-preview?${new URLSearchParams({ view: "1", title, type, url })}`;
+}
+
 export function getDocumentViewerUrl(document: DocumentPreviewUrlInput): string {
   const params = new URLSearchParams({
     title: document.title,
