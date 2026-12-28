@@ -162,7 +162,6 @@ describe('the record of an opened document', () => {
     for (const level of ['new', 'checked', 'few'] as const) {
       expect(await visitorOf(`other=1; ${await signPass('test-secret', { level, id }, now)}`)).toBe(id);
     }
-    expect(await visitorOf(await signPass('test-secret', { level: 'member', id }, now))).toBeUndefined();
     expect(await visitorOf(await signPass('another-secret', { level: 'checked', id }, now))).toBeUndefined();
     expect(await visitorOf((await signPass('test-secret', { level: 'checked', id }, now)).replace('abab', 'cdcd'))).toBeUndefined();
     expect(await visitorOf(await signPass('test-secret', { level: 'checked', id }, now - 2 * 86_400_000))).toBeUndefined();
@@ -170,6 +169,18 @@ describe('the record of an opened document', () => {
     const first = await openFile();
     expect(first.res.headers.get('Set-Cookie')).toContain('__Host-visitor-pass=new.');
     expect(JSON.parse(String(first.calls[0][1].body))).not.toHaveProperty('visitor');
+  });
+
+  it('names the account of a signed-in reader, and not the number of the pass', async () => {
+    const member = { level: 'member', id: 'ab'.repeat(16), account: '312345678901234567' } as const;
+    const log = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { res, calls } = await openFile({ cookie: await signPass('test-secret', member, Date.now()) });
+    const sent = JSON.parse(String(calls[0][1].body));
+    expect(sent.user_sub).toBe(member.account);
+    expect(sent).not.toHaveProperty('visitor');
+    // The reader is told nothing about it.
+    expect(JSON.stringify([...res.headers]) + (await res.text()) + log.mock.calls.join()).not.toContain(member.account);
+    log.mockRestore();
   });
 
   it.each([{ method: 'HEAD' }, { status: 404 }])('reports nothing when no file was sent (%o)', async (how) => {

@@ -387,8 +387,8 @@ async function reportDocumentOpened(request: Request, env: WorkerEnv, file: { ur
         client_ip: request.headers.get('CF-Connecting-IP'),
         country: request.headers.get('CF-IPCountry') ?? '',
         user_agent: (request.headers.get('User-Agent') ?? '').slice(0, 1000),
-        // The random number of a reader who is not signed in. A member's id stands for the account.
-        ...(pass && pass.level !== 'member' ? { visitor: pass.id } : {}),
+        // Signed in: the account. Otherwise the random number, never both.
+        ...(pass?.level === 'member' ? { user_sub: pass.account } : pass ? { visitor: pass.id } : {}),
       }),
       signal: AbortSignal.timeout(DOCUMENT_LOG_TIMEOUT_MS),
     });

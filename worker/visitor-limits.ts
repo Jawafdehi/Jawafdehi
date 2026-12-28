@@ -209,16 +209,20 @@ const crawlerRetry = () =>
 //
 //   new      a browser we have seen. `id` is random.
 //   checked  solved the human check. Keeps its id, so a new check is no new count.
-//   member   signed in. `id` is a keyed hash of the account, never the account.
+//   member   signed in. `id` is a keyed hash of the account. The account itself is
+//            in the pass too, encrypted, for the record of opened documents only:
+//            keep it out of logs, counter names and anything the browser can read.
 //   few      the check would not load. Counted per address, whatever the id.
 
 export type Level = 'new' | 'checked' | 'member' | 'few';
 export interface Pass {
   level: Level;
   id: string;
+  /** Members only: the account id at the sign-in service. */
+  account?: string;
 }
 const PASS_COOKIE = '__Host-visitor-pass';
-const PASS_SECONDS: Record<Level, number> = { new: 7 * 86_400, checked: 86_400, member: 7 * 86_400, few: 3600 };
+const PASS_SECONDS: Record<Level, number> = { new: 7 * 86_400, checked: 86_400, member: 86_400, few: 3600 };
 
 const hex = (bytes: ArrayBuffer | Uint8Array) =>
   [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -232,22 +236,49 @@ async function hmac(secret: string, message: string): Promise<string> {
   return hex(await crypto.subtle.sign('HMAC', await hmacKey(secret), new TextEncoder().encode(message)));
 }
 
-/** The `name=value` of the pass cookie. */
-export async function signPass(secret: string, { level, id }: Pass, now: number): Promise<string> {
-  const body = `${level}.${id}.${Math.floor(now / 1000) + PASS_SECONDS[level]}`;
+const unhex = (text: string) => Uint8Array.from(text.match(/../g) ?? [], (pair) => Number.parseInt(pair, 16));
+
+/** AES-GCM under a key of its own. `boundTo` is checked too: the text opens in no other pass. */
+async function accountCipher(secret: string, iv: Uint8Array, boundTo: string) {
+  const key = await crypto.subtle.importKey('raw', unhex(await hmac(secret, 'visitor-account-key:v1')), 'AES-GCM', false, [
+    'encrypt',
+    'decrypt',
+  ]);
+  return [{ name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(boundTo) }, key] as const;
+}
+
+/** The `name=value` of the pass cookie: `<level>.<id>.<expires>[.<encrypted account>].<signature>`. */
+export async function signPass(secret: string, { level, id, account }: Pass, now: number): Promise<string> {
+  let body = `${level}.${id}.${Math.floor(now / 1000) + PASS_SECONDS[level]}`;
+  if (level === 'member') {
+    if (!account) throw new Error('a member pass needs its account');
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const sealed = await crypto.subtle.encrypt(...(await accountCipher(secret, iv, body)), new TextEncoder().encode(account));
+    body += `.${hex(iv)}${hex(sealed)}`;
+  }
   return `${PASS_COOKIE}=${body}.${await hmac(secret, `visitor-pass:v1:${body}`)}`;
 }
 
+/** Null for a missing, forged or expired pass, and for a member pass without a readable account. */
 export async function readPass(secret: string, cookies: string | null, now: number): Promise<Pass | null> {
   const match = new RegExp(
-    `(?:^|;\\s*)${PASS_COOKIE}=((new|checked|member|few)\\.([0-9a-f]{32})\\.(\\d{1,12}))\\.([0-9a-f]{64})(?:;|$)`,
+    `(?:^|;\\s*)${PASS_COOKIE}=((new|checked|member|few)\\.([0-9a-f]{32})\\.(\\d{1,12})(?:\\.([0-9a-f]{58,3000}))?)\\.([0-9a-f]{64})(?:;|$)`,
   ).exec(cookies ?? '');
   if (!match || Number(match[4]) * 1000 <= now) return null;
-  const signature = Uint8Array.from(match[5].match(/../g)!, (pair) => Number.parseInt(pair, 16));
-  const message = new TextEncoder().encode(`visitor-pass:v1:${match[1]}`);
+  const [, body, level, id, expires, sealed] = match;
+  // Members have the extra part, nobody else does. Member passes from before it end here.
+  if ((level === 'member') !== Boolean(sealed)) return null;
+  const message = new TextEncoder().encode(`visitor-pass:v1:${body}`);
   // verify() compares in constant time.
-  const valid = await crypto.subtle.verify('HMAC', await hmacKey(secret), signature, message);
-  return valid ? { level: match[2] as Level, id: match[3] } : null;
+  if (!(await crypto.subtle.verify('HMAC', await hmacKey(secret), unhex(match[6]), message))) return null;
+  if (!sealed) return { level: level as Level, id };
+  try {
+    const cipher = await accountCipher(secret, unhex(sealed.slice(0, 24)), `${level}.${id}.${expires}`);
+    const account = new TextDecoder().decode(await crypto.subtle.decrypt(...cipher, unhex(sealed.slice(24))));
+    return { level: 'member', id, account };
+  } catch {
+    return null;
+  }
 }
 
 // --- Counting ----------------------------------------------------------------
@@ -714,7 +745,7 @@ export async function handleSignInCallback(request: Request, env: VisitorLimitsE
     const { sub } = (await user.json()) as { sub?: unknown };
     if (typeof sub !== 'string' || !sub) throw new Error('userinfo named no account');
     const id = (await hmac(secret, `visitor-member:v1:${sub}`)).slice(0, 32);
-    return goTo(next, await passCookie(secret, { level: 'member', id }), forget);
+    return goTo(next, await passCookie(secret, { level: 'member', id, account: sub }), forget);
   } catch (err) {
     console.warn('[visitor-limits] sign-in failed', String((err as Error)?.message ?? err));
     const back = tryAgain('sign-in', next);
