@@ -74,3 +74,64 @@ describe('/document-preview', () => {
     expect(res.status).toBe(403);
   });
 });
+
+describe('the type a document is sent with', () => {
+  async function open(name: string, stored: string | null, { status = 200, extra = '' } = {}) {
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      const res = new Response('<script>1</script>', { status });
+      res.headers.delete('content-type');
+      if (stored) res.headers.set('content-type', stored);
+      return res;
+    }));
+    return worker.fetch(
+      new Request(`https://jawafdehi.org/document-preview?url=${encodeURIComponent(`https://s3.jawafdehi.org/x/${name}`)}${extra}`),
+      makeEnv(),
+    );
+  }
+
+  it.each([
+    ['a.html', 'text/html; charset=utf-8'],
+    ['a.htm', 'text/html'],
+    ['a.HTML', 'text/html'],
+    ['a.svg', 'image/svg+xml'],
+    ['a.xhtml', 'application/xhtml+xml'],
+    ['a.xml', 'text/xml'],
+    ['a.pdf.html', 'application/pdf'],
+    ['a.html', 'text/plain'],
+    ['a.html', null],
+    ['a.docx', 'application/msword'],
+    ['no-extension', 'application/pdf'],
+    ['no-extension', null],
+  ])('%s stored as %s is a download', async (name, stored) => {
+    const res = await open(name, stored);
+    expect(res.headers.get('Content-Type')).toBe('application/octet-stream');
+    expect(res.headers.get('Content-Disposition')).toMatch(/^attachment; /);
+  });
+
+  it.each([
+    ['a.pdf', 'application/pdf', 'application/pdf'],
+    ['A.PDF', null, 'application/pdf'],
+    ['a.pdf', 'text/html', 'application/pdf'],
+    ['a.md', 'text/markdown', 'text/plain; charset=utf-8'],
+    ['a.markdown', 'text/html', 'text/plain; charset=utf-8'],
+    ['a.TXT', 'text/html', 'text/plain; charset=utf-8'],
+  ])('%s stored as %s opens as %s', async (name, stored, sent) => {
+    const res = await open(name, stored);
+    expect(res.headers.get('Content-Type')).toBe(sent);
+    expect(res.headers.get('Content-Disposition')).toBeNull();
+  });
+
+  it.each([['a.pdf', 200], ['a.html', 200], ['a.pdf', 404]])('%s with status %s carries the fixed headers', async (name, status) => {
+    const res = await open(name, 'text/html', { status });
+    expect(res.status).toBe(status);
+    expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff');
+    expect(res.headers.get('Content-Security-Policy')).toBe("default-src 'none'; sandbox");
+    if (status !== 200) expect(await res.text()).toBe('');
+  });
+
+  it('names a download in Nepali, and survives a badly encoded name', async () => {
+    const res = await open('फैसला.pdf', null, { extra: '&download=1' });
+    expect(res.headers.get('Content-Disposition')).toBe(`attachment; filename="_____.pdf"; filename*=UTF-8''${encodeURIComponent('फैसला.pdf')}`);
+    expect((await open('100%.doc', null)).status).toBe(200);
+  });
+});
