@@ -38,7 +38,7 @@ import {
   VolunteerApiError,
   type UploadReceipt,
 } from "@/components/volunteer-apply/api";
-import { CODE_OF_CONDUCT_URL, DECLARATIONS } from "@/components/volunteer-apply/agreement-text";
+import { CODE_OF_CONDUCT_PATH, DECLARATIONS } from "@/components/volunteer-apply/agreement-text";
 import { DateCalendarToggle, type CalendarMode } from "@/components/volunteer-apply/date-calendar-toggle";
 
 const DevPanel = import.meta.env.DEV ? lazy(() => import("@/components/volunteer-apply/dev-panel")) : null;
@@ -808,7 +808,7 @@ function SignStep({
   const sectionTitle = "mb-3 text-lg font-semibold text-primary";
   const pdfs: Record<DocKey, { title: string; url: string }> = {
     agreement: { title: c.agreementHeading, url: VOLUNTEER_AGREEMENT_URL },
-    coc: { title: c.codeOfConduct, url: CODE_OF_CONDUCT_URL },
+    coc: { title: c.codeOfConduct, url: CODE_OF_CONDUCT_PATH },
   };
   const pages = [
     { href: "/privacy/", title: c.privacyPolicy },
