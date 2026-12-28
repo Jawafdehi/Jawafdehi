@@ -21,8 +21,8 @@
 //     crawler one ("invite the crawler into an unbounded space of filter
 //     combinations"). They keep the pre-rendered shell.
 //   - people, organizations and court cases. Their search tabs load in the
-//     browser; crawlers find those records through the sitemap and the case
-//     pages that link to them.
+//     browser. Crawlers find people and organizations through the sitemap and
+//     case pages, and court cases through the case pages that link to them.
 //   - documents. Every document page is `noindex`, so a listing of them would
 //     spend crawl budget leading to pages we ask search engines to drop.
 //   - the "all" tab, which mixes the types above.
