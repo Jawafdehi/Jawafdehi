@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { useRecordQuery } from "@/hooks/useRecordQuery";
 import { ArrowRight } from "@/components/icons";
 
 import { courtCaseRelatedCasesQuery } from "@/queries/related-cases";
@@ -25,7 +25,7 @@ import { casePath } from "@/lib/case-links";
 export function CourtCaseRelatedCases({ courtCaseIri }: { courtCaseIri: string }) {
   const { t } = useTranslation();
 
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError } = useRecordQuery({
     ...courtCaseRelatedCasesQuery(courtCaseIri),
     enabled: courtCaseIri.length > 0,
     retry: false,

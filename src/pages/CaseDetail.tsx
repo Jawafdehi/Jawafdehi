@@ -1,6 +1,8 @@
+import { Helmet } from "react-helmet-async";
 import { type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useNavigate, Link, Navigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { useRecordQuery } from "@/hooks/useRecordQuery";
 import { Seo } from "@/components/Seo";
 import { FloatingShareSidebar } from "@/components/FloatingShareSidebar";
 import { Button } from "@/components/ui/button";
@@ -41,7 +43,7 @@ import { getCourtCase } from "@/services/datalake-api";
 import { caseBindToEntity } from "@/services/entity-adapters";
 import type { CourtCase, JawafEntity } from "@/types/jds";
 import type { Entity } from "@/types/entity";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQueries } from "@tanstack/react-query";
 import { caseMetaDescription, caseMetaTitle, caseShareImage, SITE_URL, SOCIAL_IMAGE_URL } from "@/utils/seo";
 import { caseJsonLd } from "@/utils/case-jsonld";
 import { getSubjectEntities } from "@/utils/case-entities";
@@ -108,7 +110,7 @@ const CaseDetail = () => {
   // page renders its skeleton, and <Seo> never fires. That is exactly what a
   // DEV-only `?data=` switch did between #465 and this commit: 2,847 case pages
   // served crawlers an empty <title>. Do not add to this key.
-  const { data: caseData, isLoading, isError, error: caseError } = useQuery({
+  const { data: caseData, isLoading, isError, error: caseError } = useRecordQuery({
     queryKey: ["case", id],
     queryFn: () => (isCourtRef ? getCaseByCourtRef(id!) : getCaseById(id!)),
     enabled: id != null && legacyTargetSlug == null,
@@ -404,6 +406,8 @@ const CaseDetail = () => {
   if (isError || !caseData) {
     return (
       <div className="flex min-h-screen flex-col overflow-x-clip bg-background">
+        {/* Unmounting the record's own head leaves its title in the tab. */}
+        <Helmet><title>Jawafdehi</title></Helmet>
         <div className="layout-container flex-1">
           <EmptyState fullHeight headingLevel="h1"
             kind={isError && !isWithdrawn ? "couldNotLoad" : "notFound"}

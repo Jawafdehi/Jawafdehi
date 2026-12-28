@@ -1,7 +1,7 @@
+import { useRecordQuery } from "@/hooks/useRecordQuery";
 import { PageBreadcrumb } from "@/components/ui/page-breadcrumb";
 import { type MouseEvent, useEffect, useMemo, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { Seo } from "@/components/Seo";
@@ -40,7 +40,7 @@ export default function CourtCaseProfile() {
   const parsed = parseTail(tail);
   const [activeSection, setActiveSection] = useState("case-summary");
 
-  const { data, isLoading, isError, error } = useQuery({
+  const { data, isLoading, isError, error } = useRecordQuery({
     queryKey: ["datalake-courtcase", parsed?.court, parsed?.caseNumber],
     queryFn: () => getCourtCaseFull(parsed!.court, parsed!.caseNumber),
     enabled: Boolean(parsed),

@@ -1,8 +1,8 @@
+import { useRecordQuery } from "@/hooks/useRecordQuery";
 import { PageBreadcrumb } from "@/components/ui/page-breadcrumb";
 import { useEffect, useState } from "react";
 import { useParams, useLocation, useSearchParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
   Download,
@@ -187,7 +187,7 @@ export default function MaterialProfile() {
   const { t, i18n } = useTranslation();
   const params = useParams();
   const tail = params["*"] || "";
-  const { data, isLoading, isError, error } = useQuery({
+  const { data, isLoading, isError, error } = useRecordQuery({
     queryKey: ["datalake-material", tail],
     queryFn: () => getMaterial(tail),
     enabled: tail.length > 0,
