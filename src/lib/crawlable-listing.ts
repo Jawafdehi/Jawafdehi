@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Hippocratic-3.0
-// Which search pages the edge renders, so a crawler can walk the archive.
+// Which search pages the edge renders, so a crawler can walk the cases.
 //
 // ⚠️ Imported by worker.ts, so RELATIVE imports only — see
 // src/utils/archive-search-window.ts and tests/ssr/worker-import-graph.test.ts.
@@ -11,18 +11,21 @@
 // 92 of ~417k URLs had ever appeared in search.
 //
 // So the edge now renders a small, deliberately bounded set of search pages
-// per request: the UNFILTERED listing of one record type, page by page. Those
-// pages link to the records and to the next page with real hrefs, so a crawler
-// starting at /search/?type=case can reach every case.
+// per request: the UNFILTERED listing of accountability cases, page by page.
+// Those pages link to the cases and to the next page with real hrefs, so a
+// crawler starting at /search/?type=case can reach every case.
 //
 // What is NOT rendered here, on purpose:
 //   - anything with a query, a filter, a sort or a series. Those are an
 //     unbounded space of URLs, and PaginationControls' own rule is not to hand a
 //     crawler one ("invite the crawler into an unbounded space of filter
 //     combinations"). They keep the pre-rendered shell.
+//   - people, organizations and court cases. Their search tabs load in the
+//     browser; crawlers find those records through the sitemap and the case
+//     pages that link to them.
 //   - documents. Every document page is `noindex`, so a listing of them would
 //     spend crawl budget leading to pages we ask search engines to drop.
-//   - the "all" tab, which duplicates the three typed ones.
+//   - the "all" tab, which mixes the types above.
 //   - pages past the API's offset window, which 400.
 //
 // These pages are indexable and canonicalise to THEMSELVES (ArchiveSearch's
@@ -33,9 +36,9 @@
 
 import { archiveSearchMaxOffsetResults, archiveSearchPageSize } from "../utils/archive-search-window";
 
-export type ListingType = 'case' | 'entity' | 'courtcase';
+export type ListingType = 'case';
 
-export const LISTING_TYPES: readonly ListingType[] = ['case', 'entity', 'courtcase'];
+export const LISTING_TYPES: readonly ListingType[] = ['case'];
 
 /** The last page the API can serve: past it, offset paging is a 400. */
 export const LISTING_MAX_PAGE = Math.floor(archiveSearchMaxOffsetResults / archiveSearchPageSize);

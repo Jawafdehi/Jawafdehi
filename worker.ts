@@ -1929,7 +1929,7 @@ export default {
     // binding. /search/ is pre-rendered, so without this the binding answers
     // every /search URL — ?type=case&page=3 included — with the same static
     // page: no results, no record links, nothing for a crawler to walk. Only
-    // the unfiltered listing of one record type qualifies
+    // the unfiltered listing of cases qualifies
     // (lib/crawlable-listing.ts); everything else gets the pre-rendered page
     // exactly as before, and a listing that fails to render gets it as a 503.
     const listing = crawlableListing(path, url.search);
