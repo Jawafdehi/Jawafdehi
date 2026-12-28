@@ -405,6 +405,13 @@ describe('original files', () => {
     expect(seen).toEqual([200, 200, 200, 200, 200, 429]);
   });
 
+  it('counts files as pages only while there are no keys', async () => {
+    const { env } = makeEnv({ VISITOR_LIMIT_NEW_ADDRESS: '7/9/9' });
+    const seen: number[] = [];
+    for (const n of [1, 2, 3, 4, 5, 6, 7, 8]) seen.push((await visit(env, { url: doc(`${n}.pdf`) })).status);
+    expect(seen).toEqual([200, 200, 200, 200, 200, 200, 200, 429]);
+  });
+
   it('sends no file for a method it does not count', async () => {
     const { env } = makeEnv(KEYS);
     for (const method of ['POST', 'PUT', 'OPTIONS']) {

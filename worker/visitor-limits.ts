@@ -124,7 +124,7 @@ export function visitorKey(address: string | null): string | null {
 //
 // The name alone is never proof. Next to it there must be one of:
 //  1. request.cf.verifiedBotCategory: Cloudflare sets it, a caller cannot. NOT
-//     confirmed to be filled in on a Free zone, so Slack and Discord, which have
+//     confirmed to be filled in on a Free zone, so DuckDuckBot, Slack and Discord, which have
 //     no other proof, may be limited like anyone else.
 //  2. The company's own network. Google (15169) and Microsoft (8075) must never
 //     be added: their cloud customers share them, the 22 December copier included.
@@ -283,11 +283,13 @@ async function count(
   const member = pass?.level === 'member';
   const own = member ? `member:${id}` : id ? `browser:${id}` : visitor;
 
-  // A signed-in reader's text files count as pages only.
-  const files = file && !(member && file.text) ? counter(`${own}:documents`) : null;
+  // A signed-in reader's text files count as pages only. So does every file while
+  // the keys are missing: five for a whole shared address would lock people out.
+  const files = file && id && !(member && file.text) ? counter(`${own}:documents`) : null;
   // Without a cookie every request looks like a new browser, and a `few` pass is
-  // free to renew, so for both the address has a count too. Used up, it leads to the check: neighbours may have opened those.
-  const unproven = Boolean(id) && (!pass || pass.level === 'few');
+  // free to renew, so for both the address has a count too. Used up, it leads to
+  // the check: neighbours may have opened those.
+  const unproven = !pass || pass.level === 'few';
   const sharedFiles = files && unproven ? counter(`unproven:${visitor}:documents`) : null;
   const fileLimit = Number(member ? env.VISITOR_DOCUMENTS_SIGNED_IN : env.VISITOR_DOCUMENTS);
   if (files) {
