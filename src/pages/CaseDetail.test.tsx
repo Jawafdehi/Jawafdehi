@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, waitFor } from "@testing-library/react";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, dehydrate, hydrate } from "@tanstack/react-query";
 import type { CaseDetail as CaseDetailType } from "@/types/jds";
 
 // Spy on useNavigate while keeping the rest of react-router-dom real (MemoryRouter,
@@ -32,7 +32,8 @@ vi.mock("@/services/jds-api", () => ({
 // test fails rather than the page quietly reopening 255 connections per view.
 const getEntityById = vi.fn();
 vi.mock("@/services/api", () => ({ getEntityById: (...args: unknown[]) => getEntityById(...args) }));
-vi.mock("@/services/datalake-api", () => ({ getCourtCase: vi.fn() }));
+const getCourtCase = vi.fn();
+vi.mock("@/services/datalake-api", () => ({ getCourtCase: (...args: unknown[]) => getCourtCase(...args) }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 
 // Stub the heavy presentational children so the test isolates the redirect logic.
@@ -59,7 +60,6 @@ vi.mock("@/components/case-detail/case-timeline-section", () => ({
   ),
 }));
 vi.mock("@/components/case-detail/mobile-share-expander", () => ({ MobileShareExpander: () => null }));
-vi.mock("@/components/case-detail/court-cases-section", () => ({ CourtCasesSection: () => null }));
 vi.mock("@/components/case-detail/evidence-section", () => ({ EvidenceSection: () => null }));
 vi.mock("@/components/case-detail/involved-parties-section", () => ({ InvolvedPartiesSection: () => null }));
 vi.mock("@/components/case-detail/key-allegations-section", () => ({
@@ -69,6 +69,7 @@ vi.mock("@/components/case-detail/key-allegations-section", () => ({
 }));
 
 import CaseDetail from "@/pages/CaseDetail";
+import { publicCourtCaseQuery } from "@/queries/court-case";
 
 const makeCase = (slug: string | null): CaseDetailType => ({
   id: 42,
@@ -118,6 +119,7 @@ beforeEach(() => {
   getCaseById.mockReset();
   getCaseByCourtRef.mockReset();
   getEntityById.mockReset();
+  getCourtCase.mockReset();
 });
 
 describe("CaseDetail party identity (no per-entity fan-out)", () => {
@@ -469,5 +471,43 @@ describe("CaseDetail failed refresh of a case already on screen", () => {
     await queryClient.refetchQueries({ queryKey: ["case", "seeded"] });
     expect(await findByText("caseDetail.failedToLoad")).toBeTruthy();
     expect(queryByTestId("section-overview")).toBeNull();
+  });
+});
+
+describe("CaseDetail court case for a reader without the human check", () => {
+  const ID = "https://jawafdehi.org/courtcase/special/099-cr-9001";
+  const full = {
+    case_number: "099-CR-9001", court_identifier: "special", case_type: "भ्रष्टाचार", case_status: null,
+    registration_date_ad: "2019-08-27", registration_date_bs: "2076-05-10", verdict_date_ad: null, verdict_date_bs: null,
+    plaintiff: "नेपाल सरकार", defendant: "राम बहादुर", names_public: false,
+  };
+
+  /** The page as the server sends it, opened with the browser's own query settings (entry-client). */
+  const open = async () => {
+    const server = new QueryClient();
+    server.setQueryData(["case", "ram-case"], { ...makeCase("ram-case"), court_cases: [ID] });
+    getCourtCase.mockResolvedValueOnce(full);
+    await server.prefetchQuery(publicCourtCaseQuery(ID));
+    getCourtCase.mockClear();
+    const browser = new QueryClient({ defaultOptions: { queries: { staleTime: 5 * 60 * 1000, retry: 1 } } });
+    hydrate(browser, JSON.parse(JSON.stringify(dehydrate(server))));
+    return { browser, ...renderAt("ram-case", browser) };
+  };
+
+  it("keeps the short version when the API refuses the full record", async () => {
+    getCourtCase.mockRejectedValue(Object.assign(new Error("API Error: pass_required"), { statusCode: 403 }));
+    const { browser, findByText, queryByText } = await open();
+
+    await waitFor(() => expect(browser.getQueryState(["court-case", ID])?.status).toBe("error"));
+    expect(getCourtCase).toHaveBeenCalledTimes(1);
+    expect(await findByText("भ्रष्टाचार")).toBeTruthy();
+    expect(queryByText("Court case details unavailable.")).toBeNull();
+    expect(queryByText("राम बहादुर")).toBeNull();
+  });
+
+  it("shows the full record when the API gives it", async () => {
+    getCourtCase.mockResolvedValue(full);
+    const { findByText } = await open();
+    expect(await findByText("राम बहादुर")).toBeTruthy();
   });
 });
