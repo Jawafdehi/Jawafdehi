@@ -214,7 +214,7 @@ export async function renderEdgePage(
   }
 
   const partial = kind === 'entity' && queryData(result.dehydratedState, 'entity-related-cases').length === 0;
-  const courtCases = kind === 'case' ? queryData(result.dehydratedState, 'case').flatMap(courtCaseTails) : [];
+  const courtCases = kind === 'case' ? queryData(result.dehydratedState, 'case').flatMap(courtCaseTails) : undefined;
   return { kind: 'ok', html: injectIntoTemplate(bundle.template, result), tails, partial, courtCases };
 }
 
