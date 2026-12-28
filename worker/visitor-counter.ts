@@ -12,15 +12,15 @@ import { DAY_MS, decide, type Limits, type Verdict } from './visitor-limits';
 const NEPAL_OFFSET_MS = 20_700_000;
 
 export class VisitorCounter extends DurableObject {
-  /** Synchronous from read to write, so two requests can never both take the last page. */
-  hit(limits: Limits): Verdict {
+  /** Synchronous from read to write, so two requests can never both take the last page. `record` false only asks. */
+  hit(limits: Limits, record: boolean): Verdict {
     const { kv } = this.ctx.storage;
     const now = Date.now();
     const times = (kv.get<number[]>('times') ?? []).filter((time) => time > now - DAY_MS);
     const verdict = decide(times, now, limits);
     // Refused pages are not counted, so a refusal costs no write.
     // ponytail: one row holding every time of the day; fine to ~100,000 a day (2 MB per value).
-    if (!verdict.over) {
+    if (record && !verdict.over) {
       if (!times.length) this.ctx.storage.setAlarm(now + DAY_MS);
       kv.put('times', [...times, now]);
     }
@@ -28,7 +28,7 @@ export class VisitorCounter extends DurableObject {
   }
 
   /** One original file. The same file is free for the rest of the Nepali day. */
-  open(code: string, limit: number): Verdict & { fresh: boolean } {
+  open(code: string, limit: number, record: boolean): Verdict & { fresh: boolean } {
     const { kv } = this.ctx.storage;
     const now = Date.now();
     const day = Math.floor((now + NEPAL_OFFSET_MS) / DAY_MS);
@@ -37,6 +37,7 @@ export class VisitorCounter extends DurableObject {
     const codes = saved?.day === day ? saved.codes : [];
     if (codes.includes(code)) return { over: null, retryAfter: 0, fresh: false };
     if (codes.length >= limit) return { over: 'day', retryAfter: Math.ceil((midnight - now) / 1000), fresh: false };
+    if (!record) return { over: null, retryAfter: 0, fresh: true };
     kv.put('files', { day, codes: [...codes, code] });
     this.ctx.storage.setAlarm(midnight);
     return { over: null, retryAfter: 0, fresh: true };

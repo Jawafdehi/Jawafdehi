@@ -311,6 +311,22 @@ describe('counting by browser', () => {
     expect(seen).toEqual([200, 200, 429]);
   });
 
+  it('charges a refused page to nobody', async () => {
+    const { env, counters } = makeEnv({ ...KEYS, VISITOR_LIMIT_NEW_ADDRESS: '1/9/9', VISITOR_LIMIT_NEW: '2/9/9' });
+    const cookie = async (id: string) => ({ Cookie: await signPass(SECRET, { level: 'new', id: id.repeat(32) }, START) });
+    const [one, two] = [await cookie('a'), await cookie('b')];
+    expect((await visit(env, { headers: one })).status).toBe(200);
+    // The address is full: these refusals must not use up the second browser.
+    expect(await statuses(env, 4, { headers: two })).toEqual([429, 429, 429, 429]);
+    expect(counters.objects.get(`browser:${'b'.repeat(32)}`)!.store.size).toBe(0);
+    vi.setSystemTime(START + 60_000);
+    expect((await visit(env, { headers: two })).status).toBe(200);
+    // And a browser over its own limit does not use up the address.
+    const full = makeEnv({ ...KEYS, VISITOR_LIMIT_NEW_ADDRESS: '3/9/9', VISITOR_LIMIT_NEW: '1/9/9' });
+    expect(await statuses(full.env, 5, { headers: one })).toEqual([200, 429, 429, 429, 429]);
+    expect((await visit(full.env, { headers: two })).status).toBe(200);
+  });
+
   it('can ask listed networks for the check before any page', async () => {
     const { env } = makeEnv({ ...KEYS, VISITOR_CHECK_NETWORKS: '64496, 64497' });
     expect((await visit(env, { cf: { asn: 64497 } })).status).toBe(403);
@@ -350,6 +366,13 @@ describe('original files', () => {
     expect(Number(refused.headers.get('Retry-After'))).toBe(18.25 * 3600);
     vi.setSystemTime(START + 18.25 * 3_600_000);
     expect(await open('6.pdf')).toBe(200);
+  });
+
+  it('does not mark a file as opened when a page limit refuses it', async () => {
+    const { env } = makeEnv({ ...KEYS, VISITOR_LIMIT_NEW: '1/9/9' });
+    const headers = { Cookie: await signPass(SECRET, { level: 'new', id: 'a'.repeat(32) }, START) };
+    const get = async (name: string) => (await visit(env, { url: doc(name), headers })).status;
+    expect([await get('1.pdf'), await get('2.pdf'), await get('2.pdf')]).toEqual([200, 429, 429]);
   });
 
   it('counts only PDFs against a signed-in reader', async () => {

@@ -56,8 +56,9 @@ export interface VisitorLimitsEnv {
   VISITOR_COUNTER?: {
     idFromName(name: string): unknown;
     get(id: unknown): {
-      hit(limits: Limits): Promise<Verdict>;
-      open(code: string, limit: number): Promise<Verdict & { fresh: boolean }>;
+      /** `record` false only asks. */
+      hit(limits: Limits, record: boolean): Promise<Verdict>;
+      open(code: string, limit: number, record: boolean): Promise<Verdict & { fresh: boolean }>;
     };
   };
 }
@@ -274,41 +275,59 @@ async function count(
   const member = pass?.level === 'member';
   const own = member ? `member:${id}` : id ? `browser:${id}` : visitor;
 
-  // First, so that a program that drops the cookie creates no counters.
-  if (id && !pass) {
-    const verdict = await counter(`no-cookie:${visitor}`).hit(limitsFrom(env.VISITOR_LIMIT_NO_COOKIE));
-    if (verdict.over) return verdict;
-  }
   // A signed-in reader's text files count as pages only.
-  if (file && !(member && file.text)) {
-    const limit = Number(member ? env.VISITOR_DOCUMENTS_SIGNED_IN : env.VISITOR_DOCUMENTS);
-    if (!(limit > 0)) throw new Error('bad document limit setting');
-    const verdict = await counter(`${own}:documents`).open(file.code, limit);
+  const files = file && !(member && file.text) ? counter(`${own}:documents`) : null;
+  const fileLimit = Number(member ? env.VISITOR_DOCUMENTS_SIGNED_IN : env.VISITOR_DOCUMENTS);
+  if (files) {
+    if (!(fileLimit > 0)) throw new Error('bad document limit setting');
+    const verdict = await files.open(file!.code, fileLimit, false);
     if (verdict.over) return { ...verdict, documents: true };
     // Opened before today: a reload, a download or a second request costs nothing.
     if (!verdict.fresh) return verdict;
   }
-  if (id && !pass) return { over: null, retryAfter: 0 };
 
-  const cap = hourlyCap(env, type);
-  if (cap) {
-    const verdict = await counter(`${own}:${type}`).hit({ minute: Infinity, hour: cap, day: Infinity });
-    if (verdict.over) return verdict;
+  // Every counter this page goes through, the most useful refusal first.
+  const checks: Array<{ name: string; limits: Limits; signInHelps?: (over: Window) => boolean }> = [];
+  if (id && !pass) {
+    // Only this one, so that a program that drops the cookie creates no counters.
+    checks.push({ name: `no-cookie:${visitor}`, limits: limitsFrom(env.VISITOR_LIMIT_NO_COOKIE) });
+  } else {
+    const cap = hourlyCap(env, type);
+    if (cap) checks.push({ name: `${own}:${type}`, limits: { minute: Infinity, hour: cap, day: Infinity } });
+    const signedIn = limitsFrom(env.VISITOR_LIMIT_SIGNED_IN);
+    if (member) {
+      checks.push({ name: own, limits: signedIn });
+    } else if (pass?.level === 'few') {
+      checks.push({ name: `few:${visitor}`, limits: limitsFrom(env.VISITOR_LIMIT_WITHOUT_CHECK) });
+    } else {
+      const checked = pass?.level === 'checked';
+      const limits = limitsFrom(checked ? env.VISITOR_LIMIT_CHECKED : env.VISITOR_LIMIT_NEW);
+      checks.push({ name: own, limits, signInHelps: (over) => signedIn[over] > limits[over] });
+      if (pass) {
+        checks.push({
+          name: `${pass.level}-address:${visitor}`,
+          limits: limitsFrom(checked ? env.VISITOR_LIMIT_CHECKED_ADDRESS : env.VISITOR_LIMIT_NEW_ADDRESS),
+          signInHelps: () => true,
+        });
+      }
+    }
   }
-  if (member) return counter(own).hit(limitsFrom(env.VISITOR_LIMIT_SIGNED_IN));
-  if (pass?.level === 'few') return counter(`few:${visitor}`).hit(limitsFrom(env.VISITOR_LIMIT_WITHOUT_CHECK));
 
-  const checked = pass?.level === 'checked';
-  const limits = limitsFrom(checked ? env.VISITOR_LIMIT_CHECKED : env.VISITOR_LIMIT_NEW);
-  const verdict = await counter(own).hit(limits);
-  if (verdict.over) {
-    return { ...verdict, signInHelps: limitsFrom(env.VISITOR_LIMIT_SIGNED_IN)[verdict.over] > limits[verdict.over] };
+  // Ask all of them, then count: a refused page must cost nothing anywhere, or
+  // reloading would use up the visitor's own or their neighbours' allowance.
+  for (const record of [false, true]) {
+    const verdicts = await Promise.all(checks.map(({ name, limits }) => counter(name).hit(limits, record)));
+    const refused = verdicts.findIndex(({ over }) => over);
+    if (refused >= 0) {
+      const verdict = verdicts[refused];
+      return { ...verdict, signInHelps: checks[refused].signInHelps?.(verdict.over!) };
+    }
   }
-  if (!id) return verdict;
-  const shared = await counter(`${pass!.level}-address:${visitor}`).hit(
-    limitsFrom(checked ? env.VISITOR_LIMIT_CHECKED_ADDRESS : env.VISITOR_LIMIT_NEW_ADDRESS),
-  );
-  return { ...shared, signInHelps: true };
+  if (files) {
+    const verdict = await files.open(file!.code, fileLimit, true);
+    if (verdict.over) return { ...verdict, documents: true };
+  }
+  return { over: null, retryAfter: 0 };
 }
 
 /** First-visit cookies, for withVisitorCookie to add once the page is ready. */
