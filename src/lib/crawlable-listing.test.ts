@@ -6,9 +6,9 @@ import { crawlableListing, listingPath, LISTING_MAX_PAGE } from "./crawlable-lis
 describe("crawlableListing", () => {
   it.each([
     ["?type=case", { type: "case", page: 1 }],
-    ["?type=entity&page=2", { type: "entity", page: 2 }],
-    ["?page=7&type=courtcase", { type: "courtcase", page: 7 }],
-  ])("is the unfiltered listing of one record type: %s", (search, expected) => {
+    ["?type=case&page=2", { type: "case", page: 2 }],
+    ["?page=7&type=case", { type: "case", page: 7 }],
+  ])("is the unfiltered listing of cases: %s", (search, expected) => {
     expect(crawlableListing("/search/", search)).toEqual(expected);
     expect(crawlableListing("/search", search)).toEqual(expected);
   });
@@ -34,8 +34,13 @@ describe("crawlableListing", () => {
   });
 
   it.each([
+    ["people and organizations", "?type=entity"],
+    ["people and organizations, a later page", "?type=entity&page=400"],
+    ["court cases", "?type=courtcase"],
+    ["court cases, a later page", "?page=7&type=courtcase"],
+    ["an escaped type", "?%74ype=%65ntity&page=2"],
     ["documents, whose pages are all noindex", "?type=material"],
-    ["the all tab, which duplicates the typed ones", "?type=all"],
+    ["the all tab, which mixes the types", "?type=all"],
     ["no type at all", ""],
     ["an unknown type", "?type=bogus"],
     ["a repeated type", "?type=case&type=entity"],
@@ -65,13 +70,13 @@ describe("crawlableListing", () => {
 describe("listingPath", () => {
   it("is one URL per (type, page), so one render and one cache entry", () => {
     expect(listingPath({ type: "case", page: 1 })).toBe("/search/?type=case");
-    expect(listingPath({ type: "entity", page: 4 })).toBe("/search/?type=entity&page=4");
+    expect(listingPath({ type: "case", page: 4 })).toBe("/search/?type=case&page=4");
   });
 
   it("round-trips through crawlableListing", () => {
     for (const listing of [
       { type: "case", page: 1 },
-      { type: "courtcase", page: 833 },
+      { type: "case", page: 833 },
     ] as const) {
       const url = new URL(listingPath(listing), "https://jawafdehi.org");
       expect(crawlableListing(url.pathname, url.search)).toEqual(listing);

@@ -78,8 +78,21 @@ import {
   withCanonicalSlashes,
   withSiteSitemaps,
 } from './worker/sitemap';
+import {
+  HUMAN_CHECK_PATH,
+  SIGN_IN_CALLBACK_PATH,
+  SIGN_IN_PATH,
+  handleHumanCheck,
+  handleSignIn,
+  handleSignInCallback,
+  DOCUMENTS_LEFT_PATH,
+  finishVisit,
+  handleDocumentsLeft,
+  limitVisitor,
+  type VisitorLimitsEnv,
+} from './worker/visitor-limits';
 
-interface Env {
+interface Env extends VisitorLimitsEnv {
   ASSETS: {
     fetch(request: Request): Promise<Response>;
   };
@@ -435,7 +448,8 @@ async function handleDocumentPreview(request: Request, env: WorkerEnv, ctx?: Wor
 
   if (request.method === 'GET') {
     const report = reportDocumentOpened(request, env, {
-      url: targetUrl.toString(),
+      // Without the query: it is not recorded, and could hold a signature.
+      url: targetUrl.origin + targetUrl.pathname,
       download,
       bytes: contentLength ? Number(contentLength) : null,
     });
@@ -1591,7 +1605,7 @@ async function serveEdgePage(
   return { fallback: { cacheControl: CACHE_CONTROL_FALLBACK }, marker: 'fallback-error' };
 }
 
-export default {
+const site = {
   async fetch(request: Request, env: Env, ctx?: WorkerContext): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname;
@@ -1600,6 +1614,13 @@ export default {
     // pathname let /api/latest-videos/ miss its handler and fall through to the
     // SPA shell, which answered 200 with HTML where the caller expected JSON.
     const endpoint = normalizePath(path);
+
+    // A sign-in started at the visitor limit comes back here. Ahead of the
+    // redirect below, which owns this path for everyone else.
+    if (endpoint === SIGN_IN_CALLBACK_PATH) {
+      const signedIn = await handleSignInCallback(request, env);
+      if (signedIn) return signedIn;
+    }
 
     // The public consultation pages moved to nrn.jawafdehi.org. Answered first, for
     // every method, before assets and SSR (wrangler.toml routes these paths here).
@@ -1626,7 +1647,24 @@ export default {
       return handleOembed(request);
     }
 
+    if (endpoint === HUMAN_CHECK_PATH) {
+      return handleHumanCheck(request, env, (pathname) => edgeKindForRoute(matchRoute(pathname)?.path) ?? null);
+    }
+    if (endpoint === SIGN_IN_PATH) {
+      return handleSignIn(request, env);
+    }
+
+    // Original files: a number a day for each visitor.
     if (endpoint === '/document-preview') {
+      // Cloudflare's human check covers this one host. The Worker also runs on
+      // jawafdehi.org.np, where only a redirect stands in front of it.
+      if (url.hostname !== 'jawafdehi.org') {
+        return new Response('Not Found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+      }
+      // Only these two are counted.
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
+      }
       // Back from the human check (getDocumentCheckUrl): Cloudflare let this
       // request through, so open the document in the viewer.
       if (url.searchParams.has('view')) {
@@ -1636,7 +1674,10 @@ export default {
           headers: { Location: `/document-viewer?${url.searchParams}`, 'Cache-Control': 'no-store', 'X-Robots-Tag': ORIGINAL_DOCUMENT_ROBOTS },
         });
       }
-      return handleDocumentPreview(request, env, ctx);
+      return (await limitVisitor(request, env, 'document')) ?? handleDocumentPreview(request, env, ctx);
+    }
+    if (endpoint === DOCUMENTS_LEFT_PATH) {
+      return handleDocumentsLeft(request, env);
     }
 
     // Author share cards. Matched here, ahead of the assets binding, because the
@@ -1928,6 +1969,14 @@ export default {
       });
     }
 
+    // The visitor limit. After the redirects, so one visit counts once, and
+    // ahead of EdgePages, so a cached page counts like a fresh one.
+    const recordType = edgeKindForRoute(matched?.path);
+    if (recordType) {
+      const limited = await limitVisitor(request, env, recordType);
+      if (limited) return limited;
+    }
+
     // Sitemaps come from the API through the cached EdgePages entrypoint.
     // /sitemap-site.xml and /sitemap-news.xml, the site's own pages and posts,
     // are static assets and never reach here: the assets binding answers first.
@@ -2003,7 +2052,7 @@ export default {
     // binding. /search/ is pre-rendered, so without this the binding answers
     // every /search URL — ?type=case&page=3 included — with the same static
     // page: no results, no record links, nothing for a crawler to walk. Only
-    // the unfiltered listing of one record type qualifies
+    // the unfiltered listing of cases qualifies
     // (lib/crawlable-listing.ts); everything else gets the pre-rendered page
     // exactly as before, and a listing that fails to render gets it as a 503.
     const listing = crawlableListing(path, url.search);
@@ -2232,6 +2281,12 @@ export default {
       markFallback(spaResponse);
     }
     return spaResponse;
+  },
+};
+
+export default {
+  async fetch(request: Request, env: Env, ctx?: WorkerContext): Promise<Response> {
+    return finishVisit(request, await site.fetch(request, env, ctx));
   },
 };
 

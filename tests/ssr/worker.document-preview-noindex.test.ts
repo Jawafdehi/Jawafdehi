@@ -10,9 +10,19 @@ import worker from '../../worker';
 // all: the proxy builds fresh headers and dropped the bucket's own.
 
 const ORIGINAL = 'https://ngm-store.jawafdehi.org/uploads/ciaa/press-releases/files/1235.pdf';
+const VISITOR = { 'CF-Connecting-IP': '192.0.2.10' };
 
+/** Files are served only to a visitor who is counted (worker/visitor-limits.ts). */
 function makeEnv() {
+  const within = async () => ({ over: null, retryAfter: 0, fresh: true, left: 4 });
   return {
+    VISITOR_LIMITS: 'on',
+    TURNSTILE_SITE_KEY: 'test-site-key',
+    TURNSTILE_SECRET_KEY: 'test-secret',
+    VISITOR_LIMIT_NO_COOKIE: '5/10/30',
+    VISITOR_DOCUMENTS: '5',
+    VISITOR_DOCUMENTS_ADDRESS: '100',
+    VISITOR_COUNTER: { idFromName: (name: string) => name, get: () => ({ hit: within, open: within, giveBack: async () => {} }) },
     ASSETS: {
       fetch: async () => new Response('<!doctype html><html><head></head><body></body></html>', {
         status: 200,
@@ -41,7 +51,7 @@ afterEach(() => {
 describe('/document-preview', () => {
   it.each(['', '&download=1'])('marks an original document noindex, nofollow, noarchive (%s)', async (extra) => {
     const res = await worker.fetch(
-      new Request(`https://jawafdehi.org/document-preview?url=${encodeURIComponent(ORIGINAL)}${extra}`),
+      new Request(`https://jawafdehi.org/document-preview?url=${encodeURIComponent(ORIGINAL)}${extra}`, { headers: VISITOR }),
       makeEnv(),
     );
 
@@ -51,9 +61,22 @@ describe('/document-preview', () => {
   });
 
   it('keeps no copy of a document in the browser', async () => {
-    const res = await worker.fetch(new Request(`https://jawafdehi.org/document-preview?url=${encodeURIComponent(ORIGINAL)}`), makeEnv());
+    const res = await worker.fetch(new Request(`https://jawafdehi.org/document-preview?url=${encodeURIComponent(ORIGINAL)}`, { headers: VISITOR }), makeEnv());
     expect(res.headers.get('Cache-Control')).toBe('private, no-store');
   });
+
+  it.each(['jawafdehi.org.np', 'www.jawafdehi.org.np', 'jawafdehi.example.workers.dev', 'jawafdehi.org.example.com'])(
+    'answers on jawafdehi.org only (%s)',
+    async (host) => {
+      for (const query of [`url=${encodeURIComponent(ORIGINAL)}`, `view=1&type=pdf&url=${encodeURIComponent(ORIGINAL)}`]) {
+        for (const path of ['/document-preview', '/document-preview/']) {
+          const res = await worker.fetch(new Request(`https://${host}${path}?${query}`, { headers: VISITOR }), makeEnv());
+          expect([res.status, res.headers.get('Cache-Control'), res.headers.get('Location')]).toEqual([404, 'no-store', null]);
+        }
+      }
+      expect(fetch).not.toHaveBeenCalled();
+    },
+  );
 
   it('opens the viewer on the same document after the human check', async () => {
     const res = await worker.fetch(
@@ -74,7 +97,7 @@ describe('/document-preview', () => {
     ORIGINAL,
   ])('proxies a file on our own bucket (%s)', async (target) => {
     const res = await worker.fetch(
-      new Request(`https://jawafdehi.org/document-preview?url=${encodeURIComponent(target)}`),
+      new Request(`https://jawafdehi.org/document-preview?url=${encodeURIComponent(target)}`, { headers: VISITOR }),
       makeEnv(),
     );
     expect(res.status).toBe(200);
@@ -85,10 +108,11 @@ describe('/document-preview', () => {
     'http://s3.jawafdehi.org/case_uploads/report.pdf',
   ])('refuses any other host (%s)', async (target) => {
     const res = await worker.fetch(
-      new Request(`https://jawafdehi.org/document-preview?url=${encodeURIComponent(target)}`),
+      new Request(`https://jawafdehi.org/document-preview?url=${encodeURIComponent(target)}`, { headers: VISITOR }),
       makeEnv(),
     );
     expect(res.status).toBe(403);
+    expect(await res.text()).not.toContain('Documents are closed');
   });
 });
 
@@ -128,6 +152,42 @@ describe('the record of an opened document', () => {
   });
 
   it.each([
+    ['another host', 'https://jawafdehi.org.np', {}, '', 404],
+    ['the way back from the check', 'https://jawafdehi.org', {}, '&view=1', 303],
+    ['a refused visitor', 'https://jawafdehi.org', { over: 'day', retryAfter: 60, fresh: false, left: 0 }, '', 429],
+    ['a broken counter', 'https://jawafdehi.org', null, '', 503],
+  ])('reports nothing for %s', async (_, site, verdict, extra, status) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const answer = async () => {
+      if (!verdict) throw new Error('down');
+      return { over: null, retryAfter: 0, fresh: true, left: 4, ...verdict };
+    };
+    const env = { ...makeEnv(), EDGE_SSR_API_SECRET: 's3cret', VISITOR_COUNTER: { idFromName: (name: string) => name, get: () => ({ hit: answer, open: answer, giveBack: async () => {} }) } };
+    const waitUntil = vi.fn();
+    const res = await worker.fetch(new Request(`${site}/document-preview?url=${encodeURIComponent(ORIGINAL)}${extra}`, { headers: READER }), env as never, { waitUntil });
+    expect([res.status, waitUntil.mock.calls.length, vi.mocked(fetch).mock.calls.length]).toEqual([status, 0, 0]);
+    vi.restoreAllMocks();
+  });
+
+  it('sends the whole file while the record is still on its way, and leaves out the query', async () => {
+    let body = '';
+    vi.stubGlobal('fetch', vi.fn((url: string, init: RequestInit) => {
+      if (!url.includes('/internal/document-opened/')) return Promise.resolve(new Response('%PDF'));
+      body = String(init.body);
+      return new Promise(() => {}); // the API never answers
+    }));
+    const waitUntil = vi.fn();
+    const res = await worker.fetch(
+      new Request(`https://jawafdehi.org/document-preview?url=${encodeURIComponent(`${ORIGINAL}?signature=x#page=2`)}`, { headers: READER }),
+      { ...makeEnv(), EDGE_SSR_API_SECRET: 's3cret' },
+      { waitUntil },
+    );
+    expect(await res.text()).toBe('%PDF');
+    expect(waitUntil).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(body).url).toBe(ORIGINAL);
+  });
+
+  it.each([
     { api: async () => new Response(null, { status: 503 }) },
     { api: async () => { throw new Error('down'); } },
     { secret: '' },
@@ -151,7 +211,7 @@ describe('the type a document is sent with', () => {
       return res;
     }));
     return worker.fetch(
-      new Request(`https://jawafdehi.org/document-preview?url=${encodeURIComponent(`https://s3.jawafdehi.org/x/${name}`)}${extra}`),
+      new Request(`https://jawafdehi.org/document-preview?url=${encodeURIComponent(`https://s3.jawafdehi.org/x/${name}`)}${extra}`, { headers: VISITOR }),
       makeEnv(),
     );
   }

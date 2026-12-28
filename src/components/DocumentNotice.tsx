@@ -48,7 +48,7 @@ export function DocumentNotice({
       <div role="alert" className="w-full max-w-md rounded-xl border border-border bg-background p-6 text-foreground">
         <h2 className="text-2xl font-semibold leading-9 text-primary">{t(`documentPreview.${key}Title`, { n })}</h2>
         <p className="mt-2 text-base leading-7">
-          {why === "signed-in" ? t(`documentPreview.stop${unit}`, { count: Number(amount), n: digits(Number(amount)) }) : t(`documentPreview.${key === "address" ? "documents" : key}`)}
+          {why === "signed-in" ? t(`documentPreview.stop${unit}`, { count: Number(amount), n: digits(Number(amount)) }) : t(`documentPreview.${key}`)}
         </p>
         {action ? (
           <a href={action[0]} rel={ORIGINAL_DOCUMENT_REL} className={cn(BUTTON, "w-full justify-center bg-primary-surface text-white")}>

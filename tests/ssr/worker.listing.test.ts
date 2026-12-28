@@ -76,6 +76,10 @@ describe('crawlable search listings at the edge', () => {
   it.each([
     ['a query', '/search/?type=case&q=bribe'],
     ['a filter', '/search/?type=case&tags=land'],
+    ['people and organizations', '/search/?type=entity'],
+    ['a later page of them', '/search/?type=entity&page=400'],
+    ['court cases', '/search/?type=courtcase'],
+    ['a later page of court cases', '/search?page=400&type=courtcase&utm_source=x'],
     ['documents', '/search/?type=material'],
     ['the all tab', '/search/'],
   ])('leaves %s to the pre-rendered page, untouched', async (_, path) => {
@@ -87,6 +91,7 @@ describe('crawlable search listings at the edge', () => {
 
     expect(fetch).not.toHaveBeenCalled();
     expect(render).not.toHaveBeenCalled();
+    expect(res.status).toBe(200);
     expect(await res.text()).toContain('static');
   });
 
@@ -97,7 +102,7 @@ describe('crawlable search listings at the edge', () => {
     const env = makeEnv();
     const { ctx } = makeCtx(env);
 
-    const res = await worker.fetch(new Request('https://jawafdehi.org/search/?type=entity'), env as never, ctx as never);
+    const res = await worker.fetch(new Request('https://jawafdehi.org/search/?type=case'), env as never, ctx as never);
 
     expect(res.status).toBe(503);
     expect(res.headers.get('Cache-Control')).toBe('no-store');
