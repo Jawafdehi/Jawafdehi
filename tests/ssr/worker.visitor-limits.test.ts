@@ -447,8 +447,9 @@ describe('original files', () => {
     expect(html).toContain('Daily document limit reached. Sign in to open more.');
     expect(html).toContain('आजको कागजात सीमा पुग्यो। थप हेर्न साइन इन गर्नुहोस्।');
     // The count is the connection's, and the line below does not repeat the title.
-    expect(html).toContain('which other people may share');
-    expect(html).not.toContain('Sign in to open more. A Google account');
+    expect(html).toContain('This limit is shared by everyone on your internet connection.');
+    expect(html).toContain('यो सीमा तपाईंको इन्टरनेट जडान चलाउने सबैका लागि साझा हो।');
+    expect(html).not.toContain('Google');
     expect(html).toContain('href="/sign-in?next=');
     expect((await open('a', '1.pdf')).status).toBe(200);
     expect((await open('e', '3.pdf', 'member')).status).toBe(200);

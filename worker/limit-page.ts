@@ -174,8 +174,8 @@ export function limitPage(options: LimitPageOptions): Response {
 <noscript><p class="notice">${both(`जाँचका लागि JavaScript चाहिन्छ।${few[0]}`, `The check needs JavaScript.${few[1]}`)}</p>${onward}</noscript>
 ${retry}`,
     address: () => `<p>${both(
-      'यो सीमा एउटै इन्टरनेट जडानबाट खोलिएका सबै कागजातको हो। त्यो जडान अरूले पनि चलाएका हुन सक्छन्। साइन इन गर्न Google खाता भए पुग्छ।',
-      'The limit counts every document opened from this internet connection, which other people may share. A Google account is enough to sign in.',
+      'यो सीमा तपाईंको इन्टरनेट जडान चलाउने सबैका लागि साझा हो।',
+      'This limit is shared by everyone on your internet connection.',
     )}</p>
 ${signInButton}`,
     documents: () => `<p>${both('थप कागजात हेर्न साइन इन गर्नुहोस्। Google खाता भए पुग्छ।', 'Sign in to open more. A Google account is enough.')}</p>
