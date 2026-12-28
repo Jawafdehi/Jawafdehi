@@ -596,6 +596,23 @@ describe('the human check', () => {
     expect(over).toContain('href="/sign-in');
   });
 
+  it('offers the check only where it helps, and sign-in where it does not', async () => {
+    // As in wrangler.toml: the check raises the minute, not the hour.
+    const { env } = makeEnv({ ...KEYS, VISITOR_LIMIT_NEW: '1/2/9', VISITOR_LIMIT_CHECKED: '2/2/9' });
+    const headers = { Cookie: cookieOf(await visit(env)) };
+    const screen = async () => (await visit(env, { headers })).text();
+    expect((await visit(env, { headers })).status).toBe(200);
+    expect(await screen()).toContain('id="check"');
+    vi.setSystemTime(START + 60_000);
+    expect((await visit(env, { headers })).status).toBe(200);
+    vi.setSystemTime(START + 120_000);
+    const hour = await screen();
+    expect(hour).not.toContain('id="check"');
+    expect(hour).toContain('href="/sign-in');
+    // An account has a count of its own, so that does open the page.
+    expect((await visit(env, { headers: { Cookie: await memberCookie() } })).status).toBe(200);
+  });
+
   it('caps an address that keeps solving checks with new cookies', async () => {
     accept();
     const { env } = makeEnv({ ...LIMITS, VISITOR_LIMIT_CHECKED_ADDRESS: '3/9/9' });

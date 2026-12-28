@@ -285,6 +285,8 @@ interface Counted extends Verdict {
   limit?: number;
   /** Signing in would let the visitor go on at once. */
   signInHelps?: boolean;
+  /** False when the visitor would be refused again right after the check. */
+  checkHelps?: boolean;
   /** Uncount the file this request was the first to open. */
   giveBack?: () => Promise<void>;
 }
@@ -331,16 +333,18 @@ async function count(
   }
 
   // Every counter this page goes through, the most useful refusal first.
-  const checks: Array<{ name: string; limits: Limits; signInHelps?: (over: Window) => boolean }> = [];
+  const checks: Array<{ name: string; limits: Limits; signInHelps?: boolean; checkHelps?: (over: Window) => boolean }> = [];
   if (id && !pass) {
     // Only this one: a page view without the cookie creates no counter of its own.
     checks.push({ name: `no-cookie:${visitor}`, limits: limitsFrom(env.VISITOR_LIMIT_NO_COOKIE) });
   } else {
     const cap = hourlyCap(env, type);
-    if (cap) checks.push({ name: `${own}:${type}`, limits: { minute: Infinity, hour: cap, day: Infinity } });
-    const signedIn = limitsFrom(env.VISITOR_LIMIT_SIGNED_IN);
+    if (cap) {
+      const limits = { minute: Infinity, hour: cap, day: Infinity };
+      checks.push({ name: `${own}:${type}`, limits, checkHelps: () => false });
+    }
     if (member) {
-      checks.push({ name: own, limits: signedIn });
+      checks.push({ name: own, limits: limitsFrom(env.VISITOR_LIMIT_SIGNED_IN) });
     } else if (pass?.level === 'few') {
       checks.push({ name: `few:${visitor}`, limits: limitsFrom(env.VISITOR_LIMIT_WITHOUT_CHECK) });
     } else {
@@ -348,13 +352,16 @@ async function count(
       // Without the keys there is no cookie and no check: neighbours on a shared
       // address then get its whole ceiling, not one browser's share.
       const unchecked = id ? env.VISITOR_LIMIT_NEW : env.VISITOR_LIMIT_NEW_ADDRESS;
-      const limits = limitsFrom(checked ? env.VISITOR_LIMIT_CHECKED : unchecked);
-      checks.push({ name: own, limits, signInHelps: (over) => signedIn[over] > limits[over] });
+      const afterCheck = limitsFrom(env.VISITOR_LIMIT_CHECKED);
+      const limits = checked ? afterCheck : limitsFrom(unchecked);
+      // The check keeps the browser's count, so it helps only where its limit is
+      // higher. An account has a count of its own.
+      checks.push({ name: own, limits, signInHelps: true, checkHelps: (over) => afterCheck[over] > limits[over] });
       if (pass) {
         checks.push({
           name: `${pass.level}-address:${visitor}`,
           limits: limitsFrom(checked ? env.VISITOR_LIMIT_CHECKED_ADDRESS : env.VISITOR_LIMIT_NEW_ADDRESS),
-          signInHelps: () => true,
+          signInHelps: true,
         });
       }
     }
@@ -367,7 +374,8 @@ async function count(
     const refused = verdicts.findIndex(({ over }) => over);
     if (refused >= 0) {
       const verdict = verdicts[refused];
-      return { ...verdict, signInHelps: checks[refused].signInHelps?.(verdict.over!) };
+      const { signInHelps, checkHelps } = checks[refused];
+      return { ...verdict, signInHelps, checkHelps: checkHelps?.(verdict.over!) };
     }
   }
   if (!files.length) return { over: null, retryAfter: 0 };
@@ -497,7 +505,7 @@ export async function limitVisitor(request: Request, env: VisitorLimitsEnv, type
       code: (await hmac(secret || 'no key yet', `visitor-file:v1:${target}`)).slice(0, 16),
       text: type === 'material' || /\.(md|txt)$/i.test(target.split(/[?#]/)[0]),
     };
-    const { over, retryAfter, documents, signInHelps, left, limit, giveBack } = await Promise.race([
+    const { over, retryAfter, documents, signInHelps, checkHelps, left, limit, giveBack } = await Promise.race([
       count(env, visitor, pass, id, type, file || null),
       new Promise<never>((_, reject) => {
         // A file is refused when this fails, so it gets longer.
@@ -521,7 +529,7 @@ export async function limitVisitor(request: Request, env: VisitorLimitsEnv, type
     // The level, window and page type only: no address or account in the logs.
     console.warn('[visitor-limits] over the limit', pass?.level ?? 'no cookie', over, type);
 
-    const screen = documents ? (member ? 'stop' : documents) : mayCheck && page.siteKey ? 'check' : 'stop';
+    const screen = documents ? (member ? 'stop' : documents) : mayCheck && page.siteKey && checkHelps !== false ? 'check' : 'stop';
     const res = limitPage({
       ...page,
       signIn: page.signIn && !member && (screen !== 'stop' || Boolean(signInHelps)),
