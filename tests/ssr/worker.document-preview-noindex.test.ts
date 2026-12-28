@@ -50,6 +50,46 @@ describe('/document-preview', () => {
     expect(res.headers.get('X-Robots-Tag')).toBe('noindex, nofollow, noarchive');
   });
 
+  const serve = (type: string, status = 200) =>
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('body', { status, headers: { 'content-type': type } })));
+  const open = (target: string) =>
+    worker.fetch(new Request(`https://jawafdehi.org/document-preview?url=${encodeURIComponent(target)}`), makeEnv());
+
+  it.each(['text/html; charset=utf-8', 'image/svg+xml', 'application/xhtml+xml', 'application/pdfx', ''])(
+    'sends a file the viewer does not show as a download (%s)',
+    async (type) => {
+      serve(type);
+      const res = await open('https://s3.jawafdehi.org/x/page.html');
+      expect(res.headers.get('Content-Type')).toBe('application/octet-stream');
+      expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff');
+      expect(res.headers.get('Content-Disposition')).toMatch(/^attachment; filename="page\.html"/);
+    },
+  );
+
+  it.each(['application/pdf', 'text/markdown; charset=utf-8', 'text/plain'])('shows %s in the browser, and keeps no copy', async (type) => {
+    serve(type);
+    const res = await open(ORIGINAL);
+    expect(res.headers.get('Content-Type')).toBe(type);
+    expect(res.headers.get('Content-Disposition')).toBeNull();
+    expect(res.headers.get('Cache-Control')).toBe('private, no-store');
+  });
+
+  it('names a download in Nepali, and survives a badly encoded name', async () => {
+    serve('application/msword');
+    const res = await open('https://s3.jawafdehi.org/x/फैसला.doc');
+    expect(res.headers.get('Content-Disposition')).toBe(
+      `attachment; filename="_____.doc"; filename*=UTF-8''${encodeURIComponent('फैसला.doc')}`,
+    );
+    expect((await open('https://s3.jawafdehi.org/x/100%.doc')).status).toBe(200);
+  });
+
+  it("does not pass on the storage's error page", async () => {
+    serve('text/html', 404);
+    const res = await open(ORIGINAL);
+    expect(res.status).toBe(404);
+    expect(await res.text()).toBe('');
+  });
+
   it('opens the viewer on the same document after the human check', async () => {
     const res = await worker.fetch(
       new Request(`https://jawafdehi.org/document-preview?${new URLSearchParams({ view: '1', title: 'क & ख', type: 'pdf', url: ORIGINAL })}`),

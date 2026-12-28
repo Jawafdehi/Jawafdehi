@@ -38,6 +38,7 @@ import {
   DocumentPreviewDialog,
   type PreviewDocument,
 } from "@/components/DocumentPreviewDialog";
+import { DocumentsLeftNote } from "@/components/DocumentsLeft";
 import { ShareButton } from "@/components/ShareButton";
 import { seriesBySource, seriesSearchPath } from "@/data/material-series";
 import {
@@ -61,7 +62,7 @@ import {
   MATERIAL_CARD_WIDTH,
 } from "@/lib/material-meta";
 import { ORIGINAL_DOCUMENT_REL } from "@/lib/original-document";
-import { getDocumentLinkUrl, publisherUrl } from "@/utils/document-preview-url";
+import { getDocumentLinkUrl, isOurDocument, publisherUrl } from "@/utils/document-preview-url";
 import { LinkifiedText } from "@/components/LinkifiedText";
 import {
   CHARGE_SHEET_KEYS,
@@ -659,6 +660,8 @@ export default function MaterialProfile() {
                       </Button>
                     ) : null}
                   </div>
+
+                  {links.some((link) => isOurDocument(link.href)) ? <DocumentsLeftNote /> : null}
 
                   {withheldPendingRedaction ? (
                     <p

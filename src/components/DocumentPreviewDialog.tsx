@@ -22,7 +22,8 @@ import {
 } from "@/components/ui/dialog";
 import { ClientOnly } from "@/components/ClientOnly";
 import { DocumentNotice } from "@/components/DocumentNotice";
-import { getDocumentCheckUrl, getDocumentProxyUrl, getDocumentViewerUrl, isHumanCheck } from "@/utils/document-preview-url";
+import { DocumentsLeftBar } from "@/components/DocumentsLeft";
+import { getDocumentCheckUrl, getDocumentProxyUrl, getDocumentViewerUrl, documentsLeftOf, refusalOf, type DocumentsLeft, type Refusal } from "@/utils/document-preview-url";
 import { lazyChunk } from "@/lib/chunk-reload";
 import { ORIGINAL_DOCUMENT_REL } from "@/lib/original-document";
 
@@ -71,8 +72,11 @@ export function DocumentPreviewViewer({
   const { t } = useTranslation();
   const [markdown, setMarkdown] = useState("");
   const [markdownError, setMarkdownError] = useState(false);
-  // The file was refused, not broken: closed to readers, or behind a human check.
-  const [refused, setRefused] = useState<false | "closed" | "check">(false);
+  // The file was refused, not broken: closed, behind a check, or over a limit.
+  const [refused, setRefused] = useState<Refusal | null>(null);
+  const [left, setLeft] = useState<DocumentsLeft | null>(null);
+  // The PDF is fetched here, once, for the pages and the thumbnails both.
+  const [pdfFile, setPdfFile] = useState<Blob | null>(null);
   const [isLoadingMarkdown, setIsLoadingMarkdown] = useState(false);
   const [pageCount, setPageCount] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
@@ -98,36 +102,34 @@ export function DocumentPreviewViewer({
   }, [currentPage]);
 
   useEffect(() => {
-    setRefused(false);
-    if (document.type !== "markdown") {
-      setMarkdown("");
-      setMarkdownError(false);
-      setIsLoadingMarkdown(false);
-      return;
-    }
-
     const controller = new AbortController();
+    const isText = document.type === "markdown";
 
+    setRefused(null);
+    setLeft(null);
+    setPdfFile(null);
     setMarkdown("");
     setMarkdownError(false);
-    setIsLoadingMarkdown(true);
+    setIsLoadingMarkdown(isText);
 
     fetch(previewUrl, { signal: controller.signal })
       .then((response) => {
-        if (isHumanCheck(response) || response.status === 403) {
-          setRefused(isHumanCheck(response) ? "check" : "closed");
-          return "";
+        const refusal = refusalOf(response);
+        if (refusal) {
+          setRefused(refusal);
+          return;
         }
         if (!response.ok) {
-          throw new Error(`Failed to load markdown: ${response.status}`);
+          throw new Error(`Failed to load the document: ${response.status}`);
         }
 
-        return response.text();
+        setLeft(documentsLeftOf(response));
+        return isText ? response.text().then(setMarkdown) : response.blob().then(setPdfFile);
       })
-      .then((text) => setMarkdown(text))
       .catch((error: unknown) => {
         if (error instanceof DOMException && error.name === "AbortError") return;
-        setMarkdownError(true);
+        if (isText) setMarkdownError(true);
+        else setPdfError(true);
       })
       .finally(() => {
         if (!controller.signal.aborted) {
@@ -164,16 +166,6 @@ export function DocumentPreviewViewer({
 
     return () => resizeObserver.disconnect();
   }, [fullPage]);
-
-  // pdf.js reports only the status, so ask again for the headers.
-  const askWhyRefused = () => {
-    const loadId = pdfLoadIdRef.current;
-    fetch(previewUrl, { method: "HEAD" })
-      .then((response) => (isHumanCheck(response) ? "check" : "closed"), () => "closed" as const)
-      .then((why) => {
-        if (pdfLoadIdRef.current === loadId) setRefused(why);
-      });
-  };
 
   const goToPage = (page: number) => {
     const nextPage = clamp(page, 1, Math.max(pageCount, 1));
@@ -309,6 +301,8 @@ export function DocumentPreviewViewer({
         )}
       </div>
 
+      {left && !refused ? <DocumentsLeftBar value={left} /> : null}
+
       {!isMarkdown && !refused && (
         <div className="flex shrink-0 items-center gap-2 bg-code-surface px-3 py-2">
           <div className="flex min-w-0 flex-1 items-center gap-1 rounded-full bg-[#303134] px-3 py-2 text-sm text-white/85 shadow-sm">
@@ -401,7 +395,8 @@ export function DocumentPreviewViewer({
       <div ref={previewContainerRef} className="flex min-h-0 flex-1 overflow-hidden bg-[#050505]">
         {refused ? (
           <DocumentNotice
-            checkUrl={refused === "check" ? getDocumentCheckUrl(document) : undefined}
+            refusal={refused}
+            checkUrl={getDocumentCheckUrl(document)}
             sourceUrl={document.sourceUrl}
           />
         ) : isMarkdown ? (
@@ -445,10 +440,10 @@ export function DocumentPreviewViewer({
                 currentPage={currentPage}
                 getPageHeight={getPageHeight}
                 goToPage={goToPage}
-                onRefused={askWhyRefused}
                 pageCount={pageCount}
                 pageRefs={pageRefs}
                 pdfError={pdfError}
+                pdfFile={pdfFile}
                 pdfLoadIdRef={pdfLoadIdRef}
                 previewUrl={previewUrl}
                 renderedPageWidth={renderedPageWidth}

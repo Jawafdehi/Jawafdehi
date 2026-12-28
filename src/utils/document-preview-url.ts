@@ -84,8 +84,36 @@ export function publisherUrl(...urls: Array<string | null | undefined>): string 
  * fetch() can't show that page; the header is how Cloudflare marks it:
  * developers.cloudflare.com/cloudflare-challenges/challenge-types/challenge-pages/detect-response/
  */
-export function isHumanCheck(response: Response): boolean {
+function isHumanCheck(response: Response): boolean {
   return response.headers.get("cf-mitigated") === "challenge";
+}
+
+/** Why a file was refused, and what the reader can do about it. */
+export type Refusal =
+  | { why: "closed" }
+  | { why: "check" }
+  /** Too many pages: the site's own check, on its own page. */
+  | { why: "pages" }
+  /** The day's documents are used up; signing in opens more. */
+  | { why: "documents"; limit: number }
+  /** Many documents went to this internet address today; signing in opens more. */
+  | { why: "address" }
+  /** The same for a signed-in reader, who can only wait. Seconds. */
+  | { why: "signed-in"; retryAfter: number };
+
+/** Null when the file was not refused: it is open, missing or broken. */
+export function refusalOf(response: Response): Refusal | null {
+  if (isHumanCheck(response)) return { why: "check" };
+  if (response.status !== 403 && response.status !== 429) return null;
+  // Set by the Worker's visitor limits. A 403 without it is a closed file.
+  const which = response.headers.get("X-Visitor-Limit");
+  if (response.status === 403 && !which) return { why: "closed" };
+  const limit = Number(response.headers.get("X-Visitor-Limit-Documents"));
+  const retryAfter = Number(response.headers.get("Retry-After"));
+  if (which === "address") return { why: "address" };
+  if (which === "documents" && limit > 0) return { why: "documents", limit };
+  if (which === "signed-in" && retryAfter > 0) return { why: "signed-in", retryAfter };
+  return { why: "pages" };
 }
 
 /**
@@ -106,4 +134,15 @@ export function getDocumentViewerUrl(document: DocumentPreviewUrlInput): string 
   });
 
   return `/document-viewer?${params.toString()}`;
+}
+
+/** How many documents this reader can still open today. */
+export type DocumentsLeft = { left: number; limit: number; signedIn: boolean };
+
+/** From the Worker's headers on a document, or on /documents-left. Null where nothing is counted. */
+export function documentsLeftOf(response: Response): DocumentsLeft | null {
+  const left = response.headers.get("X-Documents-Left");
+  const limit = Number(response.headers.get("X-Documents-Limit"));
+  if (!response.ok || !left || !/^\d+$/.test(left) || !(limit > 0)) return null;
+  return { left: Number(left), limit, signedIn: response.headers.get("X-Documents-Signed-In") === "1" };
 }

@@ -13,7 +13,7 @@ import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import { TranscriptReader } from "@/components/materials/TranscriptReader";
 import { ORIGINAL_DOCUMENT_REL } from "@/lib/original-document";
-import { getDocumentProxyUrl, isHumanCheck, isOurDocument } from "@/utils/document-preview-url";
+import { getDocumentProxyUrl, isOurDocument, refusalOf, type Refusal } from "@/utils/document-preview-url";
 
 /**
  * A count from the query string, or undefined.
@@ -34,33 +34,35 @@ function positiveParam(raw: string | null): number | undefined {
  */
 function OpenFile({ url }: Readonly<{ url: string }>) {
   const { t } = useTranslation();
-  const [state, setState] = useState<"asking" | "closed" | "check" | "open">("asking");
+  // Through our own door, as a download: the file host itself is closed.
+  const file = getDocumentProxyUrl(url, true);
+  const [state, setState] = useState<"asking" | "open" | Refusal>("asking");
 
   useEffect(() => {
     let current = true;
     setState("asking");
-    fetch(getDocumentProxyUrl(url), { method: "HEAD" })
-      .then((r) => (isHumanCheck(r) ? "check" : r.status === 403 ? "closed" : "open"), () => "open" as const)
+    fetch(file, { method: "HEAD" })
+      .then((r) => refusalOf(r) ?? ("open" as const), () => "open" as const)
       .then((answer) => {
         if (!current) return;
         setState(answer);
-        if (answer === "open") window.location.replace(url);
+        if (answer === "open") window.location.replace(file);
       });
     return () => {
       current = false;
     };
-  }, [url]);
+  }, [file]);
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <Navbar />
       <main id="main-content" className="layout-container flex flex-1 flex-col">
-        {state === "closed" || state === "check" ? (
-          // The file host shows the check itself, then the file.
-          <DocumentNotice checkUrl={state === "check" ? url : undefined} />
+        {typeof state === "object" ? (
+          // Cloudflare shows its check on the file's address, then the file.
+          <DocumentNotice refusal={state} checkUrl={file} />
         ) : state === "open" ? (
           // A download leaves this page where it is, so it can't go on saying "loading".
-          <a href={url} rel={ORIGINAL_DOCUMENT_REL} className="m-auto inline-flex min-h-11 items-center py-16 text-primary underline underline-offset-4">
+          <a href={file} rel={ORIGINAL_DOCUMENT_REL} className="m-auto inline-flex min-h-11 items-center py-16 text-primary underline underline-offset-4">
             {t("documentPreview.download")}
           </a>
         ) : (

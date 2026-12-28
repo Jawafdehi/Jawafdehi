@@ -325,10 +325,21 @@ async function handleOembed(request: Request): Promise<Response> {
   }
 }
 
-function getPreviewFilename(targetUrl: URL): string {
-  const lastSegment = targetUrl.pathname.split('/').filter(Boolean).pop();
-  return lastSegment ? decodeURIComponent(lastSegment).replace(/["\\]/g, '') : 'document';
+/** `attachment` with the file's own name. A header takes ASCII only, so a Nepali name goes in filename*. */
+function attachmentHeader(targetUrl: URL): string {
+  let name = targetUrl.pathname.split('/').filter(Boolean).pop() || 'document';
+  try {
+    name = decodeURIComponent(name);
+  } catch {
+    // Not valid percent-encoding: keep it as it is.
+  }
+  const ascii = name.replace(/[^\x20-\x7e]|["\\]/g, '_');
+  const encoded = encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
 }
+
+/** The types the viewer shows. Every other file is a download. */
+const INLINE_DOCUMENT = /^(application\/pdf|text\/markdown|text\/plain)\s*(;|$)/i;
 
 async function handleDocumentPreview(request: Request): Promise<Response> {
   const url = new URL(request.url);
@@ -357,9 +368,13 @@ async function handleDocumentPreview(request: Request): Promise<Response> {
   });
 
   const headers = new Headers();
-  headers.set('Content-Type', upstream.headers.get('Content-Type') || 'application/octet-stream');
+  const type = upstream.headers.get('Content-Type') ?? '';
+  const inline = INLINE_DOCUMENT.test(type);
+  headers.set('Content-Type', inline ? type : 'application/octet-stream');
+  headers.set('X-Content-Type-Options', 'nosniff');
   headers.set('Access-Control-Allow-Origin', '*');
-  headers.set('Cache-Control', upstream.ok ? 'public, max-age=3600' : 'no-store');
+  // Not kept anywhere: each opening is asked for, and answered, on its own.
+  headers.set('Cache-Control', 'private, no-store');
   // This route serves ORIGINAL source files (court orders, charge sheets, scans)
   // under jawafdehi.org, the one host the zone-wide Cloudflare noindex rule
   // exempts. Originals can carry private data that only our redacted
@@ -370,11 +385,14 @@ async function handleDocumentPreview(request: Request): Promise<Response> {
   // upstream bucket's own X-Robots-Tag would otherwise be lost here.
   headers.set('X-Robots-Tag', ORIGINAL_DOCUMENT_ROBOTS);
 
+  // The storage's own error page is not a document.
+  if (!upstream.ok) return new Response(null, { status: upstream.status, headers });
+
   const contentLength = upstream.headers.get('Content-Length');
   if (contentLength) headers.set('Content-Length', contentLength);
 
-  if (url.searchParams.get('download') === '1') {
-    headers.set('Content-Disposition', `attachment; filename="${getPreviewFilename(targetUrl)}"`);
+  if (!inline || url.searchParams.get('download') === '1') {
+    headers.set('Content-Disposition', attachmentHeader(targetUrl));
   }
 
   return new Response(upstream.body, {

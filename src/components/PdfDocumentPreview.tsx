@@ -28,11 +28,11 @@ interface PdfDocumentPreviewProps {
   currentPage: number;
   getPageHeight: (pageNumber: number, width: number) => number;
   goToPage: (page: number) => void;
-  /** The file host answered 403. */
-  onRefused: () => void;
   pageCount: number;
   pageRefs: MutableRefObject<Record<number, HTMLDivElement | null>>;
   pdfError: boolean;
+  /** Null while it is being fetched. */
+  pdfFile: Blob | null;
   pdfLoadIdRef: MutableRefObject<number>;
   previewUrl: string;
   renderedPageWidth: number;
@@ -48,10 +48,10 @@ export function PdfDocumentPreview({
   currentPage,
   getPageHeight,
   goToPage,
-  onRefused,
   pageCount,
   pageRefs,
   pdfError,
+  pdfFile,
   pdfLoadIdRef,
   previewUrl,
   renderedPageWidth,
@@ -90,6 +90,13 @@ export function PdfDocumentPreview({
     })();
   };
 
+  const loading = <p className="text-sm text-white/70">{t("documentPreview.loading")}</p>;
+  const failed = (
+    <div className="rounded-lg border border-dashed border-white/20 bg-white/5 p-4 text-sm text-white/70">
+      {t("documentPreview.pdfError")}
+    </div>
+  );
+
   return (
     <>
       <aside className="hidden w-24 shrink-0 overflow-y-auto border-r border-white/10 bg-[#111214] px-3 py-4 md:block">
@@ -97,7 +104,7 @@ export function PdfDocumentPreview({
           <PanelLeft className="h-4 w-4" aria-hidden="true" />
           <span className="sr-only">{t("documentPreview.thumbnails")}</span>
         </div>
-        <Document file={previewUrl} loading={null} error={null}>
+        <Document file={pdfFile} loading={null} error={null} noData={null}>
           {Array.from({ length: pageCount }, (_, index) => {
             const pageNumber = index + 1;
 
@@ -134,23 +141,13 @@ export function PdfDocumentPreview({
         <div className="flex min-h-full justify-center">
           <Document
             key={previewUrl}
-            file={previewUrl}
-            loading={
-              <p className="text-sm text-white/70">
-                {t("documentPreview.loading")}
-              </p>
-            }
-            error={
-              <div className="rounded-lg border border-dashed border-white/20 bg-white/5 p-4 text-sm text-white/70">
-                {t("documentPreview.pdfError")}
-              </div>
-            }
+            file={pdfFile}
+            loading={loading}
+            error={failed}
+            // No file yet: still being fetched, or the fetch failed.
+            noData={pdfError ? failed : loading}
             onLoadSuccess={handleLoadSuccess}
-            onLoadError={(error) => {
-              // pdf.js puts the HTTP status on its ResponseException.
-              if ((error as { status?: number }).status === 403) onRefused();
-              setPdfError(true);
-            }}
+            onLoadError={() => setPdfError(true)}
             className="flex flex-col items-center gap-6"
           >
             {!pdfError &&
