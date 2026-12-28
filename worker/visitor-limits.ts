@@ -166,8 +166,8 @@ async function dns(name: string, type: 'PTR' | 'A' | 'AAAA'): Promise<string[]> 
   const res = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=${type}`, {
     headers: { Accept: 'application/dns-json' },
     signal: AbortSignal.timeout(2000),
-    // Kept as long as the answer itself allows, so a failure is not kept for an hour.
-    cf: { cacheEverything: true },
+    // Short, because a failed lookup is kept as long as a good one.
+    cf: { cacheEverything: true, cacheTtl: 60 },
   } as RequestInit);
   if (!res.ok) throw new Error(`DNS answered ${res.status}`);
   const { Status = 0, Answer } = (await res.json()) as { Status?: number; Answer?: Array<{ data: string }> };
