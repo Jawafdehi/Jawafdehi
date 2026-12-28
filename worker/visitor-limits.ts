@@ -1,28 +1,39 @@
 // SPDX-License-Identifier: Hippocratic-3.0
-// Per-visitor limits on record pages, plus a human check (Cloudflare Turnstile).
+// Limits on record pages, in three levels, plus the human check (Cloudflare
+// Turnstile) and the sign-in that raise them.
 //
 // On 22 Dec 2026 three rented computers posing as desktop Chrome copied 24,330
-// pages. The API limits each address, but the Worker calls it with its own
-// allowance, so the website had no limit at all.
+// pages; on 28 Dec two more took 27,600. The API limits each address, but the
+// Worker calls it with its own allowance, so the website had no limit at all.
 //
-// The count lives in a Durable Object per address (worker/visitor-counter.ts).
-// Everything here fails OPEN: a broken counter must never take the site down.
+//   anonymous   counted per address
+//   checked     counted per BROWSER, so people who share one mobile address stop
+//               sharing one allowance; all checked browsers on an address also
+//               share a daily ceiling, or solving checks would buy unlimited pages
+//   signed in   counted per account, wherever it is used
+//
+// The counts live in Durable Objects (worker/visitor-counter.ts). Counting fails
+// OPEN: a broken counter must never take the site down.
 
-import { escapeHtml } from '../src/utils/seo';
+import { limitPage, type Notice } from './limit-page';
 
 export interface VisitorLimitsEnv {
   /** "on" turns the limits on; anything else is off. */
   VISITOR_LIMITS?: string;
-  VISITOR_LIMIT_MINUTE?: string;
-  VISITOR_LIMIT_HOUR?: string;
-  VISITOR_LIMIT_DAY?: string;
-  /** Public Turnstile site key. Without both keys the page is a plain 429. */
+  /** Pages a minute/hour/day, e.g. "20/200/600". */
+  VISITOR_LIMIT_ANONYMOUS?: string;
+  VISITOR_LIMIT_CHECKED?: string;
+  VISITOR_LIMIT_SIGNED_IN?: string;
+  /** Pages a day for all checked browsers on one address together. */
+  VISITOR_LIMIT_CHECKED_ADDRESS_DAY?: string;
+  /** Public Turnstile site key. */
   TURNSTILE_SITE_KEY?: string;
-  /** Secret. Also signs the pass cookie, so rotating it ends every pass. */
+  /** Secret. Also signs the pass cookie, so without it there is neither a check
+   *  nor a sign-in level, and rotating it ends every pass. */
   TURNSTILE_SECRET_KEY?: string;
   VISITOR_COUNTER?: {
     idFromName(name: string): unknown;
-    get(id: unknown): { hit(limits: Limits, human: boolean): Promise<Verdict> };
+    get(id: unknown): { hit(limits: Limits): Promise<Verdict> };
   };
 }
 
@@ -41,18 +52,16 @@ export interface Verdict {
 export const DAY_MS = 86_400_000;
 const WINDOW_MS: Limits = { minute: 60_000, hour: 3_600_000, day: DAY_MS };
 const COUNTER_TIMEOUT_MS = 1000;
-const PASS_SECONDS = 3600;
-const PASS_COOKIE = '__Host-human-pass';
 export const HUMAN_CHECK_PATH = '/human-check';
+export const SIGN_IN_PATH = '/sign-in';
 
 /**
  * Is one more page allowed, given the times (ms, oldest first) of the pages
  * already served? Sliding windows, so there is no double allowance at the turn
- * of a minute. A passed human check lifts the minute limit only.
+ * of a minute.
  */
-export function decide(times: readonly number[], now: number, limits: Limits, human: boolean): Verdict {
+export function decide(times: readonly number[], now: number, limits: Limits): Verdict {
   for (const window of ['day', 'hour', 'minute'] as const) {
-    if (window === 'minute' && human) continue;
     // The Nth most recent page: while it is inside the window, the limit is used up.
     const nth = times[times.length - limits[window]];
     if (nth !== undefined && nth > now - WINDOW_MS[window]) {
@@ -89,7 +98,9 @@ export function visitorKey(address: string | null): string | null {
 //     cloud customers share them, the 22 December copier included.
 //  3. Reverse DNS confirmed by forward DNS, the method Google, Bing and Apple
 //     document. Only looked up for a self-declared crawler over its limit.
-const VERIFIED_CATEGORIES = new Set(['Search Engine Crawler', 'Page Preview']);
+// The two AI ones look things up to answer a reader and are allowed in
+// public/robots.txt. Training crawlers ('AI Crawler') are not here.
+const VERIFIED_CATEGORIES = new Set(['Search Engine Crawler', 'Page Preview', 'AI Search', 'AI Assistant']);
 // Meta (publishing depends on it), Twitter/X, LinkedIn, Telegram (three).
 const PREVIEW_NETWORKS = new Set([32934, 13414, 14413, 62041, 62014, 59930]);
 const CRAWLER_HOSTS: ReadonlyArray<[RegExp, string]> = [
@@ -134,41 +145,82 @@ export async function isSearchCrawler(userAgent: string, address: string): Promi
   }
 }
 
-// --- The pass: proof of a solved check, tied to the address, for an hour -----
+// --- The pass: a signed cookie that says which level a browser is on ---------
+//
+// Not tied to the address: a phone changes address as it moves. Nothing is
+// gained by copying a pass around, because its pages are counted by its id.
+//
+//   checked  solved the human check. `id` is random, one per solved check.
+//   member   signed in. `id` is a keyed hash of the account, never the account.
+//   few      the check would not load. Counted per address, whatever the id.
+
+export type Level = 'checked' | 'member' | 'few';
+export interface Pass {
+  level: Level;
+  id: string;
+}
+const PASS_COOKIE = '__Host-visitor-pass';
+const PASS_SECONDS: Record<Level, number> = { checked: 86_400, member: 7 * 86_400, few: 3600 };
+// A way on for a browser the check cannot load in. Small enough to be useless
+// to a copier: 60 pages a day for each address.
+const FEW_LIMITS: Limits = { minute: 5, hour: 20, day: 60 };
+
+const hex = (bytes: ArrayBuffer | Uint8Array) =>
+  [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+const randomHex = (bytes: number) => hex(crypto.getRandomValues(new Uint8Array(bytes)));
 
 function hmacKey(secret: string): Promise<CryptoKey> {
   const algorithm = { name: 'HMAC', hash: 'SHA-256' };
   return crypto.subtle.importKey('raw', new TextEncoder().encode(secret), algorithm, false, ['sign', 'verify']);
 }
-const passMessage = (visitor: string, expires: string) =>
-  new TextEncoder().encode(`human-pass:v1:${visitor}:${expires}`);
-
-export async function signPass(secret: string, visitor: string, now: number): Promise<string> {
-  const expires = String(Math.floor(now / 1000) + PASS_SECONDS);
-  const signature = await crypto.subtle.sign('HMAC', await hmacKey(secret), passMessage(visitor, expires));
-  return `${expires}.${[...new Uint8Array(signature)].map((byte) => byte.toString(16).padStart(2, '0')).join('')}`;
+async function hmac(secret: string, message: string): Promise<string> {
+  return hex(await crypto.subtle.sign('HMAC', await hmacKey(secret), new TextEncoder().encode(message)));
 }
 
-export async function verifyPass(secret: string, visitor: string, cookies: string | null, now: number) {
-  const match = new RegExp(`(?:^|;\\s*)${PASS_COOKIE}=(\\d{1,12})\\.([0-9a-f]{64})(?:;|$)`).exec(cookies ?? '');
-  if (!match || Number(match[1]) * 1000 <= now) return false;
-  const signature = Uint8Array.from(match[2].match(/../g)!, (hex) => Number.parseInt(hex, 16));
+/** The `name=value` of the pass cookie. */
+export async function signPass(secret: string, { level, id }: Pass, now: number): Promise<string> {
+  const body = `${level}.${id}.${Math.floor(now / 1000) + PASS_SECONDS[level]}`;
+  return `${PASS_COOKIE}=${body}.${await hmac(secret, `visitor-pass:v1:${body}`)}`;
+}
+
+export async function readPass(secret: string, cookies: string | null, now: number): Promise<Pass | null> {
+  const match = new RegExp(
+    `(?:^|;\\s*)${PASS_COOKIE}=((checked|member|few)\\.([0-9a-f]{32})\\.(\\d{1,12}))\\.([0-9a-f]{64})(?:;|$)`,
+  ).exec(cookies ?? '');
+  if (!match || Number(match[4]) * 1000 <= now) return null;
+  const signature = Uint8Array.from(match[5].match(/../g)!, (pair) => Number.parseInt(pair, 16));
+  const message = new TextEncoder().encode(`visitor-pass:v1:${match[1]}`);
   // verify() compares in constant time.
-  return crypto.subtle.verify('HMAC', await hmacKey(secret), signature, passMessage(visitor, match[1]));
+  const valid = await crypto.subtle.verify('HMAC', await hmacKey(secret), signature, message);
+  return valid ? { level: match[2] as Level, id: match[3] } : null;
 }
 
-// --- The Worker's two entry points -------------------------------------------
+// --- Counting ----------------------------------------------------------------
 
-function limitsFrom(env: VisitorLimitsEnv): Limits {
-  const read = (value: string | undefined, fallback: number) => {
-    const parsed = Number(value);
-    return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
-  };
-  return {
-    minute: read(env.VISITOR_LIMIT_MINUTE, 20),
-    hour: read(env.VISITOR_LIMIT_HOUR, 200),
-    day: read(env.VISITOR_LIMIT_DAY, 600),
-  };
+function limitsFrom(value: string | undefined, fallback: Limits): Limits {
+  const [minute, hour, day] = (value ?? '').split('/').map(Number);
+  return [minute, hour, day].every((n) => Number.isInteger(n) && n > 0) ? { minute, hour, day } : fallback;
+}
+
+/** Count this page view at the visitor's level. */
+async function count(env: VisitorLimitsEnv, visitor: string, pass: Pass | null): Promise<Verdict> {
+  const hit = (name: string, limits: Limits) =>
+    env.VISITOR_COUNTER!.get(env.VISITOR_COUNTER!.idFromName(name)).hit(limits);
+
+  if (pass?.level === 'member') {
+    return hit(`member:${pass.id}`, limitsFrom(env.VISITOR_LIMIT_SIGNED_IN, { minute: 60, hour: 1000, day: 3000 }));
+  }
+  if (pass?.level === 'checked') {
+    const own = await hit(
+      `checked:${pass.id}`,
+      limitsFrom(env.VISITOR_LIMIT_CHECKED, { minute: 40, hour: 400, day: 1200 }),
+    );
+    if (own.over) return own;
+    const day = Number(env.VISITOR_LIMIT_CHECKED_ADDRESS_DAY) || 3000;
+    return hit(`checked-address:${visitor}`, { minute: Infinity, hour: Infinity, day });
+  }
+  const shared = await hit(visitor, limitsFrom(env.VISITOR_LIMIT_ANONYMOUS, { minute: 20, hour: 200, day: 600 }));
+  return shared.over && pass?.level === 'few' ? hit(`few:${visitor}`, FEW_LIMITS) : shared;
 }
 
 /** Count this page view. Returns the 429 to send, or null to serve the page. */
@@ -183,18 +235,24 @@ export async function limitVisitor(request: Request, env: VisitorLimitsEnv): Pro
     const visitor = visitorKey(address);
     if (!address || !visitor || !env.VISITOR_COUNTER) throw new Error('no visitor address or no counter binding');
     const secret = env.TURNSTILE_SECRET_KEY?.trim();
-    const human = Boolean(secret) && (await verifyPass(secret!, visitor, request.headers.get('Cookie'), Date.now()));
+    const pass = secret ? await readPass(secret, request.headers.get('Cookie'), Date.now()) : null;
     const { over, retryAfter } = await Promise.race([
-      env.VISITOR_COUNTER.get(env.VISITOR_COUNTER.idFromName(visitor)).hit(limitsFrom(env), human),
+      count(env, visitor, pass),
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new Error('counter timed out')), COUNTER_TIMEOUT_MS);
       }),
     ]);
     if (!over || (await isSearchCrawler(request.headers.get('User-Agent') ?? '', address))) return null;
-    // The window only: no address in the logs.
-    console.warn('[visitor-limits] over the limit', over);
+    // The level and window only: no address or account in the logs.
+    console.warn('[visitor-limits] over the limit', pass?.level ?? 'anonymous', over);
     const url = new URL(request.url);
-    return limitPage(env, over, retryAfter, url.pathname + url.search);
+    return limitPage({
+      siteKey: siteKey(env),
+      signIn: Boolean(secret),
+      level: pass?.level ?? 'anonymous',
+      retryAfter,
+      next: url.pathname + url.search,
+    });
   } catch (err) {
     console.warn('[visitor-limits] counter failed; allowing', String((err as Error)?.message ?? err));
     return null;
@@ -203,23 +261,70 @@ export async function limitVisitor(request: Request, env: VisitorLimitsEnv): Pro
   }
 }
 
-/** POST /human-check: verify the Turnstile token, set the pass, go back to the page. */
+// --- Getting a pass ----------------------------------------------------------
+
+const NO_STORE = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' };
+const notFound = () => new Response('Not Found', { status: 404, headers: NO_STORE });
+/** The check needs both keys; the secret alone still allows sign-in. */
+const siteKey = (env: VisitorLimitsEnv) =>
+  (env.TURNSTILE_SECRET_KEY?.trim() && env.TURNSTILE_SITE_KEY?.trim()) || null;
+
+/** The page to go back to: always a path on this site. */
+function safeNext(value: unknown, origin: string): string {
+  try {
+    const target = new URL(String(value ?? '/'), origin);
+    // One leading slash, or `//host` would leave the site as a Location.
+    if (target.origin === origin) return `/${target.pathname.replace(/^\/+/, '')}${target.search}${target.hash}`;
+  } catch {
+    // Not a URL.
+  }
+  return '/';
+}
+
+function goTo(location: string, ...cookies: string[]): Response {
+  const headers = new Headers({ ...NO_STORE, Location: location });
+  for (const cookie of cookies) headers.append('Set-Cookie', `${cookie}; Path=/; Secure; HttpOnly; SameSite=Lax`);
+  return new Response(null, { status: 303, headers });
+}
+const passCookie = async (secret: string, pass: Pass) =>
+  `${await signPass(secret, pass, Date.now())}; Max-Age=${PASS_SECONDS[pass.level]}`;
+
+/** The check page again, saying what went wrong. */
+const tryAgain = (notice: Notice, next: string) =>
+  goTo(`${HUMAN_CHECK_PATH}?${new URLSearchParams({ notice, next })}`);
+
+/**
+ * GET /human-check?next=: the check on its own page, for the file viewer and
+ * after a failed try. POST: verify the answer, set the pass, go back.
+ */
 export async function handleHumanCheck(request: Request, env: VisitorLimitsEnv): Promise<Response> {
   const secret = env.TURNSTILE_SECRET_KEY?.trim();
   const address = request.headers.get('CF-Connecting-IP');
-  const visitor = visitorKey(address);
-  const noStore = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' };
-  if (request.method !== 'POST') {
-    return new Response('Method Not Allowed', { status: 405, headers: { ...noStore, Allow: 'POST' } });
-  }
-  if (!secret || !address || !visitor) return new Response('Not Found', { status: 404, headers: noStore });
+  if (!secret || !address) return notFound();
+  const url = new URL(request.url);
 
-  const origin = new URL(request.url).origin;
-  let back = `${origin}/`;
+  if (request.method === 'GET' || request.method === 'HEAD') {
+    const notice = url.searchParams.get('notice');
+    return limitPage({
+      siteKey: siteKey(env),
+      signIn: true,
+      level: 'anonymous',
+      retryAfter: null,
+      next: safeNext(url.searchParams.get('next'), url.origin),
+      notice: notice === 'check' || notice === 'sign-in' ? notice : undefined,
+    });
+  }
+  if (request.method !== 'POST') {
+    return new Response('Method Not Allowed', { status: 405, headers: { ...NO_STORE, Allow: 'GET, HEAD, POST' } });
+  }
+
+  let next = '/';
   try {
     const form = await request.formData();
-    const target = new URL(String(form.get('next') ?? '/'), origin);
-    if (target.origin === origin) back = target.href;
+    next = safeNext(form.get('next'), url.origin);
+    if (form.get('without-check')) {
+      return goTo(next, await passCookie(secret, { level: 'few', id: randomHex(16) }));
+    }
     const verified = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
       method: 'POST',
       signal: AbortSignal.timeout(5000),
@@ -230,63 +335,94 @@ export async function handleHumanCheck(request: Request, env: VisitorLimitsEnv):
       }),
     });
     if (((await verified.json()) as { success?: unknown }).success === true) {
-      const pass = await signPass(secret, visitor, Date.now());
-      return new Response(null, {
-        status: 303,
-        headers: {
-          ...noStore,
-          Location: back,
-          'Set-Cookie': `${PASS_COOKIE}=${pass}; Max-Age=${PASS_SECONDS}; Path=/; Secure; HttpOnly; SameSite=Lax`,
-        },
-      });
+      return goTo(next, await passCookie(secret, { level: 'checked', id: randomHex(16) }));
     }
   } catch (err) {
     console.warn('[visitor-limits] human check failed', String((err as Error)?.message ?? err));
   }
-  return limitPage(env, 'minute', 60, back);
+  return tryAgain('check', next);
 }
 
-// --- The page ----------------------------------------------------------------
+// Sign-in runs entirely in the Worker (authorization code + PKCE), so the level
+// rests on what the sign-in service tells us directly, never on something the
+// browser claims. It asks for `openid` only: no name, no email.
+//
+// The client and its callback address are the site's existing public sign-in
+// app (src/services/public-oidc.ts). ponytail: /consultations/callback is an odd
+// name for this, but it is the address already registered in Zitadel; to rename
+// it, register the new one there first.
+const AUTH = 'https://auth.jawafdehi.org';
+const CLIENT_ID = '402399748230743441';
+// The org whose login page has Google.
+const SCOPE = 'openid urn:zitadel:iam:org:id:377588697018728812';
+export const SIGN_IN_CALLBACK_PATH = '/consultations/callback';
+const SIGN_IN_COOKIE = '__Host-sign-in';
 
-function limitPage(env: VisitorLimitsEnv, over: Window, retryAfter: number, next: string): Response {
-  const siteKey = env.TURNSTILE_SITE_KEY?.trim();
-  // Only the minute limit can be lifted by a check.
-  const check = over === 'minute' && siteKey && env.TURNSTILE_SECRET_KEY?.trim();
-  const minutes = Math.ceil(retryAfter / 60);
-  const [count, ne, en] = minutes < 90 ? [minutes, 'मिनेट', 'minute'] : [Math.ceil(minutes / 60), 'घण्टा', 'hour'];
-  const countNe = String(count).replace(/\d/g, (digit) => '०१२३४५६७८९'[Number(digit)]);
-  const form = `<form method="post" action="${HUMAN_CHECK_PATH}">
-<p>वा तपाईं मानिस नै हुनुहुन्छ भनी पुष्टि गरेर अहिले नै अगाडि बढ्नुहोस्।<br><span lang="en">Or confirm you are human to continue now.</span></p>
-<input type="hidden" name="next" value="${escapeHtml(next)}">
-<div class="cf-turnstile" data-sitekey="${escapeHtml(siteKey ?? '')}"></div>
-<button>अगाडि बढ्नुहोस् · <span lang="en">Continue</span></button>
-</form>
-<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>`;
-  const html = `<!doctype html>
-<html lang="ne"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><title>धेरै पृष्ठ खोलिए · Too many pages | Jawafdehi</title>
-<style>body{font:1.1rem/1.6 system-ui,sans-serif;max-width:36rem;margin:3rem auto;padding:0 1rem;color:#1a1a1a;background:#fff}button{font:inherit;min-height:44px;margin-top:1rem;padding:.5rem 1.25rem}a{color:#0b4a8f}</style>
-</head><body><main>
-<h1>धेरै पृष्ठ खोलिए</h1>
-<p>तपाईंको इन्टरनेट ठेगानाबाट छोटो समयमा धेरै पृष्ठ खोलिएका छन्। कृपया ${countNe} ${ne}पछि फेरि प्रयास गर्नुहोस्।</p>
-<p>जवाफदेहीमा खाता छ भने <a href="/admin/login">साइन इन गर्नुहोस्</a> र साइटको <a href="/search/">खोजी</a>बाट अभिलेख खोल्नुहोस्।</p>
-<section lang="en"><h2>Too many pages</h2>
-<p>Too many pages were opened from your internet address in a short time. Please try again in ${count} ${en}${count === 1 ? '' : 's'}.</p>
-<p>If you have a Jawafdehi account, please <a href="/admin/login">sign in</a> and open records from <a href="/search/">search</a>.</p></section>
-${check ? form : ''}
-</main></body></html>`;
-  const turnstile = check ? 'https://challenges.cloudflare.com' : "'none'";
-  return new Response(html, {
-    status: 429,
-    headers: {
-      'Content-Type': 'text/html; charset=utf-8',
-      'Retry-After': String(retryAfter),
-      'Cache-Control': 'no-store',
-      'X-Robots-Tag': 'noindex',
-      // This page's own policy; the site-wide one does not change.
-      'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline'; script-src ${turnstile}; frame-src ${turnstile}; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
-      'X-Frame-Options': 'DENY',
-      'Referrer-Policy': 'strict-origin-when-cross-origin',
-    },
+/** GET /sign-in?next=: off to the sign-in service. */
+export async function handleSignIn(request: Request, env: VisitorLimitsEnv): Promise<Response> {
+  if (!env.TURNSTILE_SECRET_KEY?.trim() || request.method !== 'GET') return notFound();
+  const { origin, searchParams } = new URL(request.url);
+  // `;` would end the cookie; a cookie holds about 4 KB.
+  const wanted = safeNext(searchParams.get('next'), origin).replace(/;/g, '%3B');
+  const next = wanted.length <= 3000 ? wanted : '/';
+  const [state, verifier] = [randomHex(16), randomHex(32)];
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  const challenge = btoa(String.fromCharCode(...new Uint8Array(digest)))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+  const query = new URLSearchParams({
+    client_id: CLIENT_ID,
+    response_type: 'code',
+    redirect_uri: origin + SIGN_IN_CALLBACK_PATH,
+    scope: SCOPE,
+    state,
+    code_challenge: challenge,
+    code_challenge_method: 'S256',
   });
+  return goTo(`${AUTH}/oauth/v2/authorize?${query}`, `${SIGN_IN_COOKIE}=${state}.${verifier}.${next}; Max-Age=1800`);
+}
+
+/** Back from the sign-in service. Null when this browser started no sign-in here. */
+export async function handleSignInCallback(request: Request, env: VisitorLimitsEnv): Promise<Response | null> {
+  const secret = env.TURNSTILE_SECRET_KEY?.trim();
+  const started = new RegExp(`(?:^|;\\s*)${SIGN_IN_COOKIE}=([0-9a-f]{32})\\.([0-9a-f]{64})\\.([^;]*)`).exec(
+    request.headers.get('Cookie') ?? '',
+  );
+  if (!secret || !started || request.method !== 'GET') return null;
+  const { origin, searchParams } = new URL(request.url);
+  const [, state, verifier] = started;
+  const next = safeNext(started[3], origin);
+  const forget = `${SIGN_IN_COOKIE}=; Max-Age=0`;
+  try {
+    const code = searchParams.get('code');
+    if (!code || searchParams.get('state') !== state) throw new Error('no code, or not the sign-in we started');
+    const token = await fetch(`${AUTH}/oauth/v2/token`, {
+      method: 'POST',
+      signal: AbortSignal.timeout(8000),
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        client_id: CLIENT_ID,
+        redirect_uri: origin + SIGN_IN_CALLBACK_PATH,
+        code,
+        code_verifier: verifier,
+      }),
+    });
+    if (!token.ok) throw new Error(`token endpoint answered ${token.status}`);
+    const { access_token: bearer } = (await token.json()) as { access_token?: unknown };
+    const user = await fetch(`${AUTH}/oidc/v1/userinfo`, {
+      signal: AbortSignal.timeout(8000),
+      headers: { Authorization: `Bearer ${bearer}` },
+    });
+    if (!user.ok) throw new Error(`userinfo answered ${user.status}`);
+    const { sub } = (await user.json()) as { sub?: unknown };
+    if (typeof sub !== 'string' || !sub) throw new Error('userinfo named no account');
+    const id = (await hmac(secret, `visitor-member:v1:${sub}`)).slice(0, 32);
+    return goTo(next, await passCookie(secret, { level: 'member', id }), forget);
+  } catch (err) {
+    console.warn('[visitor-limits] sign-in failed', String((err as Error)?.message ?? err));
+    const back = tryAgain('sign-in', next);
+    back.headers.append('Set-Cookie', `${forget}; Path=/; Secure; HttpOnly; SameSite=Lax`);
+    return back;
+  }
 }

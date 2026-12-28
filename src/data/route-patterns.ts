@@ -36,6 +36,7 @@ export const WORKER_OWNED_PATHS: readonly string[] = [
   "/oembed",
   "/document-preview",
   "/human-check",
+  "/sign-in",
   "/api/latest-videos",
 ];
 

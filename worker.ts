@@ -78,7 +78,16 @@ import {
   withCanonicalSlashes,
   withSiteSitemaps,
 } from './worker/sitemap';
-import { HUMAN_CHECK_PATH, handleHumanCheck, limitVisitor, type VisitorLimitsEnv } from './worker/visitor-limits';
+import {
+  HUMAN_CHECK_PATH,
+  SIGN_IN_CALLBACK_PATH,
+  SIGN_IN_PATH,
+  handleHumanCheck,
+  handleSignIn,
+  handleSignInCallback,
+  limitVisitor,
+  type VisitorLimitsEnv,
+} from './worker/visitor-limits';
 
 interface Env extends VisitorLimitsEnv {
   ASSETS: {
@@ -1537,6 +1546,13 @@ export default {
     // SPA shell, which answered 200 with HTML where the caller expected JSON.
     const endpoint = normalizePath(path);
 
+    // A sign-in started at the visitor limit comes back here. Ahead of the
+    // redirect below, which owns this path for everyone else.
+    if (endpoint === SIGN_IN_CALLBACK_PATH) {
+      const signedIn = await handleSignInCallback(request, env);
+      if (signedIn) return signedIn;
+    }
+
     // The public consultation pages moved to nrn.jawafdehi.org. Answered first, for
     // every method, before assets and SSR (wrangler.toml routes these paths here).
     // The 301 carries a one-day Cache-Control so a rollback reaches browsers within
@@ -1564,6 +1580,9 @@ export default {
 
     if (endpoint === HUMAN_CHECK_PATH) {
       return handleHumanCheck(request, env);
+    }
+    if (endpoint === SIGN_IN_PATH) {
+      return handleSignIn(request, env);
     }
 
     // Original files count towards the same limit as record pages.

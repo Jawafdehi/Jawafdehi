@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import worker from '../../worker';
 import { VisitorCounter } from '../../worker/visitor-counter';
-import { DAY_MS, isSearchCrawler, signPass, verifyPass, visitorKey } from '../../worker/visitor-limits';
+import { DAY_MS, isSearchCrawler, readPass, signPass, visitorKey, type Pass } from '../../worker/visitor-limits';
 import { bundle } from '../support/edge-bundle-stub';
 
 // Addresses are from the documentation ranges (RFC 5737, RFC 3849).
@@ -98,10 +98,11 @@ describe('the three windows', () => {
     expect(refused.headers.get('Cache-Control')).toBe('no-store');
     expect(refused.headers.get('X-Robots-Tag')).toBe('noindex');
     const html = await refused.text();
-    expect(html).toContain('धेरै पृष्ठ खोलिए');
-    expect(html).toContain('Too many pages');
-    expect(html).toContain('href="/admin/login"');
-    expect(html).not.toContain('cf-turnstile');
+    expect(html).toContain('सीमा पुग्यो');
+    expect(html).toContain('You have reached the page limit');
+    // No keys: waiting is the only way on, so nothing else is offered.
+    expect(html).not.toContain('id="check"');
+    expect(html).not.toContain('id="sign-in"');
     expect(render).not.toHaveBeenCalled();
 
     vi.setSystemTime(START + 60_000);
@@ -129,8 +130,8 @@ describe('the three windows', () => {
   });
 
   it('reads the limits from vars and has an off switch', async () => {
-    expect(await statuses(makeEnv({ VISITOR_LIMIT_MINUTE: '2' }).env, 3)).toEqual([200, 200, 429]);
-    const off = makeEnv({ VISITOR_LIMITS: 'off', VISITOR_LIMIT_MINUTE: '1' });
+    expect(await statuses(makeEnv({ VISITOR_LIMIT_ANONYMOUS: '2/200/600' }).env, 3)).toEqual([200, 200, 429]);
+    const off = makeEnv({ VISITOR_LIMITS: 'off', VISITOR_LIMIT_ANONYMOUS: '1/200/600' });
     expect(await statuses(off.env, 3)).toEqual([200, 200, 200]);
     expect(off.counters.objects.size).toBe(0);
   });
@@ -153,7 +154,7 @@ describe('the three windows', () => {
 describe('what counts', () => {
   it('counts original files together with record pages, and HEAD like GET', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('%PDF')));
-    const { env } = makeEnv({ VISITOR_LIMIT_MINUTE: '2' });
+    const { env } = makeEnv({ VISITOR_LIMIT_ANONYMOUS: '2/200/600' });
     const url = `https://jawafdehi.org/document-preview?url=${encodeURIComponent('https://s3.jawafdehi.org/a.pdf')}`;
     expect((await visit(env, { method: 'HEAD' })).status).toBe(200);
     expect((await visit(env, { url })).status).toBe(200);
@@ -175,7 +176,7 @@ describe('what counts', () => {
     expect(visitorKey('192.0.2.11')).toBe('192.0.2.11');
     for (const bad of [null, '', 'unknown', '2001:db8:1']) expect(visitorKey(bad)).toBeNull();
 
-    const { env } = makeEnv({ VISITOR_LIMIT_MINUTE: '1' });
+    const { env } = makeEnv({ VISITOR_LIMIT_ANONYMOUS: '1/200/600' });
     expect((await visit(env, { ip: '2001:db8:1:2::1' })).status).toBe(200);
     expect((await visit(env, { ip: '2001:db8:1:2:ffff::2' })).status).toBe(429);
     expect((await visit(env, { ip: '2001:db8:1:3::1' })).status).toBe(200);
@@ -186,10 +187,16 @@ describe('search engines and link previews', () => {
   it.each([
     ['Cloudflare says search engine', { verifiedBotCategory: 'Search Engine Crawler' }],
     ['Cloudflare says page preview', { verifiedBotCategory: 'Page Preview' }],
+    ['Cloudflare says AI search', { verifiedBotCategory: 'AI Search' }],
     ["Meta's own network", { asn: 32934 }],
   ])('never limits: %s', async (_, cf) => {
-    const { env } = makeEnv({ VISITOR_LIMIT_MINUTE: '1' });
+    const { env } = makeEnv({ VISITOR_LIMIT_ANONYMOUS: '1/200/600' });
     expect(await statuses(env, 5, { cf })).toEqual(Array(5).fill(200));
+  });
+
+  it('limits training crawlers like anyone else', async () => {
+    const { env } = makeEnv({ VISITOR_LIMIT_ANONYMOUS: '1/200/600' });
+    expect(await statuses(env, 2, { cf: { verifiedBotCategory: 'AI Crawler' } })).toEqual([200, 429]);
   });
 
   it('lets a real Googlebot past the limit, and not a fake one', async () => {
@@ -200,7 +207,7 @@ describe('search engines and link previews', () => {
       'PTR 11.2.0.192.in-addr.arpa': 'crawl-192-0-2-11.googlebot.com.',
       'PTR 12.2.0.192.in-addr.arpa': '12.2.0.192.bc.googleusercontent.com.',
     });
-    const { env } = makeEnv({ VISITOR_LIMIT_MINUTE: '1' });
+    const { env } = makeEnv({ VISITOR_LIMIT_ANONYMOUS: '1/200/600' });
     const headers = { 'User-Agent': GOOGLEBOT };
     // Google's cloud shares Google's network number, so that is no exemption.
     const cf = { asn: 15169 };
@@ -226,42 +233,73 @@ describe('search engines and link previews', () => {
   });
 });
 
-describe('the human check', () => {
-  const post = (env: unknown, next = '/case/ram-case/') =>
-    worker.fetch(
-      new Request('https://jawafdehi.org/human-check', {
-        method: 'POST',
-        headers: { 'CF-Connecting-IP': VISITOR, 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ 'cf-turnstile-response': 'token', next }).toString(),
-      }),
-      env as never,
-    );
+const LIMITS = { ...KEYS, VISITOR_LIMIT_ANONYMOUS: '1/2/3', VISITOR_LIMIT_CHECKED: '2/4/6', VISITOR_LIMIT_SIGNED_IN: '5/9/9' };
+const send = (env: unknown, path: string, init: RequestInit = {}) =>
+  worker.fetch(
+    new Request(`https://jawafdehi.org${path}`, {
+      ...init,
+      headers: { 'CF-Connecting-IP': VISITOR, ...(init.headers as Record<string, string>) },
+    }),
+    env as never,
+  );
+const post = (env: unknown, fields: Record<string, string>) =>
+  send(env, '/human-check', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(fields).toString(),
+  });
+const cookieOf = (res: Response) => res.headers.getSetCookie()[0].split(';')[0];
+const solve = (env: unknown, next = '/case/ram-case/') => post(env, { 'cf-turnstile-response': 'token', next });
 
-  it('lifts the minute limit but not the hour or day limit', async () => {
+describe('the human check', () => {
+  it('moves one browser to its own, higher limits, the day limit included', async () => {
     const siteverify = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ success: true }));
     vi.stubGlobal('fetch', siteverify);
-    const { env } = makeEnv({ ...KEYS, VISITOR_LIMIT_MINUTE: '1', VISITOR_LIMIT_HOUR: '3' });
-    await visit(env);
+    const { env } = makeEnv(LIMITS);
+    for (let i = 0; i < 3; i += 1) {
+      await visit(env);
+      vi.setSystemTime(START + (i + 1) * 3_600_000);
+    }
+    // The address has used up its day.
     const refused = await visit(env);
     expect(refused.status).toBe(429);
+    expect(Number(refused.headers.get('Retry-After'))).toBeGreaterThan(3600 * 20);
     expect(refused.headers.get('Content-Security-Policy')).toContain('frame-src https://challenges.cloudflare.com');
-    expect(await refused.text()).toContain('data-sitekey="test-site-key"');
+    const html = await refused.text();
+    expect(html).toContain('data-key="test-site-key"');
+    expect(html).toContain('data-next="/case/ram-case/"');
 
-    const solved = await post(env);
+    const solved = await solve(env);
     expect(solved.status).toBe(303);
-    expect(solved.headers.get('Location')).toBe(PAGE);
+    expect(solved.headers.get('Location')).toBe('/case/ram-case/');
     expect(Object.fromEntries(siteverify.mock.calls[0][1].body as URLSearchParams)).toEqual({
       secret: SECRET,
       response: 'token',
       remoteip: VISITOR,
     });
-    const cookie = solved.headers.get('Set-Cookie')!;
-    expect(cookie).toMatch(/; Secure; HttpOnly; SameSite=Lax$/);
+    expect(solved.headers.getSetCookie()[0]).toMatch(/; Max-Age=86400; Path=\/; Secure; HttpOnly; SameSite=Lax$/);
 
-    const headers = { Cookie: `theme=dark; ${cookie.split(';')[0]}` };
+    const headers = { Cookie: `a=b; ${cookieOf(solved)}` };
     expect(await statuses(env, 3, { headers })).toEqual([200, 200, 429]);
-    // At the hour limit there is nothing left to solve.
-    expect(await (await visit(env, { headers })).text()).not.toContain('cf-turnstile');
+    // A second person on the same address has their own allowance.
+    const other = { Cookie: cookieOf(await solve(env)) };
+    expect(await statuses(env, 2, { headers: other })).toEqual([200, 200]);
+    // Another check would not help at this limit; signing in would.
+    const over = await (await visit(env, { headers })).text();
+    expect(over).not.toContain('id="check"');
+    expect(over).toContain('id="sign-in"');
+    // The phone changes address: same browser, same count.
+    expect((await visit(env, { headers, ip: '192.0.2.99' })).status).toBe(429);
+  });
+
+  it('caps an address that keeps solving checks', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ success: true })));
+    const { env } = makeEnv({ ...LIMITS, VISITOR_LIMIT_CHECKED_ADDRESS_DAY: '3' });
+    const seen: number[] = [];
+    for (let i = 0; i < 4; i += 1) {
+      seen.push((await visit(env, { headers: { Cookie: cookieOf(await solve(env)) } })).status);
+    }
+    expect(seen).toEqual([200, 200, 200, 429]);
   });
 
   it('gives no pass when Cloudflare rejects the token or cannot be reached', async () => {
@@ -271,34 +309,108 @@ describe('the human check', () => {
       async () => Promise.reject(new Error('down')),
     ]) {
       vi.stubGlobal('fetch', vi.fn(siteverify));
-      const res = await post(env, '"><script>alert(1)</script>');
-      expect(res.status).toBe(429);
+      const res = await solve(env, '/case/ram-case/?a="><script>alert(1)</script>');
       expect(res.headers.get('Set-Cookie')).toBeNull();
-      expect(await res.text()).not.toContain('<script>alert');
+      expect(res.status).toBe(303);
+      const page = await send(env, res.headers.get('Location')!);
+      expect(page.status).toBe(200);
+      const html = await page.text();
+      expect(html).toContain('role="alert"');
+      expect(html).toContain('/case/ram-case/');
+      expect(html).not.toContain('<script>alert');
     }
+  });
+
+  it('lets a browser the check cannot load in read a few pages, counted per address', async () => {
+    const { env } = makeEnv(LIMITS);
+    expect(await statuses(env, 2)).toEqual([200, 429]);
+    const few = async () => ({ Cookie: cookieOf(await post(env, { next: '/', 'without-check': '1' })) });
+    const headers = await few();
+    expect(await statuses(env, 6, { headers })).toEqual([200, 200, 200, 200, 200, 429]);
+    // Asking again gives nothing more.
+    expect((await visit(env, { headers: await few() })).status).toBe(429);
   });
 
   it('never redirects off the site, and is off without a secret', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ success: true })));
     const { env } = makeEnv(KEYS);
     for (const next of ['https://evil.example/', '//evil.example/', 'javascript:alert(1)']) {
-      expect((await post(env, next)).headers.get('Location')).toBe('https://jawafdehi.org/');
+      expect((await solve(env, next)).headers.get('Location')).toBe('/');
     }
-    expect((await post(makeEnv().env)).status).toBe(404);
+    expect((await solve(env, 'https://jawafdehi.org//evil.example/')).headers.get('Location')).toBe('/evil.example/');
+    expect((await solve(makeEnv().env)).status).toBe(404);
+    expect((await send(makeEnv().env, '/sign-in')).status).toBe(404);
   });
 
-  it('refuses an expired, forged or borrowed pass', async () => {
-    const pass = await signPass(SECRET, VISITOR, START);
-    const check = (value: string, visitor = VISITOR, now = START, secret = SECRET) =>
-      verifyPass(secret, visitor, `__Host-human-pass=${value}`, now);
-    const [expires, signature] = pass.split('.');
-    expect(await check(pass)).toBe(true);
-    expect(await check(pass, VISITOR, START + 3_600_000)).toBe(false);
-    expect(await check(pass, '192.0.2.11')).toBe(false);
-    expect(await check(pass, VISITOR, START, 'other-secret')).toBe(false);
-    expect(await check(`${Number(expires) + 9999}.${signature}`)).toBe(false);
-    expect(await check(`${expires}.${'0'.repeat(64)}`)).toBe(false);
-    expect(await verifyPass(SECRET, VISITOR, null, START)).toBe(false);
+  it('refuses an expired, forged or upgraded pass', async () => {
+    const pass: Pass = { level: 'checked', id: 'a'.repeat(32) };
+    const cookie = await signPass(SECRET, pass, START);
+    expect(await readPass(SECRET, cookie, START)).toEqual(pass);
+    expect(await readPass(SECRET, cookie, START + DAY_MS)).toBeNull();
+    expect(await readPass('other-secret', cookie, START)).toBeNull();
+    expect(await readPass(SECRET, cookie.replace('checked', 'member'), START)).toBeNull();
+    expect(await readPass(SECRET, cookie.replace(/[0-9a-f]{64}$/, '0'.repeat(64)), START)).toBeNull();
+    expect(await readPass(SECRET, null, START)).toBeNull();
+  });
+});
+
+describe('signing in', () => {
+  /** The sign-in service: a code is good once, for one account. */
+  function stubAuth(sub: string | null) {
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) =>
+      url.endsWith('/token')
+        ? Response.json({ access_token: 'bearer' })
+        : sub
+          ? Response.json({ sub })
+          : new Response('no', { status: 401 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  }
+  async function begin(env: unknown) {
+    const res = await send(env, `/sign-in?next=${encodeURIComponent('/case/ram-case/?a=1;b#top')}`);
+    return { cookie: cookieOf(res), url: new URL(res.headers.get('Location')!) };
+  }
+  const finish = (env: unknown, cookie: string, state: string | null) =>
+    send(env, `/consultations/callback?code=c&state=${state}`, { headers: { Cookie: cookie } });
+
+  it('counts by account, wherever it is used, and returns to the page', async () => {
+    const auth = stubAuth('person-1');
+    const { env, counters } = makeEnv(LIMITS);
+    const { cookie, url } = await begin(env);
+    expect(url.origin).toBe('https://auth.jawafdehi.org');
+    expect(url.searchParams.get('scope')).not.toMatch(/email|profile/);
+    const res = await finish(env, cookie, url.searchParams.get('state'));
+    expect(res.headers.get('Location')).toBe('/case/ram-case/?a=1%3Bb#top');
+    // The verifier matches the challenge we sent.
+    const body = auth.mock.calls[0][1]!.body as URLSearchParams;
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body.get('code_verifier')!));
+    expect(Buffer.from(digest).toString('base64url')).toBe(url.searchParams.get('code_challenge'));
+
+    const again = await begin(env);
+    const second = await finish(env, again.cookie, again.url.searchParams.get('state'));
+    expect(await statuses(env, 3, { headers: { Cookie: cookieOf(res) } })).toEqual([200, 200, 200]);
+    expect(await statuses(env, 3, { headers: { Cookie: cookieOf(second) }, ip: '192.0.2.77' })).toEqual([200, 200, 429]);
+    expect([...counters.objects.keys()].join()).not.toContain('person-1');
+  });
+
+  it('gives no pass for a made-up answer, and says so', async () => {
+    const { env } = makeEnv(LIMITS);
+    const { cookie, url } = await begin(env);
+    const auth = stubAuth(null);
+    for (const state of ['0'.repeat(32), url.searchParams.get('state')]) {
+      const res = await finish(env, cookie, state);
+      expect(res.headers.get('Location')).toContain('/human-check?notice=sign-in');
+      expect(res.headers.get('Set-Cookie')).not.toContain('visitor-pass');
+    }
+    // The wrong state never reached the sign-in service.
+    expect(auth).toHaveBeenCalledTimes(2);
+  });
+
+  it("leaves other people's /consultations/callback to the redirect", async () => {
+    const res = await send(makeEnv(LIMITS).env, '/consultations/callback?code=c&state=s');
+    expect(res.status).toBe(301);
+    expect(res.headers.get('Location')).toContain('https://nrn.jawafdehi.org/');
   });
 });
 

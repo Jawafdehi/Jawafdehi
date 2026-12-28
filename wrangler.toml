@@ -62,12 +62,16 @@ EDGE_SSR = "on"
 # Sized for a cold page on a busy API (see DEFAULT_EDGE_API_TIMEOUT_MS in worker.ts).
 EDGE_SSR_API_TIMEOUT_MS = "7000"
 EDGE_SSR_DEADLINE_MS = "12000"
-# Record pages and original files one address may open, signed out
+# Record pages and original files a visitor may open, a minute/hour/day
 # (worker/visitor-limits.ts). VISITOR_LIMITS = "off" stops counting and limiting.
 VISITOR_LIMITS = "on"
-VISITOR_LIMIT_MINUTE = "20"
-VISITOR_LIMIT_HOUR = "200"
-VISITOR_LIMIT_DAY = "600"
+# Per address.
+VISITOR_LIMIT_ANONYMOUS = "20/200/600"
+# Per browser, after the human check; and all such browsers on one address, a day.
+VISITOR_LIMIT_CHECKED = "40/400/1200"
+VISITOR_LIMIT_CHECKED_ADDRESS_DAY = "3000"
+# Per account.
+VISITOR_LIMIT_SIGNED_IN = "60/1000/3000"
 # Cloudflare Turnstile's public site key. Empty = no human check, a plain 429.
 TURNSTILE_SITE_KEY = ""
 # Secrets, set with `wrangler secret put` (never committed):
@@ -78,8 +82,9 @@ TURNSTILE_SITE_KEY = ""
 #   CACHE_PURGE_SECRET                          HMAC key shared with the API's
 #                                               edge-purge consumer (unset = the
 #                                               /_cache/purge route answers 503)
-#   TURNSTILE_SECRET_KEY                        Turnstile's secret key (optional; see
-#                                               TURNSTILE_SITE_KEY)
+#   TURNSTILE_SECRET_KEY                        Turnstile's secret key; also signs the
+#                                               visitor pass (unset = no check and no
+#                                               signed-in level, only waiting)
 
 # Lives in its own Worker, which must be deployed first: see
 # wrangler.visitor-counter.toml.
