@@ -65,6 +65,19 @@ describe('/document-preview', () => {
     expect(res.headers.get('Cache-Control')).toBe('private, no-store');
   });
 
+  it.each(['jawafdehi.org.np', 'www.jawafdehi.org.np', 'jawafdehi.example.workers.dev', 'jawafdehi.org.example.com'])(
+    'answers on jawafdehi.org only (%s)',
+    async (host) => {
+      for (const query of [`url=${encodeURIComponent(ORIGINAL)}`, `view=1&type=pdf&url=${encodeURIComponent(ORIGINAL)}`]) {
+        for (const path of ['/document-preview', '/document-preview/']) {
+          const res = await worker.fetch(new Request(`https://${host}${path}?${query}`, { headers: VISITOR }), makeEnv());
+          expect([res.status, res.headers.get('Cache-Control'), res.headers.get('Location')]).toEqual([404, 'no-store', null]);
+        }
+      }
+      expect(fetch).not.toHaveBeenCalled();
+    },
+  );
+
   it('opens the viewer on the same document after the human check', async () => {
     const res = await worker.fetch(
       new Request(`https://jawafdehi.org/document-preview?${new URLSearchParams({ view: '1', title: 'क & ख', type: 'pdf', url: ORIGINAL })}`),

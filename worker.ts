@@ -1619,6 +1619,11 @@ const site = {
 
     // Original files: a number a day for each visitor.
     if (endpoint === '/document-preview') {
+      // Cloudflare's human check covers this one host. The Worker also runs on
+      // jawafdehi.org.np, where only a redirect stands in front of it.
+      if (url.hostname !== 'jawafdehi.org') {
+        return new Response('Not Found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+      }
       // Only these two are counted.
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
