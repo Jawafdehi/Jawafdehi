@@ -21,8 +21,8 @@
 // Page types in VISITOR_CHECK_FIRST ask for the check before the first page.
 //
 // The counts live in Durable Objects (worker/visitor-counter.ts). If they fail,
-// pages are served uncounted, but the check before a first page still stands: it
-// needs no counter. Every number is a setting in wrangler.toml.
+// pages are served uncounted, but the check before a first page still stands (it
+// needs no counter) and original files stay closed. Every number is a setting in wrangler.toml.
 
 import { limitPage, type Notice } from './limit-page';
 
@@ -37,9 +37,11 @@ export interface VisitorLimitsEnv {
   VISITOR_LIMIT_CHECKED?: string;
   VISITOR_LIMIT_CHECKED_ADDRESS?: string;
   VISITOR_LIMIT_SIGNED_IN?: string;
-  /** Different original files a day. */
+  /** Different documents (original files and material pages) a day. */
   VISITOR_DOCUMENTS?: string;
   VISITOR_DOCUMENTS_SIGNED_IN?: string;
+  /** For everyone on one address who is not signed in; "0" = no such limit. */
+  VISITOR_DOCUMENTS_ADDRESS?: string;
   /** Page types that need the check or a sign-in from the first page, e.g.
    *  "courtcase,entity". Off while either Turnstile key is missing: there would
    *  be no way to pass. */
@@ -58,7 +60,7 @@ export interface VisitorLimitsEnv {
     get(id: unknown): {
       /** `record` false only asks. */
       hit(limits: Limits, record: boolean): Promise<Verdict>;
-      open(code: string, limit: number, record: boolean): Promise<Verdict & { fresh: boolean }>;
+      open(code: string, limit: number, record: boolean): Promise<FileVerdict>;
       giveBack(code: string): Promise<void>;
     };
   };
@@ -77,11 +79,18 @@ export interface Verdict {
   retryAfter: number;
 }
 
+/** `fresh`: not opened before today. `left`: how many more today, after this one. */
+export interface FileVerdict extends Verdict {
+  fresh: boolean;
+  left: number;
+}
+
 export const DAY_MS = 86_400_000;
 const WINDOW_MS: Limits = { minute: 60_000, hour: 3_600_000, day: DAY_MS };
 const COUNTER_TIMEOUT_MS = 1000;
 export const HUMAN_CHECK_PATH = '/human-check';
 export const SIGN_IN_PATH = '/sign-in';
+export const DOCUMENTS_LEFT_PATH = '/documents-left';
 
 /**
  * Is one more page allowed, given the times (ms, oldest first) of the pages
@@ -248,6 +257,12 @@ function limitsFrom(value: string | undefined): Limits {
   if (![minute, hour, day].every((n) => Number.isInteger(n) && n > 0)) throw new Error(`bad limit setting "${value}"`);
   return { minute, hour, day };
 }
+function documentLimit(value: string | undefined): number {
+  const limit = Number(value);
+  if (!Number.isInteger(limit) || limit <= 0) throw new Error(`bad document limit setting "${value}"`);
+  return limit;
+}
+const isOn = (env: VisitorLimitsEnv) => env.VISITOR_LIMITS?.trim().toLowerCase() === 'on';
 const listed = (setting: string | undefined, item: string) => (setting ?? '').split(',').some((s) => s.trim() === item);
 
 /** Must the check come before the first page? Off while there is no check to pass. */
@@ -262,8 +277,11 @@ function hourlyCap(env: VisitorLimitsEnv, type: PageType): number | null {
 }
 
 interface Counted extends Verdict {
-  /** The day's documents are used up, not the pages. */
-  documents?: boolean;
+  /** Documents are used up, not pages: the visitor's own, or the address's. */
+  documents?: 'documents' | 'address';
+  /** After an opened document: how many are left, of how many. */
+  left?: number;
+  limit?: number;
   /** Signing in would let the visitor go on at once. */
   signInHelps?: boolean;
   /** Uncount the file this request was the first to open. */
@@ -283,23 +301,32 @@ async function count(
   const member = pass?.level === 'member';
   const own = member ? `member:${id}` : id ? `browser:${id}` : visitor;
 
-  // A signed-in reader's text files count as pages only. So does every file while
-  // the keys are missing: five for a whole shared address would lock people out.
-  const files = file && id && !(member && file.text) ? counter(`${own}:documents`) : null;
-  // Without a cookie every request looks like a new browser, and a `few` pass is
-  // free to renew, so for both the address has a count too. Used up, it leads to
-  // the check: neighbours may have opened those.
-  const unproven = !pass || pass.level === 'few';
-  const sharedFiles = files && unproven ? counter(`unproven:${visitor}:documents`) : null;
-  const fileLimit = Number(member ? env.VISITOR_DOCUMENTS_SIGNED_IN : env.VISITOR_DOCUMENTS);
-  if (files) {
-    if (!(fileLimit > 0)) throw new Error('bad document limit setting');
-    const shared = await sharedFiles?.open(file!.code, fileLimit, false);
-    if (shared?.over) return shared;
-    const verdict = await files.open(file!.code, fileLimit, false);
-    if (verdict.over) return { ...verdict, documents: true };
+  // The counters a document goes through, the visitor's own first. A signed-in
+  // reader's texts count as pages only. So does every document page while the keys
+  // are missing: five for a whole shared address would lock people out.
+  const files: Array<{ counter: ReturnType<typeof counter>; limit: number; documents?: Counted['documents'] }> = [];
+  if (file && id && !(member && file.text)) {
+    const limit = documentLimit(member ? env.VISITOR_DOCUMENTS_SIGNED_IN : env.VISITOR_DOCUMENTS);
+    files.push({ counter: counter(`${own}:documents`), limit, documents: 'documents' });
+    // Without a cookie every request looks like a new browser, and a `few` pass is
+    // free to renew, so for both the address has a count too. Used up, it leads to
+    // the check: neighbours may have opened those.
+    if (!pass || pass.level === 'few') files.push({ counter: counter(`unproven:${visitor}:documents`), limit });
+    // Clearing the cookie and solving the check again gives a new count of one's own.
+    if (!member && env.VISITOR_DOCUMENTS_ADDRESS?.trim() !== '0') {
+      const shared = documentLimit(env.VISITOR_DOCUMENTS_ADDRESS);
+      files.push({ counter: counter(`address:${visitor}:documents`), limit: shared, documents: 'address' });
+    }
+  }
+  const openAll = (record: boolean) =>
+    Promise.all(files.map(({ counter: each, limit }) => each.open(file!.code, limit, record)));
+  if (files.length) {
+    const verdicts = await openAll(false);
+    const { limit } = files[0];
     // Opened before today: a reload, a download or a second request costs nothing.
-    if (!verdict.fresh) return verdict;
+    if (!verdicts[0].over && !verdicts[0].fresh) return { ...verdicts[0], limit };
+    const refused = verdicts.findIndex(({ over }) => over);
+    if (refused >= 0) return { ...verdicts[refused], documents: files[refused].documents };
   }
 
   // Every counter this page goes through, the most useful refusal first.
@@ -342,45 +369,78 @@ async function count(
       return { ...verdict, signInHelps: checks[refused].signInHelps?.(verdict.over!) };
     }
   }
-  if (files) {
-    const shared = await sharedFiles?.open(file!.code, fileLimit, true);
-    if (shared?.over) return shared;
-    const verdict = await files.open(file!.code, fileLimit, true);
-    if (verdict.over) return { ...verdict, documents: true };
-    if (verdict.fresh) {
-      const giveBack = async () => {
-        await files.giveBack(file!.code);
-        if (shared?.fresh) await sharedFiles!.giveBack(file!.code);
-      };
-      return { ...verdict, giveBack };
-    }
+  if (!files.length) return { over: null, retryAfter: 0 };
+  const verdicts = await openAll(true);
+  const giveBack = async () => {
+    await Promise.all(files.map(({ counter: each }, i) => verdicts[i].fresh && each.giveBack(file!.code)));
+  };
+  const refused = verdicts.findIndex(({ over }) => over);
+  // Another request took the last one since we asked.
+  if (refused >= 0) {
+    await giveBack();
+    return { ...verdicts[refused], documents: files[refused].documents };
   }
-  return { over: null, retryAfter: 0 };
+  return { ...verdicts[0], limit: files[0].limit, giveBack };
 }
 
-const openedFiles = new WeakMap<Request, () => Promise<void>>();
+const documentHeaders = (left: number, limit: number, member: boolean): Record<string, string> => ({
+  'X-Documents-Left': String(left),
+  'X-Documents-Limit': String(limit),
+  ...(member ? { 'X-Documents-Signed-In': '1' } : {}),
+});
 
-/** A file that could not be sent must not use up one of the day's documents. */
-export async function giveBackFailedFile(request: Request, response: Response): Promise<Response> {
-  if (!response.ok) {
+/** What finishVisit still has to do once the page or file is ready. */
+interface Visit {
+  /** The first visit's cookie. */
+  cookie?: string;
+  /** Headers for a file that was sent. */
+  headers?: Record<string, string>;
+  /** A document that could not be sent must not use up one of the day's. */
+  giveBack?: () => Promise<void>;
+}
+const visits = new WeakMap<Request, Visit>();
+
+/** Every response of the site passes here last. */
+export async function finishVisit(request: Request, response: Response): Promise<Response> {
+  const visit = visits.get(request);
+  if (!visit) return response;
+  const failed = response.status >= 400;
+  if (failed) {
     try {
-      await openedFiles.get(request)?.();
+      await visit.giveBack?.();
     } catch (err) {
-      console.warn('[visitor-limits] could not uncount a file', String((err as Error)?.message ?? err));
+      console.warn('[visitor-limits] could not uncount a document', String((err as Error)?.message ?? err));
     }
   }
-  return response;
+  const res = new Response(response.body, response);
+  if (visit.cookie) res.headers.append('Set-Cookie', `${visit.cookie}; ${COOKIE_ATTRIBUTES}`);
+  if (visit.headers && !failed) {
+    for (const [name, value] of Object.entries(visit.headers)) res.headers.set(name, value);
+    // A stored copy would show an old number, and open without being counted.
+    res.headers.set('Cache-Control', 'private, no-store');
+  }
+  return res;
 }
 
-/** First-visit cookies, for withVisitorCookie to add once the page is ready. */
-const newCookies = new WeakMap<Request, string>();
-
-export function withVisitorCookie(request: Request, response: Response): Response {
-  const cookie = newCookies.get(request);
-  if (!cookie) return response;
-  const res = new Response(response.body, response);
-  res.headers.append('Set-Cookie', `${cookie}; ${COOKIE_ATTRIBUTES}`);
-  return res;
+/** GET /documents-left: how many documents this visitor can still open today. Uses none up. */
+export async function handleDocumentsLeft(request: Request, env: VisitorLimitsEnv): Promise<Response> {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return new Response('Method Not Allowed', { status: 405, headers: { ...NO_STORE, Allow: 'GET, HEAD' } });
+  }
+  let headers = {};
+  if (isOn(env) && siteKey(env)) {
+    try {
+      const pass = await readPass(env.TURNSTILE_SECRET_KEY!.trim(), request.headers.get('Cookie'), Date.now());
+      const member = pass?.level === 'member';
+      const limit = documentLimit(member ? env.VISITOR_DOCUMENTS_SIGNED_IN : env.VISITOR_DOCUMENTS);
+      const name = pass && `${member ? 'member' : 'browser'}:${pass.id}:documents`;
+      const counter = name && env.VISITOR_COUNTER!.get(env.VISITOR_COUNTER!.idFromName(name));
+      headers = documentHeaders(counter ? (await counter.open('', limit, false)).left : limit, limit, member);
+    } catch (err) {
+      console.warn('[visitor-limits] could not read the documents left', String((err as Error)?.message ?? err));
+    }
+  }
+  return new Response(null, { headers: { ...NO_STORE, ...headers } });
 }
 
 /** Tell the document viewer why: it reads files with fetch and cannot show our page. */
@@ -394,7 +454,7 @@ function forViewer(res: Response, env: VisitorLimitsEnv, type: PageType, why: st
 
 /** Count this page view. Returns the page to send instead, or null to serve it. */
 export async function limitVisitor(request: Request, env: VisitorLimitsEnv, type: PageType): Promise<Response | null> {
-  if (env.VISITOR_LIMITS?.trim().toLowerCase() !== 'on') return null;
+  if (!isOn(env)) return null;
   if (request.method !== 'GET' && request.method !== 'HEAD') return null;
   const userAgent = request.headers.get('User-Agent') ?? '';
   const cf = (request as { cf?: Parameters<typeof isKnownFetcher>[1] }).cf;
@@ -407,6 +467,11 @@ export async function limitVisitor(request: Request, env: VisitorLimitsEnv, type
   const pass = secret ? await readPass(secret, request.headers.get('Cookie'), Date.now()) : null;
   const url = new URL(request.url);
   const page = { siteKey: siteKey(env), signIn: Boolean(secret), next: url.pathname + url.search };
+  if (type === 'document' && !page.siteKey) {
+    // Nobody could be counted. No X-Visitor-Limit: the viewer says that documents are closed.
+    const text = 'कागजातहरू अहिलेका लागि बन्द छन्।\nDocuments are closed for the moment.';
+    return new Response(text, { status: 403, headers: { ...NO_STORE, 'Content-Type': 'text/plain; charset=utf-8' } });
+  }
   const mayCheck = !pass || pass.level === 'new' || pass.level === 'few';
 
   // Ahead of the counter and outside its try, so a broken counter opens nothing.
@@ -422,21 +487,31 @@ export async function limitVisitor(request: Request, env: VisitorLimitsEnv, type
     const visitor = visitorKey(address);
     if (!address || !visitor || !env.VISITOR_COUNTER) throw new Error('no visitor address or no counter binding');
     const id = pass?.id ?? (page.siteKey ? randomHex(16) : null);
-    const target = type === 'document' ? url.searchParams.get('url') : null;
+    // ponytail: a material page and its PDF count as two documents; making them
+    // one needs the API to say which record a file belongs to.
+    const target =
+      type === 'document' ? url.searchParams.get('url') : type === 'material' ? url.pathname.replace(/\/+$/, '') : null;
     const file = target && {
-      // A one-way code: the counter must not know which file it was.
+      // A one-way code: the counter must not know which document it was.
       code: (await hmac(secret || 'no key yet', `visitor-file:v1:${target}`)).slice(0, 16),
-      text: /\.(md|txt)$/i.test(target.split(/[?#]/)[0]),
+      text: type === 'material' || /\.(md|txt)$/i.test(target.split(/[?#]/)[0]),
     };
-    const { over, retryAfter, documents, signInHelps, giveBack } = await Promise.race([
+    const { over, retryAfter, documents, signInHelps, left, limit, giveBack } = await Promise.race([
       count(env, visitor, pass, id, type, file || null),
       new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error('counter timed out')), COUNTER_TIMEOUT_MS);
+        // A file is refused when this fails, so it gets longer.
+        const patience = type === 'document' ? 5 * COUNTER_TIMEOUT_MS : COUNTER_TIMEOUT_MS;
+        timer = setTimeout(() => reject(new Error('counter timed out')), patience);
       }),
     ]);
+    const member = pass?.level === 'member';
     if (!over) {
-      if (giveBack) openedFiles.set(request, giveBack);
-      if (secret && id && !pass) newCookies.set(request, await passCookie(secret, { level: 'new', id }));
+      visits.set(request, {
+        giveBack,
+        headers:
+          type === 'document' && left !== undefined && limit !== undefined ? documentHeaders(left, limit, member) : undefined,
+        cookie: secret && id && !pass ? await passCookie(secret, { level: 'new', id }) : undefined,
+      });
       return null;
     }
     const crawler = crawlers ? await isSearchCrawler(userAgent, address) : false;
@@ -445,8 +520,7 @@ export async function limitVisitor(request: Request, env: VisitorLimitsEnv, type
     // The level, window and page type only: no address or account in the logs.
     console.warn('[visitor-limits] over the limit', pass?.level ?? 'no cookie', over, type);
 
-    const member = pass?.level === 'member';
-    const screen = documents && !member && secret ? 'documents' : mayCheck && page.siteKey && !documents ? 'check' : 'stop';
+    const screen = documents ? (member ? 'stop' : documents) : mayCheck && page.siteKey ? 'check' : 'stop';
     const res = limitPage({
       ...page,
       signIn: page.signIn && !member && (screen !== 'stop' || Boolean(signInHelps)),
@@ -454,10 +528,11 @@ export async function limitVisitor(request: Request, env: VisitorLimitsEnv, type
       retryAfter,
       documents: Number(env.VISITOR_DOCUMENTS),
     });
-    return forViewer(res, env, type, screen === 'documents' ? 'documents' : member ? 'signed-in' : 'pages');
+    return forViewer(res, env, type, member ? 'signed-in' : (documents ?? 'pages'));
   } catch (err) {
-    console.warn('[visitor-limits] counter failed; allowing', String((err as Error)?.message ?? err));
-    return null;
+    console.warn('[visitor-limits] counter failed', type, String((err as Error)?.message ?? err));
+    if (type !== 'document') return null;
+    return new Response('Please try again later.', { status: 503, headers: { ...NO_STORE, 'Retry-After': '60' } });
   } finally {
     clearTimeout(timer);
   }
@@ -521,7 +596,7 @@ export async function handleHumanCheck(
       screen: siteKey(env) ? 'check' : 'stop',
       retryAfter: null,
       next,
-      first: needsCheckFirst(env, typeOf(new URL(next, url.origin).pathname)),
+      first: needsCheckFirst(env, typeOf(new URL(next, url.origin).pathname), (request as { cf?: { asn?: number } }).cf?.asn),
       notice: notice === 'check' || notice === 'sign-in' ? notice : undefined,
     });
   }

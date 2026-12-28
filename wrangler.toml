@@ -75,7 +75,7 @@ VISITOR_LIMITS = "on"
 # Then the check.
 VISITOR_LIMIT_NO_COOKIE = "5/10/30"
 # Per browser before the check, then the check.
-VISITOR_LIMIT_NEW = "20/50/200"
+VISITOR_LIMIT_NEW = "20/100/500"
 # All browsers before the check on one address together, then the check.
 VISITOR_LIMIT_NEW_ADDRESS = "60/300/1000"
 # Per address, for browsers the check cannot load in ("Continue without the check").
@@ -85,19 +85,22 @@ VISITOR_LIMIT_CHECKED = "40/100/500"
 VISITOR_LIMIT_CHECKED_ADDRESS = "200/1000/3000"
 # Per account.
 VISITOR_LIMIT_SIGNED_IN = "60/100/500"
-# Different original files a day (Nepali calendar day): per browser, PDFs and
-# texts together; per account, PDFs only (texts count as pages).
+# Different documents a day (Nepali calendar day): per browser, original files and
+# material pages together; per account, PDFs only (the rest counts as pages).
 VISITOR_DOCUMENTS = "5"
 VISITOR_DOCUMENTS_SIGNED_IN = "20"
+# Everyone on one address who is not signed in, together. Then sign-in. "0" = off.
+VISITOR_DOCUMENTS_ADDRESS = "100"
 # Page types that ask for the check (or sign-in) from the first page: any of
 # case, entity, material, courtcase, series, document. "" = only at the limit.
 VISITOR_CHECK_FIRST = "courtcase,entity,material,series"
 # Network numbers (ASN) that get the check before the first page of EVERY type,
-# cases included, e.g. "45102,64496". For data centres, never for a phone network.
-VISITOR_CHECK_NETWORKS = ""
+# cases included, separated by commas. For data centres, never for a phone network.
+VISITOR_CHECK_NETWORKS = "45102"
 # Lower caps an hour for single page types, inside the limits above.
 VISITOR_HOURLY_CAPS = "courtcase=50"
-# Cloudflare Turnstile's public site key. Empty = no human check, a plain 429.
+# Cloudflare Turnstile's public site key. Empty = no human check, a plain
+# 429 at the limit, and original files stay closed.
 TURNSTILE_SITE_KEY = ""
 # Secrets, set with `wrangler secret put` (never committed):
 #   EDGE_API_CLIENT_ID, EDGE_API_CLIENT_SECRET  sa-prerender client credentials

@@ -6,7 +6,7 @@
 // site relies on its preview.
 import { DurableObject } from 'cloudflare:workers';
 
-import { DAY_MS, decide, type Limits, type Verdict } from './visitor-limits';
+import { DAY_MS, decide, type FileVerdict, type Limits, type Verdict } from './visitor-limits';
 
 /** Nepal is UTC+5:45. */
 const NEPAL_OFFSET_MS = 20_700_000;
@@ -27,20 +27,21 @@ export class VisitorCounter extends DurableObject {
     return verdict;
   }
 
-  /** One original file. The same file is free for the rest of the Nepali day. */
-  open(code: string, limit: number, record: boolean): Verdict & { fresh: boolean } {
+  /** One document. The same one is free for the rest of the Nepali day. */
+  open(code: string, limit: number, record: boolean): FileVerdict {
     const { kv } = this.ctx.storage;
     const now = Date.now();
     const day = Math.floor((now + NEPAL_OFFSET_MS) / DAY_MS);
     const midnight = (day + 1) * DAY_MS - NEPAL_OFFSET_MS;
     const saved = kv.get<{ day: number; codes: string[] }>('files');
     const codes = saved?.day === day ? saved.codes : [];
-    if (codes.includes(code)) return { over: null, retryAfter: 0, fresh: false };
-    if (codes.length >= limit) return { over: 'day', retryAfter: Math.ceil((midnight - now) / 1000), fresh: false };
-    if (!record) return { over: null, retryAfter: 0, fresh: true };
+    const left = Math.max(0, limit - codes.length);
+    if (codes.includes(code)) return { over: null, retryAfter: 0, fresh: false, left };
+    if (!left) return { over: 'day', retryAfter: Math.ceil((midnight - now) / 1000), fresh: false, left };
+    if (!record) return { over: null, retryAfter: 0, fresh: true, left };
     kv.put('files', { day, codes: [...codes, code] });
     this.ctx.storage.setAlarm(midnight);
-    return { over: null, retryAfter: 0, fresh: true };
+    return { over: null, retryAfter: 0, fresh: true, left: left - 1 };
   }
 
   /** The file could not be sent after all. */

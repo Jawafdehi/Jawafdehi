@@ -12,8 +12,9 @@ import { escapeHtml } from '../src/utils/seo';
 export type Notice = 'check' | 'sign-in';
 
 export interface LimitPageOptions {
-  /** check: do the check. documents: the day's files are used up, sign in. stop: wait. */
-  screen: 'check' | 'documents' | 'stop';
+  /** check: do the check. documents: the visitor's documents of the day are used up,
+   *  sign in. address: the same for everyone on this address. stop: wait. */
+  screen: 'check' | 'documents' | 'address' | 'stop';
   /** Turnstile site key; needed for the check screen. */
   siteKey: string | null;
   /** Offer signing in. */
@@ -130,6 +131,7 @@ export function limitPage(options: LimitPageOptions): Response {
       `आजका ${nepaliDigits(documents)} कागजात हेरिसक्नुभयो`,
       `You've opened today's ${documents} document${documents === 1 ? '' : 's'}`,
     ],
+    address: ['यो इन्टरनेटबाट आज धेरै कागजात खुले', 'Many documents were opened from this connection today'],
     stop: ['अहिलेको सीमा पुग्यो', "You've reached the limit for now"],
   }[screen];
 
@@ -158,6 +160,9 @@ export function limitPage(options: LimitPageOptions): Response {
     : `<form method="post" action="/human-check">${nextField}<button class="b" name="without-check" value="1">${both('जाँचबिना अगाडि बढ्नुहोस्', 'Continue without the check')}</button></form>`;
   const few = first ? ['', ''] : [' जाँचबिना एक घण्टामा केही पृष्ठ मात्र खुल्छन्।', ' Without it, only a few pages open each hour.'];
 
+  const signInButton = `<p>${both('थप कागजात हेर्न साइन इन गर्नुहोस्। Google खाता भए पुग्छ।', 'Sign in to open more. A Google account is enough.')}</p>
+<a class="b sign-in" href="${signInHref}">${both('साइन इन गर्नुहोस्', 'Sign in')}</a>`;
+
   const body = {
     check: () => `<p>${both(
       `${first ? '' : 'छोटो समयमा धेरै पृष्ठ खुले। '}जाँच पूरा भएपछि तपाईंको पृष्ठ आफैँ खुल्छ।`,
@@ -169,8 +174,8 @@ export function limitPage(options: LimitPageOptions): Response {
 <p id="no-cookies" class="notice" hidden>${both('यो पृष्ठ खोल्न ब्राउजरमा कुकी चलाउन दिनुहोस्।', 'Please allow cookies in your browser to open this page.')}</p>
 <noscript><p class="notice">${both(`जाँचका लागि JavaScript चाहिन्छ।${few[0]}`, `The check needs JavaScript.${few[1]}`)}</p>${onward}</noscript>
 ${retry}`,
-    documents: () => `<p>${both('थप कागजात हेर्न साइन इन गर्नुहोस्। Google खाता भए पुग्छ।', 'Sign in to open more. A Google account is enough.')}</p>
-<a class="b sign-in" href="${signInHref}">${both('साइन इन गर्नुहोस्', 'Sign in')}</a>
+    address: () => signInButton,
+    documents: () => `${signInButton}
 <p class="s">${both(
       `साइन इन नगरे भोलि फेरि ${nepaliDigits(documents)} वटा हेर्न सकिन्छ।`,
       `Without signing in, you can open ${documents} more tomorrow.`,
@@ -192,7 +197,7 @@ ${retry}`,
     ne: `${titleNe} | जवाफदेही`,
     en: `${titleEn} | Jawafdehi`,
     next,
-    wait: (screen !== 'documents' && retryAfter) || '',
+    wait: ((screen === 'check' || screen === 'stop') && retryAfter) || '',
     key: (screen === 'check' && siteKey) || '',
   })
     .map(([name, value]) => ` data-${name}="${escapeHtml(String(value))}"`)

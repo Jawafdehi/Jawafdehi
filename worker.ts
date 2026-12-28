@@ -85,9 +85,10 @@ import {
   handleHumanCheck,
   handleSignIn,
   handleSignInCallback,
-  giveBackFailedFile,
+  DOCUMENTS_LEFT_PATH,
+  finishVisit,
+  handleDocumentsLeft,
   limitVisitor,
-  withVisitorCookie,
   type VisitorLimitsEnv,
 } from './worker/visitor-limits';
 
@@ -1593,10 +1594,10 @@ const site = {
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
       }
-      return (
-        (await limitVisitor(request, env, 'document')) ??
-        giveBackFailedFile(request, await handleDocumentPreview(request))
-      );
+      return (await limitVisitor(request, env, 'document')) ?? handleDocumentPreview(request);
+    }
+    if (endpoint === DOCUMENTS_LEFT_PATH) {
+      return handleDocumentsLeft(request, env);
     }
 
     // Author share cards. Matched here, ahead of the assets binding, because the
@@ -2205,7 +2206,7 @@ const site = {
 
 export default {
   async fetch(request: Request, env: Env, ctx?: WorkerContext): Promise<Response> {
-    return withVisitorCookie(request, await site.fetch(request, env, ctx));
+    return finishVisit(request, await site.fetch(request, env, ctx));
   },
 };
 
