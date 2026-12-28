@@ -339,8 +339,29 @@ async function handleOembed(request: Request): Promise<Response> {
 }
 
 function getPreviewFilename(targetUrl: URL): string {
-  const lastSegment = targetUrl.pathname.split('/').filter(Boolean).pop();
-  return lastSegment ? decodeURIComponent(lastSegment).replace(/["\\]/g, '') : 'document';
+  const lastSegment = targetUrl.pathname.split('/').filter(Boolean).pop() || 'document';
+  try {
+    return decodeURIComponent(lastSegment);
+  } catch {
+    return lastSegment; // Not valid percent-encoding: keep it as it is.
+  }
+}
+
+/** A header takes ASCII only, so a Nepali name goes in filename*. */
+function attachmentHeader(name: string): string {
+  const ascii = name.replace(/[^\x20-\x7e]|["\\]/g, '_');
+  const encoded = encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
+}
+
+/**
+ * The type a document is sent with. Ours to decide, by file name: the type the
+ * storage reports is never passed on. Null means a download.
+ */
+function inlineDocumentType(name: string): string | null {
+  if (/\.pdf$/i.test(name)) return 'application/pdf';
+  if (/\.(md|markdown|txt)$/i.test(name)) return 'text/plain; charset=utf-8';
+  return null;
 }
 
 async function handleDocumentPreview(request: Request): Promise<Response> {
@@ -370,7 +391,11 @@ async function handleDocumentPreview(request: Request): Promise<Response> {
   });
 
   const headers = new Headers();
-  headers.set('Content-Type', upstream.headers.get('Content-Type') || 'application/octet-stream');
+  const filename = getPreviewFilename(targetUrl);
+  const inlineType = inlineDocumentType(filename);
+  headers.set('Content-Type', inlineType ?? 'application/octet-stream');
+  headers.set('X-Content-Type-Options', 'nosniff');
+  headers.set('Content-Security-Policy', "default-src 'none'; sandbox");
   headers.set('Access-Control-Allow-Origin', '*');
   headers.set('Cache-Control', upstream.ok ? 'public, max-age=3600' : 'no-store');
   // This route serves ORIGINAL source files (court orders, charge sheets, scans)
@@ -383,11 +408,14 @@ async function handleDocumentPreview(request: Request): Promise<Response> {
   // upstream bucket's own X-Robots-Tag would otherwise be lost here.
   headers.set('X-Robots-Tag', ORIGINAL_DOCUMENT_ROBOTS);
 
+  // The storage's own error page is not a document.
+  if (!upstream.ok) return new Response(null, { status: upstream.status, headers });
+
   const contentLength = upstream.headers.get('Content-Length');
   if (contentLength) headers.set('Content-Length', contentLength);
 
-  if (url.searchParams.get('download') === '1') {
-    headers.set('Content-Disposition', `attachment; filename="${getPreviewFilename(targetUrl)}"`);
+  if (!inlineType || url.searchParams.get('download') === '1') {
+    headers.set('Content-Disposition', attachmentHeader(filename));
   }
 
   return new Response(upstream.body, {
