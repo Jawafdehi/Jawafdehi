@@ -240,7 +240,15 @@ describe('search engines and link previews', () => {
     expect(await isSearchCrawler(GOOGLEBOT, '2001:db8::1')).toBe(true);
     // A lookup the caller can stall must not let them through.
     vi.stubGlobal('fetch', async () => Promise.reject(new Error('timed out')));
-    expect(await isSearchCrawler(GOOGLEBOT, '2001:db8::1')).toBe(false);
+    expect(await isSearchCrawler(GOOGLEBOT, '2001:db8::1')).toBeNull();
+    // It is told to come back, not given the check page with its noindex.
+    const { env } = makeEnv({ ...KEYS, VISITOR_LIMIT_NO_COOKIE: '1/9/9', VISITOR_CHECK_FIRST: 'courtcase' });
+    const headers = { 'User-Agent': GOOGLEBOT };
+    expect((await visit(env, { headers })).status).toBe(200);
+    for (const url of [PAGE, COURT_CASE]) {
+      const res = await visit(env, { headers, url });
+      expect([res.status, res.headers.get('Retry-After'), res.headers.get('X-Robots-Tag')]).toEqual([503, '600', null]);
+    }
     vi.stubGlobal('fetch', dns);
     dns.mockClear();
     expect(await isSearchCrawler('Mozilla/5.0 Chrome/140.0', VISITOR)).toBe(false);
@@ -383,6 +391,16 @@ describe('original files', () => {
     const headers = { Cookie: cookieOf(await solve(env)) };
     vi.stubGlobal('fetch', vi.fn(async () => new Response('%PDF')));
     expect((await visit(env, { url: doc('6.pdf'), headers })).status).toBe(200);
+  });
+
+  it('gives a renewed pass without the check no new files', async () => {
+    const { env } = makeEnv({ ...KEYS, VISITOR_LIMIT_WITHOUT_CHECK: '50/50/50' });
+    const seen: number[] = [];
+    for (const n of [1, 2, 3, 4, 5, 6]) {
+      const headers = { Cookie: cookieOf(await post(env, { next: '/', 'without-check': '1' })) };
+      seen.push((await visit(env, { url: doc(`${n}.pdf`), headers })).status);
+    }
+    expect(seen).toEqual([200, 200, 200, 200, 200, 429]);
   });
 
   it('takes nothing for a file that could not be sent', async () => {

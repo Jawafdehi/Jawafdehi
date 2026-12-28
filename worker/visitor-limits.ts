@@ -166,7 +166,8 @@ async function dns(name: string, type: 'PTR' | 'A' | 'AAAA'): Promise<string[]> 
   return (Answer ?? []).map(({ data }) => data.replace(/\.$/, '').toLowerCase());
 }
 
-export async function isSearchCrawler(userAgent: string, address: string): Promise<boolean> {
+/** Null: the lookup failed, so we do not know. Never treat that as yes. */
+export async function isSearchCrawler(userAgent: string, address: string): Promise<boolean | null> {
   const suffix = CRAWLER_HOSTS.find(([pattern]) => pattern.test(userAgent))?.[1];
   if (!suffix) return false;
   const v6 = ipv6Groups(address);
@@ -180,12 +181,16 @@ export async function isSearchCrawler(userAgent: string, address: string): Promi
       v6 ? ipv6Groups(candidate)?.join() === v6.join() : candidate === address;
     return (await dns(host, v6 ? 'AAAA' : 'A')).some(same);
   } catch (err) {
-    // Refused, not allowed: the caller's own DNS server can cause a timeout. A
-    // real crawler hit by a DNS outage gets a temporary 429 and comes back.
+    // Not allowed: the caller's own DNS server can cause a timeout. A real
+    // crawler hit by a DNS outage is told to come back (crawlerRetry).
     console.warn('[visitor-limits] crawler lookup failed', String((err as Error)?.message ?? err));
-    return false;
+    return null;
   }
 }
+
+/** Not the check page: its 403 and noindex could take the page out of search results. */
+const crawlerRetry = () =>
+  new Response('Please try again later.', { status: 503, headers: { 'Cache-Control': 'no-store', 'Retry-After': '600' } });
 
 // --- The pass: a signed cookie that says which level a browser is on ---------
 //
@@ -280,9 +285,10 @@ async function count(
 
   // A signed-in reader's text files count as pages only.
   const files = file && !(member && file.text) ? counter(`${own}:documents`) : null;
-  // Without a cookie every request looks like a new browser, so the address has a
-  // count too. Used up, it leads to the check: neighbours may have opened those.
-  const sharedFiles = files && id && !pass ? counter(`no-cookie:${visitor}:documents`) : null;
+  // Without a cookie every request looks like a new browser, and a `few` pass is
+  // free to renew, so for both the address has a count too. Used up, it leads to the check: neighbours may have opened those.
+  const unproven = Boolean(id) && (!pass || pass.level === 'few');
+  const sharedFiles = files && unproven ? counter(`unproven:${visitor}:documents`) : null;
   const fileLimit = Number(member ? env.VISITOR_DOCUMENTS_SIGNED_IN : env.VISITOR_DOCUMENTS);
   if (files) {
     if (!(fileLimit > 0)) throw new Error('bad document limit setting');
@@ -391,7 +397,9 @@ export async function limitVisitor(request: Request, env: VisitorLimitsEnv, type
 
   // Ahead of the counter and outside its try, so a broken counter opens nothing.
   if (mayCheck && needsCheckFirst(env, type, cf?.asn)) {
-    if (crawlers && address && (await isSearchCrawler(userAgent, address))) return null;
+    const crawler = crawlers && address ? await isSearchCrawler(userAgent, address) : false;
+    if (crawler) return null;
+    if (crawler === null) return crawlerRetry();
     return limitPage({ ...page, screen: 'check', retryAfter: null, first: true });
   }
 
@@ -417,7 +425,9 @@ export async function limitVisitor(request: Request, env: VisitorLimitsEnv, type
       if (secret && id && !pass) newCookies.set(request, await passCookie(secret, { level: 'new', id }));
       return null;
     }
-    if (crawlers && (await isSearchCrawler(userAgent, address))) return null;
+    const crawler = crawlers ? await isSearchCrawler(userAgent, address) : false;
+    if (crawler) return null;
+    if (crawler === null) return crawlerRetry();
     // The level, window and page type only: no address or account in the logs.
     console.warn('[visitor-limits] over the limit', pass?.level ?? 'no cookie', over, type);
 
