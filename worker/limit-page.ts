@@ -2,6 +2,9 @@
 // The page a visitor gets at a limit (worker/visitor-limits.ts). Self-contained:
 // one response, no site bundle, because it must be cheap and must work when
 // little else does. Without JavaScript it shows both languages and a plain form.
+//
+// Look and wording of the three screens were approved by the site owner on 28 Dec
+// 2026. Keep additions to one short line.
 
 import { escapeHtml } from '../src/utils/seo';
 
@@ -9,59 +12,64 @@ import { escapeHtml } from '../src/utils/seo';
 export type Notice = 'check' | 'sign-in';
 
 export interface LimitPageOptions {
-  /** Turnstile site key; null = no check to offer. */
+  /** check: do the check. documents: the day's files are used up, sign in. stop: wait. */
+  screen: 'check' | 'documents' | 'stop';
+  /** Turnstile site key; needed for the check screen. */
   siteKey: string | null;
+  /** Offer signing in. */
   signIn: boolean;
-  /** The level whose limit was reached. */
-  level: 'anonymous' | 'few' | 'checked' | 'member';
-  /** Seconds, or null when this page was opened directly and nothing is known. */
+  /** Seconds, or null when there is nothing to wait for. */
   retryAfter: number | null;
   /** Path on this site to go back to. Must already be checked by the caller. */
   next: string;
   notice?: Notice;
-  /** This page type asks for the check before its first page; nothing was exceeded. */
+  /** The check comes before the first page here; nothing was exceeded. */
   first?: boolean;
-  /** Only the hourly number of court cases is used up; other pages still open. */
-  courtCases?: boolean;
+  /** Files a day without signing in, for the documents screen. */
+  documents?: number;
 }
 
 /** One text in both languages. The page shows one at a time. */
 const both = (ne: string, en: string) => `<span lang="ne">${ne}</span><span lang="en">${en}</span>`;
 const nepaliDigits = (value: number) => String(value).replace(/\d/g, (digit) => '०१२३४५६७८९'[Number(digit)]);
 
-function waitText(seconds: number): string {
+/** Always names its unit: "42 seconds", "5 minutes", "2 hours". Sent to the browser as source too. */
+export function waitText(seconds: number, nepali: boolean): string {
   const minutes = Math.ceil(seconds / 60);
-  const [n, ne, en] = minutes < 90 ? [minutes, 'मिनेट', 'minute'] : [Math.ceil(minutes / 60), 'घण्टा', 'hour'];
-  return both(`करिब ${nepaliDigits(n)} ${ne}`, `about ${n} ${en}${n === 1 ? '' : 's'}`);
+  const [n, ne, en] =
+    seconds < 60
+      ? [seconds, 'सेकेन्ड', 'second']
+      : minutes < 60
+        ? [minutes, 'मिनेट', 'minute']
+        : [Math.ceil(seconds / 3600), 'घण्टा', 'hour'];
+  return nepali
+    ? `${String(n).replace(/\d/g, (digit) => '०१२३४५६७८९'[Number(digit)])} ${ne}`
+    : `${n} ${en}${n === 1 ? '' : 's'}`;
 }
 
 const STYLE = `
 :root{color-scheme:light}
 *{box-sizing:border-box}
-body{margin:0;background:#fafaf7;color:#1f2937;font:1.0625rem/1.65 "Mukta","Noto Sans Devanagari",system-ui,sans-serif}
+body{margin:0;background:#fafaf7;color:#1f2937;font:17px/1.6 Mukta,"Noto Sans Devanagari",system-ui,sans-serif}
 [hidden],html[data-lang=ne] [lang=en]:not(html),html[data-lang=en] [lang=ne]:not(html){display:none!important}
-html:not([data-lang]) span[lang=en]{display:block}
-html:not([data-lang]) .button{flex-direction:column}
-#status{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
-form+.small{margin-top:.5rem}
-header{display:flex;align-items:center;justify-content:space-between;gap:1rem;max-width:34rem;margin:0 auto;padding:1rem}
-header img{display:block;height:2.25rem;width:auto}
-main{max-width:34rem;margin:0 auto;padding:0 1rem 3rem}
-.card{background:#fff;border:1px solid #dbe0e6;border-radius:.75rem;padding:1.5rem 1.25rem}
-h1{margin:0 0 .75rem;color:#0e1f3b;font-size:1.6rem;line-height:1.3}
-h2{margin:0 0 .25rem;color:#0e1f3b;font-size:1.1rem}
-p{margin:0 0 .75rem}
-section{border-top:1px solid #dbe0e6;margin-top:1.25rem;padding-top:1.25rem}
-.small{color:#545f6e;font-size:.95rem}
-.notice{border-left:4px solid #b5242c;background:#fdf3f3;padding:.75rem 1rem;border-radius:.25rem}
-.button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:.5rem 1.25rem;border:1px solid #0e1f3b;border-radius:999px;background:#fff;color:#0e1f3b;font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
-.button.main{background:#0e1f3b;color:#fff}
-.button:hover{text-decoration:underline}
-:focus-visible{outline:3px solid #b5242c;outline-offset:3px}
+html:not([data-lang]) span[lang]{display:block}
+.page{max-width:390px;margin:0 auto;padding:1rem 1.25rem}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:3rem}
+header img{display:block;height:34px;width:auto}
+header a,#language{display:inline-flex;align-items:center;min-height:44px}
+#language{padding:0 .25rem;border:0;background:none;color:#0e1f3b;font:inherit;font-size:1rem;text-decoration:underline;cursor:pointer}
+h1{margin:0 0 .5rem;color:#0e1f3b;font-size:1.7rem;line-height:1.3}
+p{margin:0 0 1.5rem}
 a{color:#0e1f3b}
-#widget{min-height:65px}
-#time{font-weight:600;font-variant-numeric:tabular-nums}
-@media (max-width:22rem){.card{padding:1.25rem .5rem}}
+p a{padding:.8rem 0}
+.b{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;width:100%;min-height:48px;margin:0 0 1.5rem;padding:.4rem 1.25rem;border:0;border-radius:999px;background:#0e1f3b;color:#fff;font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
+html:not([data-lang]) .b{flex-direction:column}
+.s{color:#545f6e;font-size:1rem}
+.why{border-top:1px solid #dbe0e6;padding-top:1rem}
+.notice{border-left:4px solid #b5242c;padding-left:.75rem}
+#widget{min-height:65px;margin-bottom:1.5rem}
+#status{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
+:focus-visible{outline:3px solid #b5242c;outline-offset:3px}
 `;
 
 // Runs in the visitor's browser. Everything it changes has a working plain
@@ -69,32 +77,32 @@ a{color:#0e1f3b}
 const SCRIPT = `
 (function(){
 var root=document.documentElement,$=function(id){return document.getElementById(id)};
-var store=function(kind){try{return window[kind]}catch(e){return null}},local=store('localStorage');
+var each=function(css,fn){document.querySelectorAll(css).forEach(fn)};
 function show(id,on){var el=$(id);if(el)el.hidden=!on}
-function say(id){var from=$(id),to=$('status');if(from&&to)to.innerHTML=from.innerHTML}
+function say(id){var from=$(id),to=$('status');if(from&&to)to.innerHTML=from.innerHTML.replace(/<\\/?a[^>]*>/g,'')}
 function language(lang){root.dataset.lang=root.lang=lang;document.title=root.dataset[lang]}
-var saved=null;try{saved=local&&local.getItem('i18nextLng')}catch(e){}
+var saved=null;try{saved=localStorage.getItem('i18nextLng')}catch(e){}
 language(/^en/.test(saved||'')?'en':'ne');
 show('language',true);
-$('language').onclick=function(){var lang=root.lang==='ne'?'en':'ne';language(lang);try{local.setItem('i18nextLng',lang)}catch(e){}};
+$('language').onclick=function(){var lang=root.lang==='ne'?'en':'ne';language(lang);try{localStorage.setItem('i18nextLng',lang)}catch(e){}};
 
 // The part of the address after # never reaches the server.
 var next=root.dataset.next;
 if(location.hash&&next.indexOf('#')<0){next+=location.hash;
-document.querySelectorAll('input[name=next]').forEach(function(el){el.value=next});
-var again=$('again');if(again)again.href=next;
-var link=$('sign-in');if(link)link.href='/sign-in?next='+encodeURIComponent(next)}
+each('input[name=next]',function(el){el.value=next});
+each('a.again',function(el){el.href=next});
+each('a.sign-in',function(el){el.href='/sign-in?next='+encodeURIComponent(next)})}
 
+var waitText=WAIT_TEXT;
 var wait=Number(root.dataset.wait);
-if(wait){var end=Date.now()+wait*1000,time=$('time');
+if(wait){var end=Date.now()+wait*1000;
 var tick=function(){var left=Math.ceil((end-Date.now())/1000);
-if(left<=0){show('waiting',false);show('ready',true);say('ready-text');$('again').classList.add('main');return}
-if(left<3600){var text=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
-time.innerHTML='<span lang="en"></span><span lang="ne"></span>';time.firstChild.textContent=text;
-time.lastChild.textContent=text.replace(/\\d/g,function(d){return '०१२३४५६७८९'[d]})}
+if(left<=0){show('waiting',false);show('ready',true);say('ready');return}
+each('.time',function(el){el.textContent=waitText(left,!!el.closest('span[lang=ne]'))});
 setTimeout(tick,1000)};tick()}
 
 var key=root.dataset.key;if(!key)return;
+if(!navigator.cookieEnabled){show('no-cookies',true);say('no-cookies');return}
 show('check',true);
 var done=false;
 function failed(){if(done)return;show('check',!!window.turnstile);show('no-check',true);say('no-check-text')}
@@ -111,140 +119,98 @@ s.onerror=failed;document.head.appendChild(s);
 `;
 
 export function limitPage(options: LimitPageOptions): Response {
-  const { siteKey, signIn, level, retryAfter, next, notice, first, courtCases } = options;
-  // A solved check does not raise its own limit, so it is offered below it only.
-  const check = (level === 'anonymous' || level === 'few') && siteKey;
-  const offerSignIn = signIn && level !== 'member';
-  const [titleNe, titleEn] = check
-    ? ['यो पृष्ठ खोल्नुअघि एउटा छोटो जाँच', 'One quick check before this page']
-    : ['अहिलेलाई पृष्ठ खोल्ने सीमा पुग्यो', 'You have reached the page limit for now'];
+  const { screen, siteKey, signIn, retryAfter, next, notice, first, documents = 0 } = options;
+  const href = escapeHtml(next);
+  const signInHref = `/sign-in?next=${encodeURIComponent(next)}`;
+  const link = (text: string) => `<a class="sign-in" href="${signInHref}">${text}</a>`;
 
-  const why = first
-    ? both(
-        'अदालती मुद्दा जस्ता केही पृष्ठ खोल्नुअघि हामी सबैलाई एउटा छोटो जाँच गराउँछौँ। एकपटक गरेपछि यो ब्राउजरमा एक दिनसम्म फेरि गर्नुपर्दैन।',
-        'We ask everyone for a short check before opening some pages, such as court cases. Once done, this browser is not asked again for a day.',
-      )
-    : courtCases
-      ? both(
-          'एक घण्टामा खोल्न मिल्ने अदालती मुद्दाको सङ्ख्या पुग्यो। वेबसाइटका अरू पृष्ठ भने अझै खोल्न सकिन्छ।',
-          'You have opened as many court cases as one hour allows. You can still open other pages on the site.',
-        )
-      : level === 'member' || level === 'checked'
-      ? both(
-          'छोटो समयमा धेरै पृष्ठ खोलिएकाले हामीले केही बेरका लागि रोकेका छौँ।',
-          'Many pages were opened in a short time, so we have paused for a while.',
-        )
-      : both(
-          'तपाईंको इन्टरनेट ठेगानाबाट छोटो समयमा धेरै पृष्ठ खोलिए। मोबाइल डाटामा धेरै जनाको ठेगाना एउटै हुन सक्छ, त्यसैले ती पृष्ठ अरूले नै खोलेका पनि हुन सक्छन्।',
-          'Many pages were opened from your internet address in a short time. On mobile data many people can share one address, so it may not have been you.',
-        );
+  const [titleNe, titleEn] = {
+    check: ['एउटा छोटो जाँच', 'One quick check'],
+    documents: [
+      `आजका ${nepaliDigits(documents)} कागजात हेरिसक्नुभयो`,
+      `You've opened today's ${documents} document${documents === 1 ? '' : 's'}`,
+    ],
+    stop: ['अहिलेको सीमा पुग्यो', "You've reached the limit for now"],
+  }[screen];
+
+  const time = (nepali: boolean) => `<b class="time">${waitText(retryAfter ?? 0, nepali)}</b>`;
+  const again = `<a class="again" href="${href}">${both('पृष्ठ फेरि खोल्नुहोस्', 'Open the page again')}</a>`;
+  const retry = retryAfter
+    ? `<p id="waiting"${screen === 'check' ? ' class="s"' : ''}>${
+        signIn
+          ? both(
+              `${time(true)}पछि फेरि प्रयास गर्नुहोस्, वा ${link('साइन इन गर्नुहोस्')}।`,
+              `Please retry in ${time(false)}, or ${link('sign in')}.`,
+            )
+          : both(`${time(true)}पछि फेरि प्रयास गर्नुहोस्।`, `Please retry in ${time(false)}.`)
+      }</p><p id="ready" hidden>${again}</p>`
+    : screen === 'check'
+      ? signIn
+        ? `<p class="s">${both(`जाँचको सट्टा ${link('साइन इन')} गर्न पनि सकिन्छ।`, `You can also ${link('sign in')} instead.`)}</p>`
+        : ''
+      : `<p>${again}</p>`;
+
+  const nextField = `<input type="hidden" name="next" value="${href}">`;
+  // The way on when the check cannot load. Not where the check comes first:
+  // there it is signing in, offered just below.
+  const onward = first
+    ? ''
+    : `<form method="post" action="/human-check">${nextField}<button class="b" name="without-check" value="1">${both('जाँचबिना अगाडि बढ्नुहोस्', 'Continue without the check')}</button></form>`;
+  const few = first ? ['', ''] : [' जाँचबिना एक घण्टामा केही पृष्ठ मात्र खुल्छन्।', ' Without it, only a few pages open each hour.'];
+
+  const body = {
+    check: () => `<p>${both(
+      `${first ? '' : 'छोटो समयमा धेरै पृष्ठ खुले। '}जाँच पूरा भएपछि तपाईंको पृष्ठ आफैँ खुल्छ।`,
+      `${first ? '' : 'A lot of pages were opened in a short time. '}Your page opens once the check is done.`,
+    )}</p>
+<form id="check" method="post" action="/human-check" hidden>${nextField}<div id="widget"></div>
+<div id="go" hidden><p id="go-text">${both('जाँच पूरा भयो। पृष्ठ खुल्दैछ…', 'Check passed. Opening your page…')}</p><button class="b">${both('पृष्ठ खोल्नुहोस्', 'Open the page')}</button></div></form>
+<div id="no-check" hidden><p id="no-check-text" class="notice">${both(`जाँच खुलेन।${few[0]}`, `The check did not open.${few[1]}`)}</p>${onward}</div>
+<p id="no-cookies" class="notice" hidden>${both('यो पृष्ठ खोल्न ब्राउजरमा कुकी चलाउन दिनुहोस्।', 'Please allow cookies in your browser to open this page.')}</p>
+<noscript><p class="notice">${both(`जाँचका लागि JavaScript चाहिन्छ।${few[0]}`, `The check needs JavaScript.${few[1]}`)}</p>${onward}</noscript>
+${retry}`,
+    documents: () => `<p>${both('थप कागजात हेर्न साइन इन गर्नुहोस्। Google खाता भए पुग्छ।', 'Sign in to open more. A Google account is enough.')}</p>
+<a class="b sign-in" href="${signInHref}">${both('साइन इन गर्नुहोस्', 'Sign in')}</a>
+<p class="s">${both(
+      `साइन इन नगरे भोलि फेरि ${nepaliDigits(documents)} वटा हेर्न सकिन्छ।`,
+      `Without signing in, you can open ${documents} more tomorrow.`,
+    )}</p>`,
+    stop: () => `${retry}
+<p class="s">${both(
+      'अनुसन्धान वा समाचारका लागि धेरै अभिलेख चाहिए <a href="mailto:inquiry@jawafdehi.org">हामीलाई लेख्नुहोस्</a>।',
+      'Need a lot of records for research or reporting? <a href="mailto:inquiry@jawafdehi.org">Write to us</a>.',
+    )}</p>`,
+  }[screen]();
 
   const notices: Record<Notice, string> = {
-    check: both('जाँच पूरा हुन सकेन। कृपया फेरि प्रयास गर्नुहोस्।', 'The check did not go through. Please try again.'),
-    'sign-in': both(
-      'साइन इन पूरा भएन। फेरि प्रयास गर्नुहोस् वा तलको अर्को उपाय रोज्नुहोस्।',
-      'Sign-in was not completed. Try again, or use another way below.',
-    ),
+    check: both('जाँच पूरा भएन। फेरि प्रयास गर्नुहोस्।', 'The check did not go through. Please try again.'),
+    'sign-in': both('साइन इन पूरा भएन। फेरि प्रयास गर्नुहोस्।', 'Sign-in was not completed. Please try again.'),
   };
-
-  const nextField = `<input type="hidden" name="next" value="${escapeHtml(next)}">`;
-  // The way on when the check cannot load. `without-check` is all the server needs.
-  // Not where the check comes first: there, signing in is the other way.
-  const withoutCheck = first
-    ? `<p>${both('जाँच नखुले तल साइन इन गरेर पनि यो पृष्ठ खोल्न सक्नुहुन्छ।', 'If the check will not open, you can sign in below to open this page.')}</p>
-<a class="button" href="${escapeHtml(next)}">${both('जाँच फेरि खोल्नुहोस्', 'Try the check again')}</a>`
-    : `<form method="post" action="/human-check">${nextField}
-<button class="button" name="without-check" value="1">${both('जाँचबिना अगाडि बढ्नुहोस्', 'Continue without the check')}</button></form>
-<p class="small">${both('यसरी एक घण्टामा केही पृष्ठ मात्र खुल्छन्।', 'This opens only a few pages an hour.')}</p>`;
-
-  const checkSection = check
-    ? `<form id="check" method="post" action="/human-check" hidden>${nextField}
-<p>${both(
-        'तपाईं रोबोट होइन भन्ने जाँच पूरा भएपछि तपाईंले खोज्नुभएको पृष्ठ आफैँ खुल्छ।',
-        'Once the check shows you are not a robot, the page you wanted opens by itself.',
-      )}</p>
-<div id="widget"></div>
-<p id="go" hidden><span id="go-text">${both('जाँच पूरा भयो। पृष्ठ खुल्दैछ…', 'Check passed. Opening the page…')}</span><br><button class="button main">${both('पृष्ठ खोल्नुहोस्', 'Open the page')}</button></p>
-</form>
-<div id="no-check" hidden><p class="notice" id="no-check-text">${both(
-        'जाँच खुलेन। इन्टरनेट ढिलो भएर वा ब्राउजरको कुनै सेटिङले रोकेर यस्तो हुन सक्छ।',
-        'The check did not open. A slow connection or a browser setting may be blocking it.',
-      )}</p>${withoutCheck}</div>
-<noscript><p class="notice">${both(
-        'यो जाँचका लागि JavaScript चाहिन्छ, तर तपाईंको ब्राउजरमा त्यो बन्द छ।',
-        'The check needs JavaScript, which is off in your browser.',
-      )}</p>${withoutCheck}</noscript>`
-    : '';
-
-  const signInSection = offerSignIn
-    ? `<section><h2>${both('साइन इन गर्नुहोस्', 'Sign in')}</h2>
-<p>${
-        first
-          ? both(
-              'जाँचको सट्टा साइन इन गरे पनि पृष्ठ खुल्छ। Google खाता भए पुग्छ।',
-              'You can sign in instead of doing the check. A Google account is enough.',
-            )
-          : both(
-              'साइन इन गरेपछि अझ धेरै पृष्ठ खोल्न सकिन्छ। Google खाता भए पुग्छ।',
-              'You can open more pages when signed in. A Google account is enough.',
-            )
-      }</p>
-<a class="button${check ? '' : ' main'}" id="sign-in" href="/sign-in?next=${encodeURIComponent(next)}">${both('साइन इन गर्नुहोस्', 'Sign in')}</a></section>`
-    : '';
-
-  const [waitNe, waitEn] =
-    check || offerSignIn ? ['वा केही बेर पर्खनुहोस्', 'Or wait a little'] : ['केही बेर पर्खनुहोस्', 'Wait a little'];
-  // Nothing to wait for when the check comes first.
-  const waitSection = first
-    ? ''
-    : `<section><h2>${both(waitNe, waitEn)}</h2>
-${
-  retryAfter
-    ? `<p id="waiting">${both('फेरि खोल्न मिल्ने समय:', 'You can try again in')} <span id="time">${waitText(retryAfter)}</span></p>
-<p id="ready" hidden><span id="ready-text">${both('अब फेरि खोल्न सक्नुहुन्छ।', 'You can try again now.')}</span></p>`
-    : ''
-}<a class="button" id="again" href="${escapeHtml(next)}">${both('पृष्ठ फेरि खोल्नुहोस्', 'Try the page again')}</a></section>`;
-
-  const help =
-    level === 'member' || level === 'checked'
-      ? `<p class="small">${both(
-          'अनुसन्धान वा समाचारका लागि धेरै अभिलेख चाहिए हामीलाई लेख्नुहोस्:',
-          'Need many records for research or reporting? Write to us:',
-        )} <a href="mailto:inquiry@jawafdehi.org">inquiry@jawafdehi.org</a></p>`
-      : '';
 
   const nonce = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
   const data = Object.entries({
     ne: `${titleNe} | जवाफदेही`,
     en: `${titleEn} | Jawafdehi`,
     next,
-    wait: retryAfter ?? '',
-    key: check || '',
+    wait: (screen !== 'documents' && retryAfter) || '',
+    key: (screen === 'check' && siteKey) || '',
   })
     .map(([name, value]) => ` data-${name}="${escapeHtml(String(value))}"`)
     .join('');
 
   const html = `<!doctype html>
 <html lang="ne"${data}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><title>${titleNe} · ${titleEn} | Jawafdehi</title><style>${STYLE}</style></head><body>
-<header><a href="/"><img src="/assets/logo.svg" alt="जवाफदेही · Jawafdehi" height="36"></a>
-<button class="button" id="language" type="button" hidden><span lang="ne"><span lang="en-US">English</span></span><span lang="en"><span lang="ne-NP">नेपाली</span></span></button></header>
-<main><div class="card">
-<h1>${both(titleNe, titleEn)}</h1>
-${notice ? `<p class="notice" role="alert">${notices[notice]}</p>` : ''}
-<p>${why}</p>
+<meta name="robots" content="noindex"><title>${titleNe} · ${titleEn} | Jawafdehi</title><style>${STYLE}</style></head><body><div class="page">
+<header><a href="/"><img src="/assets/logo.svg" alt="जवाफदेही · Jawafdehi" height="34"></a>
+<button id="language" type="button" hidden><span lang="ne"><span lang="en-US">English</span></span><span lang="en"><span lang="ne-NP">नेपाली</span></span></button></header>
+<main><h1>${both(titleNe, titleEn)}</h1>
 <p id="status" role="status"></p>
-${checkSection}
-${signInSection}
-${waitSection}
-</div>
-<p class="small" style="margin-top:1rem">${both(
-    `कम्प्युटर प्रोग्रामले एकैचोटि हजारौँ पृष्ठ तान्दा साइट सबैका लागि ढिलो हुन्छ। त्यसैले यो ${first ? 'जाँच' : 'सीमा'} राखिएको हो।`,
-    `When computer programs copy thousands of pages at once, the site slows down for everyone. That is why there is a ${first ? 'check' : 'limit'}.`,
-  )}</p>${help}
-</main><script nonce="${nonce}">${SCRIPT}</script></body></html>`;
+${notice ? `<p class="notice" role="alert">${notices[notice]}</p>` : ''}
+${body}
+<p class="s why">${both('सूचनाको दुरुपयोग रोक्न यो सीमा राखिएको हो।', 'This limit is here to prevent the misuse of information.')}</p>
+</main></div><script nonce="${nonce}">${SCRIPT.replace('WAIT_TEXT', () => waitText.toString())}</script></body></html>`;
 
-  const turnstile = check ? ' https://challenges.cloudflare.com' : '';
+  const turnstile = screen === 'check' ? ' https://challenges.cloudflare.com' : '';
   return new Response(html, {
     // Opened directly (/human-check), nothing has been refused. 403 as Cloudflare's own check answers.
     status: retryAfter !== null ? 429 : first && !notice ? 403 : 200,

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import worker from '../../worker';
+import { waitText } from '../../worker/limit-page';
 import { VisitorCounter } from '../../worker/visitor-counter';
 import { DAY_MS, isSearchCrawler, readPass, signPass, visitorKey, type Pass } from '../../worker/visitor-limits';
 import { bundle } from '../support/edge-bundle-stub';
@@ -16,6 +17,17 @@ const COURT_CASE = 'https://jawafdehi.org/courtcase/special/080-cr-0001';
 const SECRET = 'test-secret';
 const KEYS = { TURNSTILE_SITE_KEY: 'test-site-key', TURNSTILE_SECRET_KEY: SECRET };
 const GOOGLEBOT = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
+const NUMBERS = {
+  VISITOR_LIMIT_NO_COOKIE: '5/10/30',
+  VISITOR_LIMIT_NEW: '20/100/500',
+  VISITOR_LIMIT_NEW_ADDRESS: '60/300/1000',
+  VISITOR_LIMIT_WITHOUT_CHECK: '5/20/60',
+  VISITOR_LIMIT_CHECKED: '40/100/500',
+  VISITOR_LIMIT_CHECKED_ADDRESS: '200/1000/3000',
+  VISITOR_LIMIT_SIGNED_IN: '60/100/500',
+  VISITOR_DOCUMENTS: '5',
+  VISITOR_DOCUMENTS_SIGNED_IN: '20',
+};
 const START = Date.parse('2026-12-27T00:00:00Z');
 
 /** The real VisitorCounter over an in-memory store, one per address. */
@@ -45,6 +57,7 @@ function makeEnv(extra: Record<string, unknown> = {}) {
   const env = {
     ASSETS: { fetch: async () => new Response('not found', { status: 404 }) },
     VISITOR_LIMITS: 'on',
+    ...NUMBERS,
     VISITOR_COUNTER: counters.binding,
     ...extra,
   };
@@ -99,11 +112,12 @@ describe('the three windows', () => {
     expect(refused.headers.get('Cache-Control')).toBe('no-store');
     expect(refused.headers.get('X-Robots-Tag')).toBe('noindex');
     const html = await refused.text();
-    expect(html).toContain('सीमा पुग्यो');
-    expect(html).toContain('You have reached the page limit');
+    expect(html).toContain('अहिलेको सीमा पुग्यो');
+    expect(html).toContain('<b class="time">1 minute</b>');
+    expect(html).toContain('<b class="time">१ मिनेट</b>');
     // No keys: waiting is the only way on, so nothing else is offered.
     expect(html).not.toContain('id="check"');
-    expect(html).not.toContain('id="sign-in"');
+    expect(html).not.toContain('href="/sign-in');
     expect(render).not.toHaveBeenCalled();
 
     vi.setSystemTime(START + 60_000);
@@ -131,8 +145,8 @@ describe('the three windows', () => {
   });
 
   it('reads the limits from vars and has an off switch', async () => {
-    expect(await statuses(makeEnv({ VISITOR_LIMIT_ANONYMOUS: '2/200/600' }).env, 3)).toEqual([200, 200, 429]);
-    const off = makeEnv({ VISITOR_LIMITS: 'off', VISITOR_LIMIT_ANONYMOUS: '1/200/600' });
+    expect(await statuses(makeEnv({ VISITOR_LIMIT_NEW: '2/200/600' }).env, 3)).toEqual([200, 200, 429]);
+    const off = makeEnv({ VISITOR_LIMITS: 'off', VISITOR_LIMIT_NEW: '1/200/600' });
     expect(await statuses(off.env, 3)).toEqual([200, 200, 200]);
     expect(off.counters.objects.size).toBe(0);
   });
@@ -153,15 +167,6 @@ describe('the three windows', () => {
 });
 
 describe('what counts', () => {
-  it('counts original files together with record pages, and HEAD like GET', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('%PDF')));
-    const { env } = makeEnv({ VISITOR_LIMIT_ANONYMOUS: '2/200/600' });
-    const url = `https://jawafdehi.org/document-preview?url=${encodeURIComponent('https://s3.jawafdehi.org/a.pdf')}`;
-    expect((await visit(env, { method: 'HEAD' })).status).toBe(200);
-    expect((await visit(env, { url })).status).toBe(200);
-    expect((await visit(env, { url })).status).toBe(429);
-  });
-
   it('does not count redirects, the homepage (our uptime check) or listings', async () => {
     const { env, counters } = makeEnv();
     for (const path of ['/case/ram-case', '/', '/search/?type=case&page=2', '/browse/']) {
@@ -177,7 +182,7 @@ describe('what counts', () => {
     expect(visitorKey('192.0.2.11')).toBe('192.0.2.11');
     for (const bad of [null, '', 'unknown', '2001:db8:1']) expect(visitorKey(bad)).toBeNull();
 
-    const { env } = makeEnv({ VISITOR_LIMIT_ANONYMOUS: '1/200/600' });
+    const { env } = makeEnv({ VISITOR_LIMIT_NEW: '1/200/600' });
     expect((await visit(env, { ip: '2001:db8:1:2::1' })).status).toBe(200);
     expect((await visit(env, { ip: '2001:db8:1:2:ffff::2' })).status).toBe(429);
     expect((await visit(env, { ip: '2001:db8:1:3::1' })).status).toBe(200);
@@ -186,11 +191,12 @@ describe('what counts', () => {
 
 describe('search engines and link previews', () => {
   const FACEBOOK = 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)';
+  const STRICT = { ...KEYS, VISITOR_LIMIT_NO_COOKIE: '1/9/9', VISITOR_CHECK_FIRST: 'courtcase' };
   it.each([
     ['a search engine Cloudflare verified', 'DuckDuckBot/1.1', { verifiedBotCategory: 'Search Engine Crawler' }],
     ["Facebook's link preview from Meta's network", FACEBOOK, { asn: 32934 }],
   ])('never stops %s', async (_, name, cf) => {
-    const { env } = makeEnv({ ...KEYS, VISITOR_LIMIT_ANONYMOUS: '1/200/600', VISITOR_CHECK_FIRST: 'courtcase' });
+    const { env } = makeEnv(STRICT);
     const headers = { 'User-Agent': name };
     expect(await statuses(env, 3, { cf, headers })).toEqual([200, 200, 200]);
     expect((await visit(env, { cf, headers, url: COURT_CASE })).status).toBe(200);
@@ -202,7 +208,7 @@ describe('search engines and link previews', () => {
     ['an AI assistant', 'Claude-User', { verifiedBotCategory: 'AI Assistant' }],
     ['a copied name', FACEBOOK, { asn: 64496 }],
   ])('stops %s like anyone else', async (_, name, cf) => {
-    const { env } = makeEnv({ ...KEYS, VISITOR_LIMIT_ANONYMOUS: '1/200/600', VISITOR_CHECK_FIRST: 'courtcase' });
+    const { env } = makeEnv(STRICT);
     const headers = { 'User-Agent': name };
     expect(await statuses(env, 2, { cf, headers })).toEqual([200, 429]);
     expect((await visit(env, { cf, headers, url: COURT_CASE })).status).toBe(403);
@@ -216,7 +222,7 @@ describe('search engines and link previews', () => {
       'PTR 11.2.0.192.in-addr.arpa': 'crawl-192-0-2-11.googlebot.com.',
       'PTR 12.2.0.192.in-addr.arpa': '12.2.0.192.bc.googleusercontent.com.',
     });
-    const { env } = makeEnv({ VISITOR_LIMIT_ANONYMOUS: '1/200/600' });
+    const { env } = makeEnv({ VISITOR_LIMIT_NEW: '1/200/600' });
     const headers = { 'User-Agent': GOOGLEBOT };
     // Google's cloud shares Google's network number, so that is no exemption.
     const cf = { asn: 15169 };
@@ -242,7 +248,7 @@ describe('search engines and link previews', () => {
   });
 });
 
-const LIMITS = { ...KEYS, VISITOR_LIMIT_ANONYMOUS: '1/2/3', VISITOR_LIMIT_CHECKED: '2/4/6', VISITOR_LIMIT_SIGNED_IN: '5/9/9' };
+const LIMITS = { ...KEYS, VISITOR_LIMIT_NEW: '1/2/3', VISITOR_LIMIT_CHECKED: '2/4/6', VISITOR_LIMIT_SIGNED_IN: '5/9/9' };
 const send = (env: unknown, path: string, init: RequestInit = {}) =>
   worker.fetch(
     new Request(`https://jawafdehi.org${path}`, {
@@ -251,34 +257,137 @@ const send = (env: unknown, path: string, init: RequestInit = {}) =>
     }),
     env as never,
   );
-const post = (env: unknown, fields: Record<string, string>) =>
+const post = (env: unknown, fields: Record<string, string>, cookie = '') =>
   send(env, '/human-check', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: cookie },
     body: new URLSearchParams(fields).toString(),
   });
 const cookieOf = (res: Response) => res.headers.getSetCookie()[0].split(';')[0];
-const solve = (env: unknown, next = '/case/ram-case/') => post(env, { 'cf-turnstile-response': 'token', next });
+const solve = (env: unknown, next = '/case/ram-case/', cookie = '') =>
+  post(env, { 'cf-turnstile-response': 'token', next }, cookie);
+const accept = () => {
+  const siteverify = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ success: true }));
+  vi.stubGlobal('fetch', siteverify);
+  return siteverify;
+};
+const memberCookie = (id = 'c') => signPass(SECRET, { level: 'member', id: id.repeat(32) }, START);
+
+describe('counting by browser', () => {
+  it('gives a first visit a cookie, once, and counts by it', async () => {
+    const { env } = makeEnv(LIMITS);
+    const first = await visit(env);
+    expect(first.status).toBe(200);
+    expect(await first.text()).toBe('cached page');
+    expect(first.headers.getSetCookie()).toHaveLength(1);
+    expect(first.headers.getSetCookie()[0]).toMatch(/; Max-Age=604800; Path=\/; Secure; HttpOnly; SameSite=Lax$/);
+    const headers = { Cookie: cookieOf(first) };
+    const second = await visit(env, { headers });
+    expect(second.status).toBe(200);
+    expect(second.headers.getSetCookie()).toEqual([]);
+    expect((await visit(env, { headers })).status).toBe(429);
+    // Someone else behind the same mobile address, and the same phone on another address.
+    expect((await visit(env, { headers: { Cookie: cookieOf(await visit(env)) } })).status).toBe(200);
+    expect((await visit(env, { headers, ip: '192.0.2.99' })).status).toBe(429);
+  });
+
+  it('leads a visitor that never keeps the cookie to the check after a few pages', async () => {
+    const { env, counters } = makeEnv(KEYS);
+    expect(await statuses(env, 6)).toEqual([200, 200, 200, 200, 200, 429]);
+    const refused = await visit(env);
+    expect(refused.headers.getSetCookie()).toEqual([]);
+    expect(await refused.text()).toContain('id="check"');
+    // One counter for the address, not one for each request.
+    expect(counters.objects.size).toBe(1);
+  });
+
+  it('gives a collection of fresh cookies no more than the address ceiling', async () => {
+    const { env } = makeEnv({ ...KEYS, VISITOR_LIMIT_NEW_ADDRESS: '2/9/9' });
+    const seen: number[] = [];
+    for (const id of ['a', 'b', 'd']) {
+      const cookie = await signPass(SECRET, { level: 'new', id: id.repeat(32) }, START);
+      seen.push((await visit(env, { headers: { Cookie: cookie } })).status);
+    }
+    expect(seen).toEqual([200, 200, 429]);
+  });
+
+  it('can ask listed networks for the check before any page', async () => {
+    const { env } = makeEnv({ ...KEYS, VISITOR_CHECK_NETWORKS: '64496, 64497' });
+    expect((await visit(env, { cf: { asn: 64497 } })).status).toBe(403);
+    expect((await visit(env, { cf: { asn: 64498 } })).status).toBe(200);
+    accept();
+    const headers = { Cookie: cookieOf(await solve(env)) };
+    expect((await visit(env, { cf: { asn: 64497 }, headers })).status).toBe(200);
+  });
+});
+
+describe('original files', () => {
+  const doc = (name: string) =>
+    `https://jawafdehi.org/document-preview?url=${encodeURIComponent(`https://s3.jawafdehi.org/${name}`)}`;
+  beforeEach(() => void vi.stubGlobal('fetch', vi.fn(async () => new Response('%PDF'))));
+
+  it('opens 5 different files a day without sign-in; the same file again is free', async () => {
+    const { env, counters } = makeEnv(KEYS);
+    const headers = { Cookie: cookieOf(await visit(env, { url: doc('1.pdf') })) };
+    const open = async (name: string, method = 'GET') => (await visit(env, { url: doc(name), headers, method })).status;
+    expect(await open('1.pdf', 'HEAD')).toBe(200);
+    for (const name of ['2.md', '3.pdf', '4.pdf', '5.pdf', '5.pdf']) expect(await open(name)).toBe(200);
+    const refused = await visit(env, { url: doc('6.pdf'), headers });
+    expect(refused.status).toBe(429);
+    expect(refused.headers.get('X-Visitor-Limit')).toBe('documents');
+    expect(refused.headers.get('X-Visitor-Limit-Documents')).toBe('5');
+    const html = await refused.text();
+    expect(html).toContain("You've opened today's 5 documents");
+    expect(html).toContain('आजका ५ कागजात');
+    expect(html).toContain('/sign-in?next=%2Fdocument-preview');
+    // Files used up do not close the pages, and the first file still opens.
+    expect((await visit(env, { headers })).status).toBe(200);
+    expect(await open('1.pdf')).toBe(200);
+    // The counter holds no file name.
+    expect(JSON.stringify([...counters.objects.values()].map(({ store }) => [...store]))).not.toContain('pdf');
+
+    // START is 05:45 in Nepal: midnight there is 18:15 UTC.
+    expect(Number(refused.headers.get('Retry-After'))).toBe(18.25 * 3600);
+    vi.setSystemTime(START + 18.25 * 3_600_000);
+    expect(await open('6.pdf')).toBe(200);
+  });
+
+  it('counts only PDFs against a signed-in reader', async () => {
+    const { env } = makeEnv({ ...KEYS, VISITOR_DOCUMENTS_SIGNED_IN: '1' });
+    const headers = { Cookie: await memberCookie() };
+    for (const name of ['1.pdf', '1.md', '2.md']) expect((await visit(env, { url: doc(name), headers })).status).toBe(200);
+    const refused = await visit(env, { url: doc('2.pdf'), headers });
+    expect(refused.headers.get('X-Visitor-Limit')).toBe('signed-in');
+    const html = await refused.text();
+    expect(html).toContain('<b class="time">19 hours</b>');
+    expect(html).not.toContain('href="/sign-in');
+  });
+
+  it('exempts nobody', async () => {
+    const { env } = makeEnv({ ...KEYS, VISITOR_DOCUMENTS: '1' });
+    const headers = {
+      'User-Agent': 'facebookexternalhit/1.1',
+      Cookie: await signPass(SECRET, { level: 'new', id: 'a'.repeat(32) }, START),
+    };
+    const get = (name: string) => visit(env, { url: doc(name), headers, cf: { asn: 32934 } });
+    expect([(await get('1.pdf')).status, (await get('2.pdf')).status]).toEqual([200, 429]);
+  });
+});
 
 describe('the human check', () => {
-  it('moves one browser to its own, higher limits, the day limit included', async () => {
-    const siteverify = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ success: true }));
-    vi.stubGlobal('fetch', siteverify);
+  it('raises the limits of one browser, and solving it again gives no new count', async () => {
+    const siteverify = accept();
     const { env } = makeEnv(LIMITS);
-    for (let i = 0; i < 3; i += 1) {
-      await visit(env);
-      vi.setSystemTime(START + (i + 1) * 3_600_000);
-    }
-    // The address has used up its day.
-    const refused = await visit(env);
+    const browser = cookieOf(await visit(env));
+    await visit(env, { headers: { Cookie: browser } });
+    const refused = await visit(env, { headers: { Cookie: browser } });
     expect(refused.status).toBe(429);
-    expect(Number(refused.headers.get('Retry-After'))).toBeGreaterThan(3600 * 20);
     expect(refused.headers.get('Content-Security-Policy')).toContain('frame-src https://challenges.cloudflare.com');
     const html = await refused.text();
     expect(html).toContain('data-key="test-site-key"');
     expect(html).toContain('data-next="/case/ram-case/"');
 
-    const solved = await solve(env);
+    const solved = await solve(env, '/case/ram-case/', browser);
     expect(solved.status).toBe(303);
     expect(solved.headers.get('Location')).toBe('/case/ram-case/');
     expect(Object.fromEntries(siteverify.mock.calls[0][1].body as URLSearchParams)).toEqual({
@@ -286,29 +395,33 @@ describe('the human check', () => {
       response: 'token',
       remoteip: VISITOR,
     });
-    expect(solved.headers.getSetCookie()[0]).toMatch(/; Max-Age=86400; Path=\/; Secure; HttpOnly; SameSite=Lax$/);
-
-    const headers = { Cookie: `a=b; ${cookieOf(solved)}` };
-    expect(await statuses(env, 3, { headers })).toEqual([200, 200, 429]);
-    // A second person on the same address has their own allowance.
-    const other = { Cookie: cookieOf(await solve(env)) };
-    expect(await statuses(env, 2, { headers: other })).toEqual([200, 200]);
-    // Another check would not help at this limit; signing in would.
+    expect(solved.headers.getSetCookie()[0]).toContain('; Max-Age=86400; Path=/; Secure; HttpOnly; SameSite=Lax');
+    // One page of the two a minute was used before the check.
+    const headers = { Cookie: cookieOf(solved) };
+    expect(await statuses(env, 2, { headers })).toEqual([200, 429]);
+    const again = { Cookie: cookieOf(await solve(env, '/', cookieOf(solved))) };
+    expect((await visit(env, { headers: again })).status).toBe(429);
+    // Another check would not help here; signing in would.
     const over = await (await visit(env, { headers })).text();
     expect(over).not.toContain('id="check"');
-    expect(over).toContain('id="sign-in"');
-    // The phone changes address: same browser, same count.
-    expect((await visit(env, { headers, ip: '192.0.2.99' })).status).toBe(429);
+    expect(over).toContain('href="/sign-in');
   });
 
-  it('caps an address that keeps solving checks', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ success: true })));
-    const { env } = makeEnv({ ...LIMITS, VISITOR_LIMIT_CHECKED_ADDRESS_DAY: '3' });
+  it('caps an address that keeps solving checks with new cookies', async () => {
+    accept();
+    const { env } = makeEnv({ ...LIMITS, VISITOR_LIMIT_CHECKED_ADDRESS: '3/9/9' });
     const seen: number[] = [];
     for (let i = 0; i < 4; i += 1) {
       seen.push((await visit(env, { headers: { Cookie: cookieOf(await solve(env)) } })).status);
     }
     expect(seen).toEqual([200, 200, 200, 429]);
+  });
+
+  it('does not take a sign-in away', async () => {
+    accept();
+    const res = await solve(makeEnv(LIMITS).env, '/case/ram-case/', await memberCookie());
+    expect(res.headers.get('Location')).toBe('/case/ram-case/');
+    expect(res.headers.get('Set-Cookie')).toBeNull();
   });
 
   it('gives no pass when Cloudflare rejects the token or cannot be reached', async () => {
@@ -332,7 +445,6 @@ describe('the human check', () => {
 
   it('lets a browser the check cannot load in read a few pages, counted per address', async () => {
     const { env } = makeEnv(LIMITS);
-    expect(await statuses(env, 2)).toEqual([200, 429]);
     const few = async () => ({ Cookie: cookieOf(await post(env, { next: '/', 'without-check': '1' })) });
     const headers = await few();
     expect(await statuses(env, 6, { headers })).toEqual([200, 200, 200, 200, 200, 429]);
@@ -377,7 +489,7 @@ describe('the check before the first page', () => {
     expect(res.headers.get('Cache-Control')).toBe('no-store');
     const html = await res.text();
     expect(html).toContain('id="check"');
-    expect(html).toContain('id="sign-in"');
+    expect(html).toContain('href="/sign-in');
     expect(html).toContain('data-next="/courtcase/special/080-cr-0001"');
     expect((await visit(env)).status).toBe(200);
     expect((await visit(env, { url: COURT_CASE, headers: await passed(env) })).status).toBe(200);
@@ -412,10 +524,10 @@ describe('the check before the first page', () => {
     const headers = await passed(env);
     expect(await statuses(env, 3, { url: COURT_CASE, headers })).toEqual([200, 200, 429]);
     const html = await (await visit(env, { url: COURT_CASE, headers })).text();
-    expect(html).toContain('as many court cases');
+    expect(html).toContain('<b class="time">1 hour</b>');
     // Neither would open another court case.
     expect(html).not.toContain('id="check"');
-    expect(html).not.toContain('id="sign-in"');
+    expect(html).not.toContain('href="/sign-in');
     expect((await visit(env, { headers })).status).toBe(200);
     vi.setSystemTime(START + 3_600_000);
     expect((await visit(env, { url: COURT_CASE, headers })).status).toBe(200);
@@ -497,6 +609,20 @@ describe('failing open', () => {
   it('serves the page when the binding is missing', async () => {
     expect((await visit(makeEnv({ VISITOR_COUNTER: undefined }).env)).status).toBe(200);
   });
+});
+
+it('names the unit of every wait, singular where it is one', () => {
+  const texts = [1, 42, 59.5, 60, 61, 3540, 3541, 7200].map((s) => waitText(Math.ceil(s), false));
+  expect(texts).toEqual(['1 second', '42 seconds', '1 minute', '1 minute', '2 minutes', '59 minutes', '1 hour', '2 hours']);
+  expect([42, 300, 7200].map((s) => waitText(s, true))).toEqual(['४२ सेकेन्ड', '५ मिनेट', '२ घण्टा']);
+});
+
+it('wrangler.toml sets every number, or the limits would be off', () => {
+  const toml = readFileSync(join(__dirname, '../../wrangler.toml'), 'utf8');
+  for (const name of Object.keys(NUMBERS)) {
+    const value = new RegExp(`^${name} = "(.+)"$`, 'm').exec(toml)?.[1];
+    expect([name, value]).toEqual([name, expect.stringMatching(name.includes('DOCUMENTS') ? /^\d+$/ : /^\d+\/\d+\/\d+$/)]);
+  }
 });
 
 it('the two wrangler files agree on the counter', () => {

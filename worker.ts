@@ -86,6 +86,7 @@ import {
   handleSignIn,
   handleSignInCallback,
   limitVisitor,
+  withVisitorCookie,
   type VisitorLimitsEnv,
 } from './worker/visitor-limits';
 
@@ -1536,7 +1537,7 @@ async function serveEdgePage(
   return { fallback: { cacheControl: CACHE_CONTROL_FALLBACK }, marker: 'fallback-error' };
 }
 
-export default {
+const site = {
   async fetch(request: Request, env: Env, ctx?: WorkerContext): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname;
@@ -1585,7 +1586,7 @@ export default {
       return handleSignIn(request, env);
     }
 
-    // Original files count towards the same limit as record pages.
+    // Original files: a number a day for each visitor.
     if (endpoint === '/document-preview') {
       return (await limitVisitor(request, env, 'document')) ?? handleDocumentPreview(request);
     }
@@ -2191,6 +2192,12 @@ export default {
       markFallback(spaResponse);
     }
     return spaResponse;
+  },
+};
+
+export default {
+  async fetch(request: Request, env: Env, ctx?: WorkerContext): Promise<Response> {
+    return withVisitorCookie(request, await site.fetch(request, env, ctx));
   },
 };
 

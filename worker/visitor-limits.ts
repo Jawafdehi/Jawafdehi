@@ -1,40 +1,51 @@
 // SPDX-License-Identifier: Hippocratic-3.0
-// Limits on record pages, in three levels, plus the human check (Cloudflare
-// Turnstile) and the sign-in that raise them.
+// Limits on record pages and original files, and the human check (Cloudflare
+// Turnstile) and sign-in that raise them.
 //
 // On 22 Dec 2026 three rented computers posing as desktop Chrome copied 24,330
-// pages; on 28 Dec two more took 27,600. The API limits each address, but the
+// pages; on 28 Dec two more took 27,600, then moved to home addresses in some 50
+// countries with a few pages from each. The API limits each address, but the
 // Worker calls it with its own allowance, so the website had no limit at all.
 //
-//   anonymous   counted per address
-//   checked     counted per BROWSER, so people who share one mobile address stop
-//               sharing one allowance; all checked browsers on an address also
-//               share a daily ceiling, or solving checks would buy unlimited pages
-//   signed in   counted per account, wherever it is used
+// Visitors are counted by BROWSER, with a signed cookie, because many people in
+// Nepal share one mobile address:
 //
-// Page types in VISITOR_CHECK_FIRST ask for the check (or sign-in) from the very
-// first page: on 28 Dec the copier moved to home addresses in some 50 countries
-// and took a few pages from each, which no limit per address can stop.
+//   no cookie   first visit, or a program that never keeps one: a few pages per
+//               address, then the check
+//   new         has our cookie: its own count; all such browsers on one address
+//               also share a ceiling, or collecting cookies would buy pages
+//   checked     solved the check: a higher count under the same cookie
+//   member      signed in: counted per account
+//
+// Before the check an address only ever leads to the check, never to a stop.
+// Page types in VISITOR_CHECK_FIRST ask for the check before the first page.
 //
 // The counts live in Durable Objects (worker/visitor-counter.ts). If they fail,
 // pages are served uncounted, but the check before a first page still stands: it
-// needs no counter.
+// needs no counter. Every number is a setting in wrangler.toml.
 
 import { limitPage, type Notice } from './limit-page';
 
 export interface VisitorLimitsEnv {
   /** "on" turns the limits on; anything else is off. */
   VISITOR_LIMITS?: string;
-  /** Pages a minute/hour/day, e.g. "20/200/600". */
-  VISITOR_LIMIT_ANONYMOUS?: string;
+  /** Pages a minute/hour/day, e.g. "20/50/200". What each one means: wrangler.toml. */
+  VISITOR_LIMIT_NO_COOKIE?: string;
+  VISITOR_LIMIT_NEW?: string;
+  VISITOR_LIMIT_NEW_ADDRESS?: string;
+  VISITOR_LIMIT_WITHOUT_CHECK?: string;
   VISITOR_LIMIT_CHECKED?: string;
+  VISITOR_LIMIT_CHECKED_ADDRESS?: string;
   VISITOR_LIMIT_SIGNED_IN?: string;
-  /** Pages a day for all checked browsers on one address together. */
-  VISITOR_LIMIT_CHECKED_ADDRESS_DAY?: string;
+  /** Different original files a day. */
+  VISITOR_DOCUMENTS?: string;
+  VISITOR_DOCUMENTS_SIGNED_IN?: string;
   /** Page types that need the check or a sign-in from the first page, e.g.
    *  "courtcase,entity". Off while either Turnstile key is missing: there would
    *  be no way to pass. */
   VISITOR_CHECK_FIRST?: string;
+  /** Network numbers that get the check before the first page of every type. */
+  VISITOR_CHECK_NETWORKS?: string;
   /** Lower caps an hour for single page types, e.g. "courtcase=50". */
   VISITOR_HOURLY_CAPS?: string;
   /** Public Turnstile site key. */
@@ -44,7 +55,10 @@ export interface VisitorLimitsEnv {
   TURNSTILE_SECRET_KEY?: string;
   VISITOR_COUNTER?: {
     idFromName(name: string): unknown;
-    get(id: unknown): { hit(limits: Limits): Promise<Verdict> };
+    get(id: unknown): {
+      hit(limits: Limits): Promise<Verdict>;
+      open(code: string, limit: number): Promise<Verdict & { fresh: boolean }>;
+    };
   };
 }
 
@@ -176,20 +190,18 @@ export async function isSearchCrawler(userAgent: string, address: string): Promi
 // Not tied to the address: a phone changes address as it moves. Nothing is
 // gained by copying a pass around, because its pages are counted by its id.
 //
-//   checked  solved the human check. `id` is random, one per solved check.
+//   new      a browser we have seen. `id` is random.
+//   checked  solved the human check. Keeps its id, so a new check is no new count.
 //   member   signed in. `id` is a keyed hash of the account, never the account.
 //   few      the check would not load. Counted per address, whatever the id.
 
-export type Level = 'checked' | 'member' | 'few';
+export type Level = 'new' | 'checked' | 'member' | 'few';
 export interface Pass {
   level: Level;
   id: string;
 }
 const PASS_COOKIE = '__Host-visitor-pass';
-const PASS_SECONDS: Record<Level, number> = { checked: 86_400, member: 7 * 86_400, few: 3600 };
-// A way on for a browser the check cannot load in. Small enough to be useless
-// to a copier: 60 pages a day for each address.
-const FEW_LIMITS: Limits = { minute: 5, hour: 20, day: 60 };
+const PASS_SECONDS: Record<Level, number> = { new: 7 * 86_400, checked: 86_400, member: 7 * 86_400, few: 3600 };
 
 const hex = (bytes: ArrayBuffer | Uint8Array) =>
   [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -211,7 +223,7 @@ export async function signPass(secret: string, { level, id }: Pass, now: number)
 
 export async function readPass(secret: string, cookies: string | null, now: number): Promise<Pass | null> {
   const match = new RegExp(
-    `(?:^|;\\s*)${PASS_COOKIE}=((checked|member|few)\\.([0-9a-f]{32})\\.(\\d{1,12}))\\.([0-9a-f]{64})(?:;|$)`,
+    `(?:^|;\\s*)${PASS_COOKIE}=((new|checked|member|few)\\.([0-9a-f]{32})\\.(\\d{1,12}))\\.([0-9a-f]{64})(?:;|$)`,
   ).exec(cookies ?? '');
   if (!match || Number(match[4]) * 1000 <= now) return null;
   const signature = Uint8Array.from(match[5].match(/../g)!, (pair) => Number.parseInt(pair, 16));
@@ -223,20 +235,18 @@ export async function readPass(secret: string, cookies: string | null, now: numb
 
 // --- Counting ----------------------------------------------------------------
 
-function limitsFrom(value: string | undefined, fallback: Limits): Limits {
+/** A missing or mistyped number throws: caught and logged as a failed counter. */
+function limitsFrom(value: string | undefined): Limits {
   const [minute, hour, day] = (value ?? '').split('/').map(Number);
-  return [minute, hour, day].every((n) => Number.isInteger(n) && n > 0) ? { minute, hour, day } : fallback;
+  if (![minute, hour, day].every((n) => Number.isInteger(n) && n > 0)) throw new Error(`bad limit setting "${value}"`);
+  return { minute, hour, day };
 }
+const listed = (setting: string | undefined, item: string) => (setting ?? '').split(',').some((s) => s.trim() === item);
 
-const levelLimits = (env: VisitorLimitsEnv) => ({
-  anonymous: limitsFrom(env.VISITOR_LIMIT_ANONYMOUS, { minute: 20, hour: 100, day: 500 }),
-  checked: limitsFrom(env.VISITOR_LIMIT_CHECKED, { minute: 20, hour: 100, day: 500 }),
-  member: limitsFrom(env.VISITOR_LIMIT_SIGNED_IN, { minute: 60, hour: 100, day: 500 }),
-});
-
-/** Must this page type be preceded by the check? */
-const needsCheckFirst = (env: VisitorLimitsEnv, type: PageType | null) =>
-  Boolean(type && siteKey(env)) && (env.VISITOR_CHECK_FIRST ?? '').split(',').some((name) => name.trim() === type);
+/** Must the check come before the first page? Off while there is no check to pass. */
+const needsCheckFirst = (env: VisitorLimitsEnv, type: PageType | null, network?: unknown) =>
+  Boolean(type && siteKey(env)) &&
+  (listed(env.VISITOR_CHECK_FIRST, type!) || listed(env.VISITOR_CHECK_NETWORKS, String(network)));
 
 function hourlyCap(env: VisitorLimitsEnv, type: PageType): number | null {
   const entry = (env.VISITOR_HOURLY_CAPS ?? '').split(',').find((item) => item.split('=')[0].trim() === type);
@@ -244,32 +254,72 @@ function hourlyCap(env: VisitorLimitsEnv, type: PageType): number | null {
   return Number.isInteger(cap) && cap > 0 ? cap : null;
 }
 
-/** Count this page view at the visitor's level. `capped`: the page type's own cap was reached. */
+interface Counted extends Verdict {
+  /** The day's documents are used up, not the pages. */
+  documents?: boolean;
+  /** Signing in would let the visitor go on at once. */
+  signInHelps?: boolean;
+}
+
+/** Count this page view. `id` is null when we can set no cookie (no keys yet). */
 async function count(
   env: VisitorLimitsEnv,
   visitor: string,
   pass: Pass | null,
+  id: string | null,
   type: PageType,
-): Promise<Verdict & { capped?: boolean }> {
-  const hit = (name: string, limits: Limits) =>
-    env.VISITOR_COUNTER!.get(env.VISITOR_COUNTER!.idFromName(name)).hit(limits);
-  const limits = levelLimits(env);
-  const own = pass && pass.level !== 'few' ? `${pass.level}:${pass.id}` : visitor;
+  file: { code: string; text: boolean } | null,
+): Promise<Counted> {
+  const counter = (name: string) => env.VISITOR_COUNTER!.get(env.VISITOR_COUNTER!.idFromName(name));
+  const member = pass?.level === 'member';
+  const own = member ? `member:${id}` : id ? `browser:${id}` : visitor;
+
+  // First, so that a program that drops the cookie creates no counters.
+  if (id && !pass) {
+    const verdict = await counter(`no-cookie:${visitor}`).hit(limitsFrom(env.VISITOR_LIMIT_NO_COOKIE));
+    if (verdict.over) return verdict;
+  }
+  // A signed-in reader's text files count as pages only.
+  if (file && !(member && file.text)) {
+    const limit = Number(member ? env.VISITOR_DOCUMENTS_SIGNED_IN : env.VISITOR_DOCUMENTS);
+    if (!(limit > 0)) throw new Error('bad document limit setting');
+    const verdict = await counter(`${own}:documents`).open(file.code, limit);
+    if (verdict.over) return { ...verdict, documents: true };
+    // Opened before today: a reload, a download or a second request costs nothing.
+    if (!verdict.fresh) return verdict;
+  }
+  if (id && !pass) return { over: null, retryAfter: 0 };
 
   const cap = hourlyCap(env, type);
   if (cap) {
-    const verdict = await hit(`${own}:${type}`, { minute: Infinity, hour: cap, day: Infinity });
-    if (verdict.over) return { ...verdict, capped: true };
-  }
-  if (pass?.level === 'member') return hit(own, limits.member);
-  if (pass?.level === 'checked') {
-    const verdict = await hit(own, limits.checked);
+    const verdict = await counter(`${own}:${type}`).hit({ minute: Infinity, hour: cap, day: Infinity });
     if (verdict.over) return verdict;
-    const day = Number(env.VISITOR_LIMIT_CHECKED_ADDRESS_DAY) || 3000;
-    return hit(`checked-address:${visitor}`, { minute: Infinity, hour: Infinity, day });
   }
-  const shared = await hit(own, limits.anonymous);
-  return shared.over && pass?.level === 'few' ? hit(`few:${visitor}`, FEW_LIMITS) : shared;
+  if (member) return counter(own).hit(limitsFrom(env.VISITOR_LIMIT_SIGNED_IN));
+  if (pass?.level === 'few') return counter(`few:${visitor}`).hit(limitsFrom(env.VISITOR_LIMIT_WITHOUT_CHECK));
+
+  const checked = pass?.level === 'checked';
+  const limits = limitsFrom(checked ? env.VISITOR_LIMIT_CHECKED : env.VISITOR_LIMIT_NEW);
+  const verdict = await counter(own).hit(limits);
+  if (verdict.over) {
+    return { ...verdict, signInHelps: limitsFrom(env.VISITOR_LIMIT_SIGNED_IN)[verdict.over] > limits[verdict.over] };
+  }
+  if (!id) return verdict;
+  const shared = await counter(`${pass!.level}-address:${visitor}`).hit(
+    limitsFrom(checked ? env.VISITOR_LIMIT_CHECKED_ADDRESS : env.VISITOR_LIMIT_NEW_ADDRESS),
+  );
+  return { ...shared, signInHelps: true };
+}
+
+/** First-visit cookies, for withVisitorCookie to add once the page is ready. */
+const newCookies = new WeakMap<Request, string>();
+
+export function withVisitorCookie(request: Request, response: Response): Response {
+  const cookie = newCookies.get(request);
+  if (!cookie) return response;
+  const res = new Response(response.body, response);
+  res.headers.append('Set-Cookie', `${cookie}; ${COOKIE_ATTRIBUTES}`);
+  return res;
 }
 
 /** Count this page view. Returns the page to send instead, or null to serve it. */
@@ -277,46 +327,64 @@ export async function limitVisitor(request: Request, env: VisitorLimitsEnv, type
   if (env.VISITOR_LIMITS?.trim().toLowerCase() !== 'on') return null;
   if (request.method !== 'GET' && request.method !== 'HEAD') return null;
   const userAgent = request.headers.get('User-Agent') ?? '';
-  if (isKnownFetcher(userAgent, (request as { cf?: Parameters<typeof isKnownFetcher>[1] }).cf)) return null;
+  const cf = (request as { cf?: Parameters<typeof isKnownFetcher>[1] }).cf;
+  // Nobody skips the limit on original files.
+  const crawlers = type !== 'document';
+  if (crawlers && isKnownFetcher(userAgent, cf)) return null;
 
   const address = request.headers.get('CF-Connecting-IP');
   const secret = env.TURNSTILE_SECRET_KEY?.trim();
   const pass = secret ? await readPass(secret, request.headers.get('Cookie'), Date.now()) : null;
   const url = new URL(request.url);
-  const next = url.pathname + url.search;
+  const page = { siteKey: siteKey(env), signIn: Boolean(secret), next: url.pathname + url.search };
+  const mayCheck = !pass || pass.level === 'new' || pass.level === 'few';
 
   // Ahead of the counter and outside its try, so a broken counter opens nothing.
-  // The small allowance without a check does not count here, or it would be the
-  // way round: a few pages from each of thousands of addresses.
-  if (needsCheckFirst(env, type) && (!pass || pass.level === 'few')) {
-    if (address && (await isSearchCrawler(userAgent, address))) return null;
-    return limitPage({ siteKey: siteKey(env), signIn: true, level: 'anonymous', retryAfter: null, next, first: true });
+  if (mayCheck && needsCheckFirst(env, type, cf?.asn)) {
+    if (crawlers && address && (await isSearchCrawler(userAgent, address))) return null;
+    return limitPage({ ...page, screen: 'check', retryAfter: null, first: true });
   }
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const visitor = visitorKey(address);
     if (!address || !visitor || !env.VISITOR_COUNTER) throw new Error('no visitor address or no counter binding');
-    const { over, retryAfter, capped } = await Promise.race([
-      count(env, visitor, pass, type),
+    const id = pass?.id ?? (page.siteKey ? randomHex(16) : null);
+    const target = type === 'document' ? url.searchParams.get('url') : null;
+    const file = target && {
+      // A one-way code: the counter must not know which file it was.
+      code: (await hmac(secret || 'no key yet', `visitor-file:v1:${target}`)).slice(0, 16),
+      text: /\.(md|txt)$/i.test(target.split(/[?#]/)[0]),
+    };
+    const { over, retryAfter, documents, signInHelps } = await Promise.race([
+      count(env, visitor, pass, id, type, file || null),
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new Error('counter timed out')), COUNTER_TIMEOUT_MS);
       }),
     ]);
-    if (!over || (await isSearchCrawler(userAgent, address))) return null;
+    if (!over) {
+      if (secret && id && !pass) newCookies.set(request, await passCookie(secret, { level: 'new', id }));
+      return null;
+    }
+    if (crawlers && (await isSearchCrawler(userAgent, address))) return null;
     // The level, window and page type only: no address or account in the logs.
-    console.warn('[visitor-limits] over the limit', pass?.level ?? 'anonymous', over, capped ? type : 'all pages');
-    const limits = levelLimits(env);
-    // After the check, signing in is offered only where it really gives more.
-    const signInHelps = pass?.level !== 'checked' || (!capped && limits.member[over] > limits.checked[over]);
-    return limitPage({
-      siteKey: siteKey(env),
-      signIn: Boolean(secret) && signInHelps,
-      level: pass?.level ?? 'anonymous',
+    console.warn('[visitor-limits] over the limit', pass?.level ?? 'no cookie', over, type);
+
+    const member = pass?.level === 'member';
+    const screen = documents && !member && secret ? 'documents' : mayCheck && page.siteKey && !documents ? 'check' : 'stop';
+    const res = limitPage({
+      ...page,
+      signIn: page.signIn && !member && (screen !== 'stop' || Boolean(signInHelps)),
+      screen,
       retryAfter,
-      next,
-      courtCases: capped && type === 'courtcase',
+      documents: Number(env.VISITOR_DOCUMENTS),
     });
+    if (type === 'document') {
+      // For the document viewer, which reads files with fetch and cannot show this page.
+      res.headers.set('X-Visitor-Limit', screen === 'documents' ? 'documents' : member ? 'signed-in' : 'pages');
+      res.headers.set('X-Visitor-Limit-Documents', String(env.VISITOR_DOCUMENTS));
+    }
+    return res;
   } catch (err) {
     console.warn('[visitor-limits] counter failed; allowing', String((err as Error)?.message ?? err));
     return null;
@@ -345,9 +413,11 @@ function safeNext(value: unknown, origin: string): string {
   return '/';
 }
 
+const COOKIE_ATTRIBUTES = 'Path=/; Secure; HttpOnly; SameSite=Lax';
+
 function goTo(location: string, ...cookies: string[]): Response {
   const headers = new Headers({ ...NO_STORE, Location: location });
-  for (const cookie of cookies) headers.append('Set-Cookie', `${cookie}; Path=/; Secure; HttpOnly; SameSite=Lax`);
+  for (const cookie of cookies) headers.append('Set-Cookie', `${cookie}; ${COOKIE_ATTRIBUTES}`);
   return new Response(null, { status: 303, headers });
 }
 const passCookie = async (secret: string, pass: Pass) =>
@@ -378,7 +448,7 @@ export async function handleHumanCheck(
     return limitPage({
       siteKey: siteKey(env),
       signIn: true,
-      level: 'anonymous',
+      screen: siteKey(env) ? 'check' : 'stop',
       retryAfter: null,
       next,
       first: needsCheckFirst(env, typeOf(new URL(next, url.origin).pathname)),
@@ -393,8 +463,12 @@ export async function handleHumanCheck(
   try {
     const form = await request.formData();
     next = safeNext(form.get('next'), url.origin);
+    const pass = await readPass(secret, request.headers.get('Cookie'), Date.now());
+    // Already above both levels below.
+    if (pass?.level === 'member') return goTo(next);
+    const id = pass?.id ?? randomHex(16);
     if (form.get('without-check')) {
-      return goTo(next, await passCookie(secret, { level: 'few', id: randomHex(16) }));
+      return goTo(next, await passCookie(secret, { level: 'few', id }));
     }
     const verified = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
       method: 'POST',
@@ -406,7 +480,7 @@ export async function handleHumanCheck(
       }),
     });
     if (((await verified.json()) as { success?: unknown }).success === true) {
-      return goTo(next, await passCookie(secret, { level: 'checked', id: randomHex(16) }));
+      return goTo(next, await passCookie(secret, { level: 'checked', id }));
     }
   } catch (err) {
     console.warn('[visitor-limits] human check failed', String((err as Error)?.message ?? err));
@@ -493,7 +567,7 @@ export async function handleSignInCallback(request: Request, env: VisitorLimitsE
   } catch (err) {
     console.warn('[visitor-limits] sign-in failed', String((err as Error)?.message ?? err));
     const back = tryAgain('sign-in', next);
-    back.headers.append('Set-Cookie', `${forget}; Path=/; Secure; HttpOnly; SameSite=Lax`);
+    back.headers.append('Set-Cookie', `${forget}; ${COOKIE_ATTRIBUTES}`);
     return back;
   }
 }

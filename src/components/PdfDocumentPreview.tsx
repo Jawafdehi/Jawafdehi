@@ -1,9 +1,8 @@
-import { useState, type Dispatch, type MutableRefObject, type RefObject, type SetStateAction } from "react";
+import type { Dispatch, MutableRefObject, RefObject, SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
 import { Document, Page, pdfjs } from "react-pdf";
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
-import { DocumentLimitNotice } from "@/components/DocumentLimitNotice";
 import { PanelLeft } from "@/components/icons";
 
 import { cn } from "@/lib/utils";
@@ -61,7 +60,6 @@ export function PdfDocumentPreview({
   shouldRenderThumbnail,
 }: Readonly<PdfDocumentPreviewProps>) {
   const { t } = useTranslation();
-  const [limited, setLimited] = useState(false);
 
   const handleLoadSuccess = (pdf: PdfDocumentProxy) => {
     setPdfError(false);
@@ -141,14 +139,11 @@ export function PdfDocumentPreview({
             }
             error={
               <div className="rounded-lg border border-dashed border-white/20 bg-white/5 p-4 text-sm text-white/70">
-                {limited ? <DocumentLimitNotice /> : t("documentPreview.pdfError")}
+                {t("documentPreview.pdfError")}
               </div>
             }
             onLoadSuccess={handleLoadSuccess}
-            onLoadError={(error) => {
-              setLimited((error as { status?: number }).status === 429);
-              setPdfError(true);
-            }}
+            onLoadError={() => setPdfError(true)}
             className="flex flex-col items-center gap-6"
           >
             {!pdfError &&

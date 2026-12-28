@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: Hippocratic-3.0
 // The page counter: one Durable Object per visitor (an address,
-// a checked browser or an account; see count() in visitor-limits.ts). Deployed as its own
+// a browser or an account; see count() in visitor-limits.ts). Deployed as its own
 // small Worker (wrangler.visitor-counter.toml), because Cloudflare gives no
 // preview URL to a Worker that contains a Durable Object, and every PR on the
 // site relies on its preview.
 import { DurableObject } from 'cloudflare:workers';
 
 import { DAY_MS, decide, type Limits, type Verdict } from './visitor-limits';
+
+/** Nepal is UTC+5:45. */
+const NEPAL_OFFSET_MS = 20_700_000;
 
 export class VisitorCounter extends DurableObject {
   /** Synchronous from read to write, so two requests can never both take the last page. */
@@ -24,7 +27,22 @@ export class VisitorCounter extends DurableObject {
     return verdict;
   }
 
-  /** Forget the visitor a day after its last page. */
+  /** One original file. The same file is free for the rest of the Nepali day. */
+  open(code: string, limit: number): Verdict & { fresh: boolean } {
+    const { kv } = this.ctx.storage;
+    const now = Date.now();
+    const day = Math.floor((now + NEPAL_OFFSET_MS) / DAY_MS);
+    const midnight = (day + 1) * DAY_MS - NEPAL_OFFSET_MS;
+    const saved = kv.get<{ day: number; codes: string[] }>('files');
+    const codes = saved?.day === day ? saved.codes : [];
+    if (codes.includes(code)) return { over: null, retryAfter: 0, fresh: false };
+    if (codes.length >= limit) return { over: 'day', retryAfter: Math.ceil((midnight - now) / 1000), fresh: false };
+    kv.put('files', { day, codes: [...codes, code] });
+    this.ctx.storage.setAlarm(midnight);
+    return { over: null, retryAfter: 0, fresh: true };
+  }
+
+  /** Forget the visitor a day after its last page, and files at midnight. */
   async alarm(): Promise<void> {
     const last = this.ctx.storage.kv.get<number[]>('times')?.at(-1) ?? 0;
     if (last > Date.now() - DAY_MS) await this.ctx.storage.setAlarm(last + DAY_MS);
