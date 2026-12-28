@@ -1,0 +1,16 @@
+# The per-visitor page counter (worker/visitor-counter.ts), its own Worker.
+# Deploy it BEFORE the site Worker, which binds to it by name:
+#   bunx wrangler@4.149.0 deploy -c wrangler.visitor-counter.toml
+name = "jawafdehi-visitor-counter"
+main = "worker/visitor-counter.ts"
+compatibility_date = "2025-12-25"
+workers_dev = false
+preview_urls = false
+
+[[durable_objects.bindings]]
+name = "VISITOR_COUNTER"
+class_name = "VisitorCounter"
+
+[exports.VisitorCounter]
+type = "durable-object"
+storage = "sqlite"
