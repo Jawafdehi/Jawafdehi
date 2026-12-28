@@ -461,7 +461,11 @@ export async function handleReaderPass(request: Request, env: VisitorLimitsEnv):
           timer = setTimeout(() => reject(new Error('counter timed out')), COUNTER_TIMEOUT_MS);
         }),
       ]);
-      if (over) return refuse(429);
+      if (over) {
+        // Many real readers can share an address: this line shows when the number is too low.
+        console.warn('[visitor-limits] no reader pass: too many browsers on one address today');
+        return refuse(429);
+      }
     } catch (err) {
       console.warn('[visitor-limits] no reader pass', String((err as Error)?.message ?? err));
       return refuse(503);

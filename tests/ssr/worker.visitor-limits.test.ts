@@ -826,6 +826,8 @@ describe('the pass for the API', () => {
     const seen: number[] = [];
     for (const id of ['a', 'b', 'a', 'd']) seen.push((await ask(env, 'checked', id)).status);
     expect(seen).toEqual([200, 200, 200, 429]);
+    // Logged once, for the refusal, without the address or the browser.
+    expect(warn.mock.calls).toEqual([['[visitor-limits] no reader pass: too many browsers on one address today']]);
     // The API gives a signed-in reader more documents, so the pass says which it is.
     expect(await (await ask(env, 'member', 'e')).text()).toMatch(/^member\.e{32}\./);
   });
