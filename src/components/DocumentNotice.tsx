@@ -12,18 +12,20 @@ const BUTTON =
 
 /**
  * Shown in place of a document that can't be opened. `checkUrl` is where
- * Cloudflare shows its check for this document. The wording of the limits is
+ * Cloudflare shows its check for this document, `returnUrl` where the reader
+ * lands after our own check or sign-in: the document, not the page behind it. The wording of the limits is
  * the Worker's limit page's (worker/limit-page.ts); change both together.
  */
 export function DocumentNotice({
   refusal,
   checkUrl,
+  returnUrl,
   sourceUrl,
-}: Readonly<{ refusal: Refusal; checkUrl: string; sourceUrl?: string }>) {
+}: Readonly<{ refusal: Refusal; checkUrl: string; returnUrl: string; sourceUrl?: string }>) {
   const { t, i18n } = useTranslation();
   const digits = (n: number) => localiseNumber(String(n), i18n.language);
   const { why } = refusal;
-  const next = encodeURIComponent(window.location.pathname + window.location.search);
+  const next = encodeURIComponent(returnUrl);
 
   const n = why === "documents" ? digits(refusal.limit) : "";
   const wait = why === "signed-in" ? refusal.retryAfter : 0;

@@ -13,7 +13,7 @@ import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import { TranscriptReader } from "@/components/materials/TranscriptReader";
 import { ORIGINAL_DOCUMENT_REL } from "@/lib/original-document";
-import { getDocumentProxyUrl, isOurDocument, refusalOf, type Refusal } from "@/utils/document-preview-url";
+import { getDocumentLinkUrl, getDocumentProxyUrl, isOurDocument, refusalOf, type Refusal } from "@/utils/document-preview-url";
 
 /**
  * A count from the query string, or undefined.
@@ -59,7 +59,7 @@ function OpenFile({ url }: Readonly<{ url: string }>) {
       <main id="main-content" className="layout-container flex flex-1 flex-col">
         {typeof state === "object" ? (
           // Cloudflare shows its check on the file's address, then the file.
-          <DocumentNotice refusal={state} checkUrl={file} />
+          <DocumentNotice refusal={state} checkUrl={file} returnUrl={getDocumentLinkUrl(url)} />
         ) : state === "open" ? (
           // A download leaves this page where it is, so it can't go on saying "loading".
           <a href={file} rel={ORIGINAL_DOCUMENT_REL} className="m-auto inline-flex min-h-11 items-center py-16 text-primary underline underline-offset-4">
