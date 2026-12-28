@@ -301,7 +301,7 @@ export function DocumentPreviewViewer({
         )}
       </div>
 
-      {left && !refused ? <DocumentsLeftBar value={left} /> : null}
+      {left && !refused ? <DocumentsLeftBar value={left} returnUrl={viewerUrl} /> : null}
 
       {!isMarkdown && !refused && (
         <div className="flex shrink-0 items-center gap-2 bg-code-surface px-3 py-2">
