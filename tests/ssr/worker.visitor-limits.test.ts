@@ -406,6 +406,16 @@ describe('original files', () => {
     expect(seen).toEqual([200, 200, 200, 200, 200, 429]);
   });
 
+  it('stays closed when the limits are switched off, while pages open', async () => {
+    for (const value of ['off', undefined]) {
+      const { env } = makeEnv({ ...KEYS, VISITOR_LIMITS: value });
+      const closed = await visit(env, { url: doc('1.pdf') });
+      expect([closed.status, closed.headers.get('X-Visitor-Limit')]).toEqual([403, null]);
+      expect((await visit(env)).status).toBe(200);
+    }
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('stays closed without the keys, and when the counter is broken', async () => {
     const closed = await visit(makeEnv().env, { url: doc('1.pdf') });
     // Without the header the viewer says that documents are closed.

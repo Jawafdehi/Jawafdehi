@@ -69,7 +69,8 @@ EDGE_SSR_API_TIMEOUT_MS = "7000"
 EDGE_SSR_DEADLINE_MS = "12000"
 # Record pages and original files a visitor may open (worker/visitor-limits.ts).
 # This is the only place with the numbers. Pages are a minute/hour/day.
-# VISITOR_LIMITS = "off" stops counting and limiting.
+# VISITOR_LIMITS = "off" stops counting and limiting pages. Original files are
+# then closed, because nobody would count them.
 VISITOR_LIMITS = "on"
 # No cookie yet (first visit, or a program that never keeps one), per address.
 # Then the check.

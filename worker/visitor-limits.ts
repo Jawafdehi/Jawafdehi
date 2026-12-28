@@ -2,10 +2,8 @@
 // Limits on record pages and original files, and the human check (Cloudflare
 // Turnstile) and sign-in that raise them.
 //
-// On 22 Dec 2026 three rented computers posing as desktop Chrome copied 24,330
-// pages; on 28 Dec two more took 27,600, then moved to home addresses in some 50
-// countries with a few pages from each. The API limits each address, but the
-// Worker calls it with its own allowance, so the website had no limit at all.
+// Records are public to read; these limits keep automated bulk copying from
+// overloading the site.
 //
 // Visitors are counted by BROWSER, with a signed cookie, because many people in
 // Nepal share one mobile address:
@@ -29,7 +27,7 @@ import { limitPage, type Notice } from './limit-page';
 export interface VisitorLimitsEnv {
   /** "on" turns the limits on; anything else is off. */
   VISITOR_LIMITS?: string;
-  /** Pages a minute/hour/day, e.g. "20/50/200". What each one means: wrangler.toml. */
+  /** Pages a minute/hour/day, e.g. "20/100/500". What each one means: wrangler.toml. */
   VISITOR_LIMIT_NO_COOKIE?: string;
   VISITOR_LIMIT_NEW?: string;
   VISITOR_LIMIT_NEW_ADDRESS?: string;
@@ -136,7 +134,7 @@ export function visitorKey(address: string | null): string | null {
 //     confirmed to be filled in on a Free zone, so DuckDuckBot, Slack and Discord, which have
 //     no other proof, may be limited like anyone else.
 //  2. The company's own network. Google (15169) and Microsoft (8075) must never
-//     be added: their cloud customers share them, the 22 December copier included.
+//     be added: their cloud customers share them.
 //  3. Reverse DNS confirmed by forward DNS, the method Google, Bing and Apple
 //     document. Only looked up for a self-declared crawler that would be stopped.
 const NAMED_FETCHERS =
@@ -454,6 +452,11 @@ function forViewer(res: Response, env: VisitorLimitsEnv, type: PageType, why: st
 
 /** Count this page view. Returns the page to send instead, or null to serve it. */
 export async function limitVisitor(request: Request, env: VisitorLimitsEnv, type: PageType): Promise<Response | null> {
+  if (type === 'document' && !(isOn(env) && siteKey(env))) {
+    // Nobody could be counted. No X-Visitor-Limit: the viewer says that documents are closed.
+    const text = 'कागजातहरू अहिलेका लागि बन्द छन्।\nDocuments are closed for the moment.';
+    return new Response(text, { status: 403, headers: { ...NO_STORE, 'Content-Type': 'text/plain; charset=utf-8' } });
+  }
   if (!isOn(env)) return null;
   if (request.method !== 'GET' && request.method !== 'HEAD') return null;
   const userAgent = request.headers.get('User-Agent') ?? '';
@@ -467,11 +470,6 @@ export async function limitVisitor(request: Request, env: VisitorLimitsEnv, type
   const pass = secret ? await readPass(secret, request.headers.get('Cookie'), Date.now()) : null;
   const url = new URL(request.url);
   const page = { siteKey: siteKey(env), signIn: Boolean(secret), next: url.pathname + url.search };
-  if (type === 'document' && !page.siteKey) {
-    // Nobody could be counted. No X-Visitor-Limit: the viewer says that documents are closed.
-    const text = 'कागजातहरू अहिलेका लागि बन्द छन्।\nDocuments are closed for the moment.';
-    return new Response(text, { status: 403, headers: { ...NO_STORE, 'Content-Type': 'text/plain; charset=utf-8' } });
-  }
   const mayCheck = !pass || pass.level === 'new' || pass.level === 'few';
 
   // Ahead of the counter and outside its try, so a broken counter opens nothing.

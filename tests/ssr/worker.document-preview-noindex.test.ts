@@ -10,9 +10,19 @@ import worker from '../../worker';
 // all: the proxy builds fresh headers and dropped the bucket's own.
 
 const ORIGINAL = 'https://ngm-store.jawafdehi.org/uploads/ciaa/press-releases/files/1235.pdf';
+const VISITOR = { 'CF-Connecting-IP': '192.0.2.10' };
 
+/** Files are served only to a visitor who is counted (worker/visitor-limits.ts). */
 function makeEnv() {
+  const within = async () => ({ over: null, retryAfter: 0, fresh: true, left: 4 });
   return {
+    VISITOR_LIMITS: 'on',
+    TURNSTILE_SITE_KEY: 'test-site-key',
+    TURNSTILE_SECRET_KEY: 'test-secret',
+    VISITOR_LIMIT_NO_COOKIE: '5/10/30',
+    VISITOR_DOCUMENTS: '5',
+    VISITOR_DOCUMENTS_ADDRESS: '100',
+    VISITOR_COUNTER: { idFromName: (name: string) => name, get: () => ({ hit: within, open: within, giveBack: async () => {} }) },
     ASSETS: {
       fetch: async () => new Response('<!doctype html><html><head></head><body></body></html>', {
         status: 200,
@@ -41,7 +51,7 @@ afterEach(() => {
 describe('/document-preview', () => {
   it.each(['', '&download=1'])('marks an original document noindex, nofollow, noarchive (%s)', async (extra) => {
     const res = await worker.fetch(
-      new Request(`https://jawafdehi.org/document-preview?url=${encodeURIComponent(ORIGINAL)}${extra}`),
+      new Request(`https://jawafdehi.org/document-preview?url=${encodeURIComponent(ORIGINAL)}${extra}`, { headers: VISITOR }),
       makeEnv(),
     );
 
@@ -57,7 +67,7 @@ describe('/document-preview', () => {
     ORIGINAL,
   ])('proxies a file on our own bucket (%s)', async (target) => {
     const res = await worker.fetch(
-      new Request(`https://jawafdehi.org/document-preview?url=${encodeURIComponent(target)}`),
+      new Request(`https://jawafdehi.org/document-preview?url=${encodeURIComponent(target)}`, { headers: VISITOR }),
       makeEnv(),
     );
     expect(res.status).toBe(200);
@@ -68,9 +78,10 @@ describe('/document-preview', () => {
     'http://s3.jawafdehi.org/case_uploads/report.pdf',
   ])('refuses any other host (%s)', async (target) => {
     const res = await worker.fetch(
-      new Request(`https://jawafdehi.org/document-preview?url=${encodeURIComponent(target)}`),
+      new Request(`https://jawafdehi.org/document-preview?url=${encodeURIComponent(target)}`, { headers: VISITOR }),
       makeEnv(),
     );
     expect(res.status).toBe(403);
+    expect(await res.text()).not.toContain('Documents are closed');
   });
 });
