@@ -983,9 +983,7 @@
     "unavailableDescription": "This preview link is missing a valid document URL.",
     "unavailableTitle": "Preview unavailable",
     "zoomIn": "Zoom in",
-    "zoomOut": "Zoom out",
-    "limit": "This file did not open because many pages and files were opened in a short time.",
-    "limitContinue": "See how to continue"
+    "zoomOut": "Zoom out"
   },
   "sourceType": {
     "LEGAL_COURT_ORDER": "Legal: Court Order/Verdict",

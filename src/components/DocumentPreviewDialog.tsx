@@ -21,12 +21,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ClientOnly } from "@/components/ClientOnly";
-import { DocumentLimitNotice } from "@/components/DocumentLimitNotice";
 import { getDocumentProxyUrl, getDocumentViewerUrl } from "@/utils/document-preview-url";
 import { lazyChunk } from "@/lib/chunk-reload";
 import { ORIGINAL_DOCUMENT_REL } from "@/lib/original-document";
 
 const PdfDocumentPreview = lazy(lazyChunk(() => import("@/components/PdfDocumentPreview"), (m) => m.PdfDocumentPreview));
+const DocumentLimitNotice = lazy(lazyChunk(() => import("@/components/DocumentLimitNotice"), (m) => m.DocumentLimitNotice));
 
 export type PreviewDocument = {
   title: string;
@@ -68,7 +68,7 @@ export function DocumentPreviewViewer({
 }: Readonly<DocumentPreviewViewerProps>) {
   const { t } = useTranslation();
   const [markdown, setMarkdown] = useState("");
-  const [markdownError, setMarkdownError] = useState<false | "failed" | "limited">(false);
+  const [markdownError, setMarkdownError] = useState(0);
   const [isLoadingMarkdown, setIsLoadingMarkdown] = useState(false);
   const [pageCount, setPageCount] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
@@ -96,7 +96,7 @@ export function DocumentPreviewViewer({
   useEffect(() => {
     if (document.type !== "markdown") {
       setMarkdown("");
-      setMarkdownError(false);
+      setMarkdownError(0);
       setIsLoadingMarkdown(false);
       return;
     }
@@ -104,25 +104,20 @@ export function DocumentPreviewViewer({
     const controller = new AbortController();
 
     setMarkdown("");
-    setMarkdownError(false);
+    setMarkdownError(0);
     setIsLoadingMarkdown(true);
 
     fetch(previewUrl, { signal: controller.signal })
       .then((response) => {
-        if (response.status === 429) {
-          setMarkdownError("limited");
-          return "";
-        }
-        if (!response.ok) {
-          throw new Error(`Failed to load markdown: ${response.status}`);
-        }
+        if (!response.ok) throw response;
 
         return response.text();
       })
       .then((text) => setMarkdown(text))
       .catch((error: unknown) => {
         if (error instanceof DOMException && error.name === "AbortError") return;
-        setMarkdownError("failed");
+        // The HTTP status, or 1 when there was no answer at all.
+        setMarkdownError((error as Response).status || 1);
       })
       .finally(() => {
         if (!controller.signal.aborted) {
@@ -389,9 +384,15 @@ export function DocumentPreviewViewer({
                 </p>
               )}
 
-              {markdownError && (
+              {markdownError > 0 && (
                 <div className="rounded-lg border border-dashed border-paper-line bg-paper-line/30 p-4 text-sm text-paper-foreground">
-                  {markdownError === "limited" ? <DocumentLimitNotice /> : t("documentPreview.markdownError")}
+                  {markdownError === 429 ? (
+                    <Suspense>
+                      <DocumentLimitNotice />
+                    </Suspense>
+                  ) : (
+                    t("documentPreview.markdownError")
+                  )}
                 </div>
               )}
 
