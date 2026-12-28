@@ -6,6 +6,7 @@ import { MemoryRouter } from "react-router-dom";
 import { DocumentPreviewViewer } from "@/components/DocumentPreviewDialog";
 import { DocumentsLeftNote } from "@/components/DocumentsLeft";
 import DocumentPreviewPage from "@/pages/DocumentPreviewPage";
+import { getDocumentViewerUrl } from "@/utils/document-preview-url";
 
 vi.mock("react-i18next", () => {
   const translation = { t: (key: string, o?: { host?: string }) => (o?.host ? `${key}:${o.host}` : key), i18n: { language: "en" } };
@@ -34,6 +35,7 @@ const answer = (status: number, headers: Record<string, string> = {}) =>
   vi.stubGlobal("fetch", vi.fn(async () => new Response(status === 200 ? "# Text body" : "", { status, headers })));
 const LIMIT = (which: string) => ({ "X-Visitor-Limit": which, "X-Visitor-Limit-Documents": "5", "Retry-After": "7200" });
 const CHECK = { "cf-mitigated": "challenge" };
+const viewer = (type: "markdown" | "pdf") => getDocumentViewerUrl({ title: "Report", type, url: `${FILE}.${type}` });
 const view = (type: "markdown" | "pdf", sourceUrl?: string) =>
   render(<DocumentPreviewViewer document={{ title: "Report", type, url: `${FILE}.${type}`, sourceUrl }} />);
 
@@ -73,16 +75,19 @@ describe("a document behind the human check", () => {
 
 describe("a document over a limit", () => {
   it.each([
-    ["documents", "documentPreview.documentsTitle", "/sign-in?next=%2F"],
-    ["pages", "documentPreview.checkTitle", "/human-check?next=%2F"],
-    ["address", "documentPreview.addressTitle", "/sign-in?next=%2F"],
+    ["documents", "documentPreview.documentsTitle", "/sign-in"],
+    ["pages", "documentPreview.checkTitle", "/human-check"],
+    ["address", "documentPreview.addressTitle", "/sign-in"],
     ["signed-in", "documentPreview.stopHours", "mailto:inquiry@jawafdehi.org"],
   ])("shows the right screen for %s, in both viewers", async (which, text, href) => {
     answer(429, LIMIT(which));
     for (const type of ["markdown", "pdf"] as const) {
       const { unmount } = view(type);
       expect((await screen.findByRole("alert")).textContent).toContain(text);
-      expect(screen.getByRole("link").getAttribute("href")).toBe(href);
+      const link = screen.getByRole("link").getAttribute("href")!;
+      expect(link.split("?")[0]).toBe(href);
+      // Back to this document, not to the page behind the dialog.
+      if (href.startsWith("/")) expect(new URL(link, "https://x").searchParams.get("next")).toBe(viewer(type));
       unmount();
     }
   });
@@ -91,7 +96,7 @@ describe("a document over a limit", () => {
 it("offers the site's own check when it comes before the first document", async () => {
   answer(403, { "X-Visitor-Limit": "pages" });
   view("markdown");
-  expect((await screen.findByRole("link")).getAttribute("href")).toBe("/human-check?next=%2F");
+  expect((await screen.findByRole("link")).getAttribute("href")).toBe(`/human-check?next=${encodeURIComponent(viewer("markdown"))}`);
 });
 
 describe("how many documents are left", () => {

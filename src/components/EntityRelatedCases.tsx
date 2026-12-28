@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { useRecordQuery } from "@/hooks/useRecordQuery";
 import { ArrowRight } from "@/components/icons";
 
 import { entityRelatedCasesQuery, ENTITY_RELATED_CASES_PAGE_SIZE } from "@/queries/related-cases";
@@ -42,7 +42,7 @@ export function EntityRelatedCases({
   const { t, i18n } = useTranslation();
   const language = i18n.language === "ne" ? "ne" : "en";
 
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError } = useRecordQuery({
     ...entityRelatedCasesQuery(entityIri, page),
     enabled: entityIri.length > 0,
     retry: false,

@@ -1,3 +1,4 @@
+import { useRecordQuery } from "@/hooks/useRecordQuery";
 import { PageBreadcrumb } from "@/components/ui/page-breadcrumb";
 import type { ReactNode } from "react";
 import { useParams, useLocation, Link } from "react-router-dom";
@@ -233,7 +234,7 @@ export default function EntityRecordProfile() {
   // page agree — otherwise the body would show an entity page's error state
   // under a 404.
   const isRecord = isEntityRecordTail(tail);
-  const { data, isLoading, isError, error } = useQuery({
+  const { data, isLoading, isError, error } = useRecordQuery({
     queryKey: ["entity-record", tail],
     queryFn: async () => {
       const res = await http.get<EntityRecord>(`/api/entities/${tail}`);

@@ -397,6 +397,7 @@ export function DocumentPreviewViewer({
           <DocumentNotice
             refusal={refused}
             checkUrl={getDocumentCheckUrl(document)}
+            returnUrl={viewerUrl}
             sourceUrl={document.sourceUrl}
           />
         ) : isMarkdown ? (
