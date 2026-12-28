@@ -21,6 +21,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ClientOnly } from "@/components/ClientOnly";
+import { DocumentNotice } from "@/components/DocumentNotice";
 import { getDocumentProxyUrl, getDocumentViewerUrl } from "@/utils/document-preview-url";
 import { lazyChunk } from "@/lib/chunk-reload";
 import { ORIGINAL_DOCUMENT_REL } from "@/lib/original-document";
@@ -31,6 +32,8 @@ export type PreviewDocument = {
   title: string;
   type: "markdown" | "pdf";
   url: string;
+  /** The publisher's own copy or page, offered when our file can't be opened. */
+  sourceUrl?: string;
 };
 
 interface DocumentPreviewDialogProps {
@@ -68,6 +71,8 @@ export function DocumentPreviewViewer({
   const { t } = useTranslation();
   const [markdown, setMarkdown] = useState("");
   const [markdownError, setMarkdownError] = useState(false);
+  // The file was refused (403), not broken: documents are closed to readers.
+  const [closed, setClosed] = useState(false);
   const [isLoadingMarkdown, setIsLoadingMarkdown] = useState(false);
   const [pageCount, setPageCount] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
@@ -93,6 +98,7 @@ export function DocumentPreviewViewer({
   }, [currentPage]);
 
   useEffect(() => {
+    setClosed(false);
     if (document.type !== "markdown") {
       setMarkdown("");
       setMarkdownError(false);
@@ -108,6 +114,10 @@ export function DocumentPreviewViewer({
 
     fetch(previewUrl, { signal: controller.signal })
       .then((response) => {
+        if (response.status === 403) {
+          setClosed(true);
+          return "";
+        }
         if (!response.ok) {
           throw new Error(`Failed to load markdown: ${response.status}`);
         }
@@ -268,7 +278,7 @@ export function DocumentPreviewViewer({
           </p>
         </div>
 
-        {!fullPage && (
+        {!fullPage && !closed && (
           <Button asChild variant="ghost" size="sm" className="hidden rounded-full text-white hover:bg-white/10 hover:text-white sm:inline-flex">
             <a href={viewerUrl} target="_blank" rel={ORIGINAL_DOCUMENT_REL}>
               <ExternalLink className="h-4 w-4" aria-hidden="true" />
@@ -277,15 +287,17 @@ export function DocumentPreviewViewer({
           </Button>
         )}
 
-        <Button asChild variant="ghost" size="sm" className="rounded-full text-white hover:bg-white/10 hover:text-white">
-          <a href={downloadUrl} download target="_blank" rel={ORIGINAL_DOCUMENT_REL}>
-            <Download className="h-4 w-4" aria-hidden="true" />
-            <span className="hidden sm:inline">{t("documentPreview.download")}</span>
-          </a>
-        </Button>
+        {!closed && (
+          <Button asChild variant="ghost" size="sm" className="rounded-full text-white hover:bg-white/10 hover:text-white">
+            <a href={downloadUrl} download target="_blank" rel={ORIGINAL_DOCUMENT_REL}>
+              <Download className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">{t("documentPreview.download")}</span>
+            </a>
+          </Button>
+        )}
       </div>
 
-      {!isMarkdown && (
+      {!isMarkdown && !closed && (
         <div className="flex shrink-0 items-center gap-2 bg-code-surface px-3 py-2">
           <div className="flex min-w-0 flex-1 items-center gap-1 rounded-full bg-[#303134] px-3 py-2 text-sm text-white/85 shadow-sm">
             <span className="hidden text-white/70 sm:inline">{t("documentPreview.page")}</span>
@@ -375,7 +387,9 @@ export function DocumentPreviewViewer({
       )}
 
       <div ref={previewContainerRef} className="flex min-h-0 flex-1 overflow-hidden bg-[#050505]">
-        {isMarkdown ? (
+        {closed ? (
+          <DocumentNotice sourceUrl={document.sourceUrl} />
+        ) : isMarkdown ? (
           <div ref={scrollContainerRef} className="min-h-0 flex-1 overflow-auto px-4 py-6">
             <div className="mx-auto min-h-full max-w-4xl rounded-sm bg-paper px-6 py-8 text-paper-foreground shadow-2xl sm:px-10">
               {isLoadingMarkdown && (
@@ -416,6 +430,7 @@ export function DocumentPreviewViewer({
                 currentPage={currentPage}
                 getPageHeight={getPageHeight}
                 goToPage={goToPage}
+                onRefused={() => setClosed(true)}
                 pageCount={pageCount}
                 pageRefs={pageRefs}
                 pdfError={pdfError}

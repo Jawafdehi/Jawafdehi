@@ -963,6 +963,8 @@
   "documentPreview": {
     "backToJawafdehi": "Back to Jawafdehi",
     "close": "Close preview",
+    "closed": "Original files cannot be opened or downloaded right now. This is temporary. The rest of the site is open.",
+    "closedTitle": "Documents are closed for the moment",
     "currentPage": "Current page",
     "defaultTitle": "Document preview",
     "download": "Download",
@@ -978,6 +980,7 @@
     "pdfError": "We could not load this PDF preview. You can still open or download the file.",
     "previewAria": "Preview {{title}}",
     "previousPage": "Previous page",
+    "publisher": "See it at the publisher: {{host}}",
     "textVersion": "Text version",
     "thumbnails": "Page thumbnails",
     "unavailableDescription": "This preview link is missing a valid document URL.",

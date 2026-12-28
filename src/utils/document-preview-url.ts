@@ -49,6 +49,36 @@ export function getDocumentProxyUrl(url: string, download = false): string {
   return `/document-preview?${params.toString()}`;
 }
 
+// What the file hosts serve to everyone, documents or not.
+const OPEN_MEDIA = /\.(webp|png|jpe?g|gif|svg|ico|avif|mp4|webm|mp3|m4a|vtt)$/i;
+
+/** Whether `url` is a document on one of our own file hosts. */
+export function isOurDocument(url: string): boolean {
+  return isAbsoluteHttpUrl(url) && canPreviewDocument(url) && !OPEN_MEDIA.test(new URL(url).pathname);
+}
+
+/**
+ * The href for a plain link to a file. A document of ours goes through
+ * /document-viewer, which opens it, or says why it can't be opened; the file
+ * host itself can only answer with a bare error page. Anything else is linked
+ * to directly.
+ */
+export function getDocumentLinkUrl(url: string): string {
+  return isOurDocument(url) ? `/document-viewer?${new URLSearchParams({ type: "file", url })}` : url;
+}
+
+/** The first of these links that leads to someone else's site: the publisher's own copy or page. */
+export function publisherUrl(...urls: Array<string | null | undefined>): string | undefined {
+  return urls.find((url): url is string => {
+    if (!url || !isAbsoluteHttpUrl(url)) return false;
+    try {
+      return !/(^|\.)jawafdehi\.org$/i.test(new URL(url).hostname);
+    } catch {
+      return false;
+    }
+  });
+}
+
 export function getDocumentViewerUrl(document: DocumentPreviewUrlInput): string {
   const params = new URLSearchParams({
     title: document.title,

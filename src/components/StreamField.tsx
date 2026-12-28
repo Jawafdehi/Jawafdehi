@@ -16,7 +16,7 @@ import type {
   StreamImageValue,
 } from "@/types/cms";
 import { casePath } from "@/lib/case-links";
-import { canPreviewDocument } from "@/utils/document-preview-url";
+import { canPreviewDocument, getDocumentLinkUrl } from "@/utils/document-preview-url";
 
 // CMS rich-text/oEmbed HTML is authored by staff, but we sanitize as
 // defense-in-depth before injecting it. isomorphic-dompurify works under SSR.
@@ -93,7 +93,7 @@ const DocumentBlock = ({ value }: { value: StreamDocumentValue }) => {
   if (!previewType) {
     return (
       <a
-        href={value.url}
+        href={getDocumentLinkUrl(value.url)}
         target="_blank"
         rel="noopener noreferrer"
         className={DOCUMENT_CARD_CLASS}
