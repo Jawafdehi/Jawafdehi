@@ -778,7 +778,7 @@ describe('the pass for the API', () => {
     for (const level of [undefined, 'new', 'few'] as const) expect((await ask(env, level)).status).toBe(403);
     const res = await ask(env, 'checked');
     expect(res.headers.get('Cache-Control')).toBe('no-store');
-    const body = `${'a'.repeat(32)}.${START / 1000 + 1800}`;
+    const body = `checked.${'a'.repeat(32)}.${START / 1000 + 1800}`;
     const signature = createHmac('sha256', 'shared').update(`reader-pass:v1:${body}`).digest('hex');
     expect(await res.text()).toBe(`${body}.${signature}`);
   });
@@ -788,7 +788,8 @@ describe('the pass for the API', () => {
     const seen: number[] = [];
     for (const id of ['a', 'b', 'a', 'd']) seen.push((await ask(env, 'checked', id)).status);
     expect(seen).toEqual([200, 200, 200, 429]);
-    expect((await ask(env, 'member', 'e')).status).toBe(200);
+    // The API gives a signed-in reader more documents, so the pass says which it is.
+    expect(await (await ask(env, 'member', 'e')).text()).toMatch(/^member\.e{32}\./);
   });
 
   it('is off without the shared secret, and closed when the counter is broken', async () => {

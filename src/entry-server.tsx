@@ -29,6 +29,7 @@ import type { CaseDetail } from './types/jds';
 import { getAllPages } from './services/datalake-api';
 import { http } from './services/http';
 import { documentSourcesQuery } from './lib/document-sources';
+import { publicCourtCaseQuery } from './queries/court-case';
 import { seriesQuery } from './queries/series';
 import { parseBrowsePath } from './lib/browse-hubs';
 import { districtMapQuery, hubIndexQuery, hubPageQuery } from './queries/browse';
@@ -316,7 +317,13 @@ async function prefetch(
     const loaded = queryClient.getQueryData<CaseDetail>(['case', slug]);
     if (options?.edge && loaded?.slug === slug) {
       const cached = options.cachedCaseLinks;
-      await prefetchOptional(queryClient, caseRelatedCasesQuery(loaded, cached && searchInBlocks(cached)));
+      await Promise.all([
+        prefetchOptional(queryClient, caseRelatedCasesQuery(loaded, cached && searchInBlocks(cached))),
+        // With the page, because a reader may open a case without the human check
+        // that the API's court cases need. ponytail: ten at most, against the
+        // Worker's limit on calls per request; the browser asks for the rest.
+        ...(loaded.court_cases ?? []).slice(0, 10).map((id) => prefetchOptional(queryClient, publicCourtCaseQuery(id))),
+      ]);
     }
     return;
   }

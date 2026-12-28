@@ -430,7 +430,7 @@ export async function finishVisit(request: Request, response: Response): Promise
 
 /**
  * GET /reader-pass: what the page sends to the API (X-Reader-Pass), which counts
- * the browser by it: `<id>.<expires>.<signature>`, see allowances/reader_pass.py there.
+ * the browser by it: `<level>.<id>.<expires>.<signature>`, see allowances/reader_pass.py there.
  * 403 = pass the human check first. A cookie alone is free, so it earns no pass.
  */
 export async function handleReaderPass(request: Request, env: VisitorLimitsEnv): Promise<Response> {
@@ -460,7 +460,7 @@ export async function handleReaderPass(request: Request, env: VisitorLimitsEnv):
       clearTimeout(timer);
     }
   }
-  const body = `${pass.id}.${Math.floor(Date.now() / 1000) + READER_PASS_SECONDS}`;
+  const body = `${pass.level}.${pass.id}.${Math.floor(Date.now() / 1000) + READER_PASS_SECONDS}`;
   return new Response(`${body}.${await hmac(shared, `reader-pass:v1:${body}`)}`, {
     headers: { ...NO_STORE, 'Content-Type': 'text/plain' },
   });

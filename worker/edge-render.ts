@@ -10,7 +10,7 @@
 import { encodeMaterialTail, isMaterialTail } from '../src/lib/material-meta';
 import type { CaseLinksSearch, CaseLinks, CaseLinksParams } from '../src/lib/case-related';
 import { injectIntoTemplate, type TemplateRenderResult } from '../src/lib/ssr-template';
-import type { EdgeKind } from './edge-cache';
+import { courtCaseTails, type EdgeKind } from './edge-cache';
 
 interface FailedQuery {
   reason: string;
@@ -49,7 +49,8 @@ export interface EdgeRenderConfig {
 
 export type EdgeRenderOutcome =
   // `partial`: an entity page whose optional case list failed to load.
-  | { kind: 'ok'; html: string; tails: string[]; partial?: boolean }
+  // `courtCases`: the court cases whose data a case page carries.
+  | { kind: 'ok'; html: string; tails: string[]; partial?: boolean; courtCases?: string[] }
   | { kind: 'not_found' }
   // The API's 410: the record existed and was withdrawn (a closed case).
   | { kind: 'gone' }
@@ -213,7 +214,8 @@ export async function renderEdgePage(
   }
 
   const partial = kind === 'entity' && queryData(result.dehydratedState, 'entity-related-cases').length === 0;
-  return { kind: 'ok', html: injectIntoTemplate(bundle.template, result), tails, partial };
+  const courtCases = kind === 'case' ? queryData(result.dehydratedState, 'case').flatMap(courtCaseTails) : [];
+  return { kind: 'ok', html: injectIntoTemplate(bundle.template, result), tails, partial, courtCases };
 }
 
 // A record link in rendered HTML: what a listing exists to provide.

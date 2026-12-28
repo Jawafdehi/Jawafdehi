@@ -135,6 +135,20 @@ export function linkedCases(html: string): string[] {
   return [...new Set(slugs.filter(Boolean))];
 }
 
+/** The court cases a rendered case page shows, as tails of their own pages: their purge must reach it. */
+export function courtCaseTails(caseData: unknown): string[] {
+  const iris = (caseData as { court_cases?: unknown } | null)?.court_cases;
+  if (!Array.isArray(iris)) return [];
+  return iris.flatMap((iri) => {
+    try {
+      const tail = decodeURIComponent(/\/courtcase\/([^?#]+)/.exec(String(iri))?.[1] ?? '').replace(/\/+$/, '');
+      return tail ? [tail] : [];
+    } catch {
+      return [];
+    }
+  });
+}
+
 /** Cache-Tag for a case list: `listing`, plus the tags of the cases it links to. */
 export async function listingTags(html: string): Promise<string> {
   const slugs = linkedCases(html);

@@ -27,7 +27,8 @@ import type { Case } from "@/types/jds";
  * the body.
  */
 
-const { getCaseById, getStatistics, getCasesCitingEntity, getCasesCitingCourtCase } = vi.hoisted(() => ({
+const { getCaseById, getStatistics, getCasesCitingEntity, getCasesCitingCourtCase, getCourtCase } = vi.hoisted(() => ({
+  getCourtCase: vi.fn(),
   getCaseById: vi.fn(),
   getStatistics: vi.fn(),
   getCasesCitingEntity: vi.fn(),
@@ -39,6 +40,11 @@ vi.mock("@/services/jds-api", () => ({
   getStatistics,
   getCasesCitingEntity,
   getCasesCitingCourtCase,
+}));
+
+vi.mock("@/services/datalake-api", async (original) => ({
+  ...(await original<typeof import("@/services/datalake-api")>()),
+  getCourtCase,
 }));
 
 const SLUG = "bhaktapur-malpot-bribe-076-cr-0047";
@@ -152,6 +158,41 @@ describe("SSR of a case page", () => {
     });
     const title = (await renderCase()).helmetContext.helmet?.title?.toString() ?? "";
     expect(title).toContain(`${TITLE} (099-CR-9001) | Jawafdehi`);
+  });
+
+  describe("with a court case", () => {
+    const ID = "https://jawafdehi.org/courtcase/special/099-cr-9001";
+    const courtCase = {
+      case_number: "099-CR-9001", court_identifier: "special", case_type: "भ्रष्टाचार", case_status: "फैसला",
+      registration_date_ad: "2019-08-27", plaintiff: "नेपाल सरकार", defendant: "राम बहादुर", nes_id: "person/ram",
+      charge_sheets: [{ title: "राम बहादुर समेत" }],
+    };
+    const sent = async (names_public: boolean | null) => {
+      getCaseById.mockResolvedValue({ ...testCase, court_cases: [ID] });
+      getCourtCase.mockResolvedValue({ ...courtCase, names_public });
+      const { dehydratedState, prefetch } = await renderCase();
+      expect(prefetch.failed).toEqual([]);
+      const { queries } = dehydratedState as { queries: { queryKey: unknown[]; state: { data: unknown } }[] };
+      return queries.find(({ queryKey }) => queryKey[0] === "court-case" && queryKey[1] === ID)?.state.data;
+    };
+
+    it("sends it with the page: a reader without the human check cannot fetch it", async () => {
+      expect(await sent(true)).toMatchObject({ case_number: "099-CR-9001", defendant: "राम बहादुर" });
+    });
+
+    it.each([false, null])("names nobody where the names are not public (%s)", async (names_public) => {
+      const data = await sent(names_public);
+      expect(data).toMatchObject({ case_number: "099-CR-9001", registration_date_ad: "2019-08-27" });
+      expect(JSON.stringify(data)).not.toMatch(/राम|person\/ram|plaintiff|defendant/);
+    });
+
+    it("still renders the case when the court case cannot be read", async () => {
+      getCaseById.mockResolvedValue({ ...testCase, court_cases: [ID] });
+      getCourtCase.mockRejectedValue(new Error("403"));
+      const result = await renderCase();
+      expect(result.prefetch.failed).toEqual([]);
+      expect(result.html).toContain(TITLE);
+    });
   });
 
   it("ships the case as a schema.org Report", async () => {

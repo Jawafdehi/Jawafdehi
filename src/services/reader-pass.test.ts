@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const good = () => `${"a".repeat(32)}.${Math.floor(Date.now() / 1000) + 1800}.${"b".repeat(64)}`;
+const good = () => `checked.${"a".repeat(32)}.${Math.floor(Date.now() / 1000) + 1800}.${"b".repeat(64)}`;
 const assign = vi.fn();
 const at = (pathname: string) => vi.stubGlobal("location", { pathname, search: "?q=1", hash: "#x", assign });
 const answer = (body: string | null, status = 200) => {
@@ -26,7 +26,7 @@ it("asks once for a pass and reuses it", async () => {
 it("renews by its own timer, whatever the device's clock says", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   try {
-    const mock = answer(`${"a".repeat(32)}.1.${"b".repeat(64)}`);
+    const mock = answer(`checked.${"a".repeat(32)}.1.${"b".repeat(64)}`);
     const { readerPass } = await import("./reader-pass");
     expect(await readerPass()).not.toBeNull();
     vi.setSystemTime(Date.now() + 27 * 60_000);

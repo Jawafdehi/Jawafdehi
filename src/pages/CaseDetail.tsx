@@ -39,7 +39,7 @@ import { InvolvedPartiesSection } from "@/components/case-detail/involved-partie
 import { KeyAllegationsSection } from "@/components/case-detail/key-allegations-section";
 import { getCaseById, getCaseByCourtRef } from "@/services/jds-api";
 import { API_BASE_URL } from "@/services/http";
-import { getCourtCase } from "@/services/datalake-api";
+import { caseCourtCaseQuery } from "@/queries/court-case";
 import { caseBindToEntity } from "@/services/entity-adapters";
 import type { CourtCase, JawafEntity } from "@/types/jds";
 import type { Entity } from "@/types/entity";
@@ -151,12 +151,7 @@ const CaseDetail = () => {
   const hiddenAccusedCount = accusedCount - visibleAccusedEntities.length;
 
   const courtCaseQueries = useQueries({
-    queries: (caseData?.court_cases ?? []).map((courtCaseId) => ({
-      queryKey: ["court-case", courtCaseId],
-      queryFn: () => getCourtCase(courtCaseId),
-      staleTime: 10 * 60 * 1000,
-      retry: false,
-    })),
+    queries: (caseData?.court_cases ?? []).map(caseCourtCaseQuery),
   });
 
   useEffect(() => {

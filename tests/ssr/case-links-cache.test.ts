@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import worker, { EdgePages } from '../../worker';
-import { pageTags } from '../../worker/edge-cache';
+import { courtCaseTails, pageTag, pageTags } from '../../worker/edge-cache';
 import { relatedBlock, searchInBlocks, type CaseLinksParams } from '../../src/lib/case-related';
 import { caseRelatedCasesQuery, searchCaseLinks } from '../../src/queries/related-cases';
 import { bundle } from '../support/edge-bundle-stub';
@@ -44,6 +44,24 @@ const newEdgePages = (ctx: unknown) =>
 afterEach(() => {
   vi.restoreAllMocks();
   searchArchive.mockReset();
+});
+
+describe('the court cases on a case page', () => {
+  it('are named as their own pages are, so their purge reaches the case page', async () => {
+    const court_cases = ['https://jawafdehi.org/courtcase/special/099-cr-9001', 'special:099-CR-9002', null, '%E0/courtcase/%E0'];
+    expect(courtCaseTails({ court_cases })).toEqual(['special/099-cr-9001']);
+    expect(courtCaseTails(null)).toEqual([]);
+
+    vi.spyOn(bundle, 'render').mockResolvedValue({
+      html: '<main>x</main>',
+      helmetContext: { helmet: { title: { toString: () => '<title data-rh="true">x</title>' } } },
+      dehydratedState: { queries: [{ queryKey: ['case', 'sita-case'], state: { data: { slug: 'sita-case', court_cases } } }] },
+      prefetch: { fulfilled: [['case', 'sita-case']], failed: [] },
+    } as never);
+    const page = await newEdgePages({ cache: {} }).fetch(new Request('https://jawafdehi.org/case/sita-case'));
+    expect(page.status).toBe(200);
+    expect(page.headers.get('Cache-Tag')?.split(',')).toContain(await pageTag('courtcase', 'special/099-cr-9001'));
+  });
 });
 
 describe('shared case-link searches', () => {

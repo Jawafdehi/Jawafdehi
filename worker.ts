@@ -1357,6 +1357,8 @@ async function handleEdgePageRequest(request: Request, env: Env, ctx?: WorkerCon
             kind === 'entity' && !outcome.partial ? ENTITY_CDN_CACHE_CONTROL : EDGE_CDN_CACHE_CONTROL,
           'Cache-Tag': [
             ...(await pageTags(kind, outcome.tails)),
+            // Its court cases' data is on it: a change there, such as hidden names, must reach it.
+            ...(await Promise.all((outcome.courtCases ?? []).map((tail) => pageTag('courtcase', tail)))),
             // The "related cases" links show other cases' titles.
             ...(kind === 'case' ? await Promise.all(linkedCases(outcome.html).map((slug) => pageTag('case', slug))) : []),
           ].join(','),

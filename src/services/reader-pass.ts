@@ -3,7 +3,7 @@
 // (worker/visitor-limits.ts, handleReaderPass). Loaded only when an API call goes
 // out without a sign-in, so it stays out of the first-load bundle.
 
-const PASS = /^[0-9a-f]{32}\.\d+\.[0-9a-f]{64}$/;
+const PASS = /^(checked|member)\.[0-9a-f]{32}\.\d+\.[0-9a-f]{64}$/;
 /** A pass lives 30 minutes. Timed from its arrival: the device's clock may be wrong. */
 const RENEW_AFTER_MS = 28 * 60_000;
 /** Pages whose records need the check. A refused call elsewhere never moves the reader:
