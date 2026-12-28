@@ -325,21 +325,31 @@ async function handleOembed(request: Request): Promise<Response> {
   }
 }
 
-/** `attachment` with the file's own name. A header takes ASCII only, so a Nepali name goes in filename*. */
-function attachmentHeader(targetUrl: URL): string {
-  let name = targetUrl.pathname.split('/').filter(Boolean).pop() || 'document';
+function getPreviewFilename(targetUrl: URL): string {
+  const lastSegment = targetUrl.pathname.split('/').filter(Boolean).pop() || 'document';
   try {
-    name = decodeURIComponent(name);
+    return decodeURIComponent(lastSegment);
   } catch {
-    // Not valid percent-encoding: keep it as it is.
+    return lastSegment; // Not valid percent-encoding: keep it as it is.
   }
+}
+
+/** A header takes ASCII only, so a Nepali name goes in filename*. */
+function attachmentHeader(name: string): string {
   const ascii = name.replace(/[^\x20-\x7e]|["\\]/g, '_');
   const encoded = encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
   return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
 }
 
-/** The types the viewer shows. Every other file is a download. */
-const INLINE_DOCUMENT = /^(application\/pdf|text\/markdown|text\/plain)\s*(;|$)/i;
+/**
+ * The type a document is sent with. Ours to decide, by file name: the type the
+ * storage reports is never passed on. Null means a download.
+ */
+function inlineDocumentType(name: string): string | null {
+  if (/\.pdf$/i.test(name)) return 'application/pdf';
+  if (/\.(md|markdown|txt)$/i.test(name)) return 'text/plain; charset=utf-8';
+  return null;
+}
 
 const DOCUMENT_LOG_TIMEOUT_MS = 5000;
 
@@ -396,10 +406,11 @@ async function handleDocumentPreview(request: Request, env: WorkerEnv, ctx?: Wor
   });
 
   const headers = new Headers();
-  const type = upstream.headers.get('Content-Type') ?? '';
-  const inline = INLINE_DOCUMENT.test(type);
-  headers.set('Content-Type', inline ? type : 'application/octet-stream');
+  const filename = getPreviewFilename(targetUrl);
+  const inlineType = inlineDocumentType(filename);
+  headers.set('Content-Type', inlineType ?? 'application/octet-stream');
   headers.set('X-Content-Type-Options', 'nosniff');
+  headers.set('Content-Security-Policy', "default-src 'none'; sandbox");
   headers.set('Access-Control-Allow-Origin', '*');
   // Not kept anywhere: each opening is asked for, and answered, on its own.
   headers.set('Cache-Control', 'private, no-store');
@@ -419,8 +430,8 @@ async function handleDocumentPreview(request: Request, env: WorkerEnv, ctx?: Wor
   const contentLength = upstream.headers.get('Content-Length');
   if (contentLength) headers.set('Content-Length', contentLength);
 
-  const download = !inline || url.searchParams.get('download') === '1';
-  if (download) headers.set('Content-Disposition', attachmentHeader(targetUrl));
+  const download = !inlineType || url.searchParams.get('download') === '1';
+  if (download) headers.set('Content-Disposition', attachmentHeader(filename));
 
   if (request.method === 'GET') {
     const report = reportDocumentOpened(request, env, {
