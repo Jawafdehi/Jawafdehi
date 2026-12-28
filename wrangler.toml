@@ -86,8 +86,8 @@ VISITOR_LIMIT_CHECKED = "40/100/500"
 VISITOR_LIMIT_CHECKED_ADDRESS = "200/1000/3000"
 # Per account.
 VISITOR_LIMIT_SIGNED_IN = "60/100/500"
-# Different documents a day (Nepali calendar day): per browser, original files and
-# material pages together; per account, PDFs only (the rest counts as pages).
+# Different original files a day (Nepali calendar day): per browser, text files
+# included; per account, PDFs only. Material pages count as pages.
 VISITOR_DOCUMENTS = "5"
 VISITOR_DOCUMENTS_SIGNED_IN = "20"
 # Everyone on one address who is not signed in, together. Then sign-in. "0" = off.
