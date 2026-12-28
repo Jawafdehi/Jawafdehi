@@ -507,7 +507,12 @@ describe("CaseDetail court case for a reader without the human check", () => {
 
   it("shows the full record when the API gives it", async () => {
     getCourtCase.mockResolvedValue(full);
-    const { findByText } = await open();
+    const { browser, findByText, unmount } = await open();
     expect(await findByText("राम बहादुर")).toBeTruthy();
+    // Coming back to the page does not ask for it again.
+    unmount();
+    const again = renderAt("ram-case", browser);
+    expect(await again.findByText("राम बहादुर")).toBeTruthy();
+    expect(getCourtCase).toHaveBeenCalledTimes(1);
   });
 });
