@@ -280,9 +280,14 @@ async function count(
 
   // A signed-in reader's text files count as pages only.
   const files = file && !(member && file.text) ? counter(`${own}:documents`) : null;
+  // Without a cookie every request looks like a new browser, so the address has a
+  // count too. Used up, it leads to the check: neighbours may have opened those.
+  const sharedFiles = files && id && !pass ? counter(`no-cookie:${visitor}:documents`) : null;
   const fileLimit = Number(member ? env.VISITOR_DOCUMENTS_SIGNED_IN : env.VISITOR_DOCUMENTS);
   if (files) {
     if (!(fileLimit > 0)) throw new Error('bad document limit setting');
+    const shared = await sharedFiles?.open(file!.code, fileLimit, false);
+    if (shared?.over) return shared;
     const verdict = await files.open(file!.code, fileLimit, false);
     if (verdict.over) return { ...verdict, documents: true };
     // Opened before today: a reload, a download or a second request costs nothing.
@@ -292,7 +297,7 @@ async function count(
   // Every counter this page goes through, the most useful refusal first.
   const checks: Array<{ name: string; limits: Limits; signInHelps?: (over: Window) => boolean }> = [];
   if (id && !pass) {
-    // Only this one, so that a program that drops the cookie creates no counters.
+    // Only this one: a page view without the cookie creates no counter of its own.
     checks.push({ name: `no-cookie:${visitor}`, limits: limitsFrom(env.VISITOR_LIMIT_NO_COOKIE) });
   } else {
     const cap = hourlyCap(env, type);
@@ -327,9 +332,17 @@ async function count(
     }
   }
   if (files) {
+    const shared = await sharedFiles?.open(file!.code, fileLimit, true);
+    if (shared?.over) return shared;
     const verdict = await files.open(file!.code, fileLimit, true);
     if (verdict.over) return { ...verdict, documents: true };
-    if (verdict.fresh) return { ...verdict, giveBack: () => files.giveBack(file!.code) };
+    if (verdict.fresh) {
+      const giveBack = async () => {
+        await files.giveBack(file!.code);
+        if (shared?.fresh) await sharedFiles!.giveBack(file!.code);
+      };
+      return { ...verdict, giveBack };
+    }
   }
   return { over: null, retryAfter: 0 };
 }

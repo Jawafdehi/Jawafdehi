@@ -368,6 +368,23 @@ describe('original files', () => {
     expect(await open('6.pdf')).toBe(200);
   });
 
+  it('leads a visitor that drops the cookie to the check after 5 files, not to a stop', async () => {
+    const { env } = makeEnv({ ...KEYS, VISITOR_LIMIT_NO_COOKIE: '50/50/50' });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('down', { status: 502 })));
+    await visit(env, { url: doc('broken.pdf') });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('%PDF')));
+    for (const n of [1, 2, 3, 4, 5]) expect((await visit(env, { url: doc(`${n}.pdf`) })).status).toBe(200);
+    const refused = await visit(env, { url: doc('6.pdf') });
+    expect(refused.status).toBe(429);
+    expect(refused.headers.get('X-Visitor-Limit')).toBe('pages');
+    expect(await refused.text()).toContain('id="check"');
+    // A neighbour on the same address passes the check and has their own five.
+    accept();
+    const headers = { Cookie: cookieOf(await solve(env)) };
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('%PDF')));
+    expect((await visit(env, { url: doc('6.pdf'), headers })).status).toBe(200);
+  });
+
   it('takes nothing for a file that could not be sent', async () => {
     const { env } = makeEnv({ ...KEYS, VISITOR_DOCUMENTS: '1' });
     const headers = { Cookie: await signPass(SECRET, { level: 'new', id: 'a'.repeat(32) }, START) };
