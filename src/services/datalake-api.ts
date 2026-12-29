@@ -15,6 +15,7 @@
  */
 
 import { http, extractErrorMessage } from './http';
+import { DEV_AUTH_ENABLED } from './dev-auth-constants';
 import { getAccessToken } from './oidc-session';
 import { JDSApiError } from './jds-api';
 import { parseCourtCaseRef as parseRefParts } from '@/utils/courtCaseRef';
@@ -135,7 +136,8 @@ const readerEndpoint = (tail: string) => `${window.location.origin}${READER_API}
  * in a cookie only the Worker can open, so the Worker asks for them.
  */
 export async function getMaterialSignedIn(iriOrTail: string, restricted: boolean): Promise<Material | null> {
-  if (await getAccessToken()) return getMaterial(iriOrTail, false);
+  // Local development has a session cookie instead of a token, and no Worker.
+  if (DEV_AUTH_ENABLED || (await getAccessToken())) return getMaterial(iriOrTail, false);
   if (!restricted) return null;
   const tail = encodeTail(materialTail(iriOrTail));
   const endpoint = readerEndpoint(tail);
