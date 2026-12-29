@@ -7,6 +7,7 @@ import {
   appealResult,
   appealWithForumLabel,
   accusedAppeal,
+  outcomeForum,
 } from "@/utils/appeal-verdict";
 
 const SPECIAL = "https://jawafdehi.org/courtcase/special/071-cr-0255";
@@ -154,6 +155,62 @@ describe("accusedAppeal", () => {
 
   it("is never drawn for anyone but an accused", () => {
     expect(accusedAppeal(location, [a, location], decided, upheld, onAppeal(a), "en")).toBeNull();
+  });
+});
+
+describe("a person the appeal court acquitted", () => {
+  const cleared: JawafEntity = {
+    ...accused("a"),
+    outcome: "acquitted",
+    notes: "रु.५,००० लिएको आरोप। सर्वोच्च अदालतले २०८२ असार १० मा विशेष अदालतको फैसला उल्टी गरी सफाइ दियो।",
+  };
+  // Acquitted by the first court; the note never credits the Supreme Court.
+  const clearedBelow: JawafEntity = {
+    ...accused("b"),
+    outcome: "acquitted",
+    notes: "विशेष अदालतले सफाइ दियो।",
+  };
+  const convicted: JawafEntity = { ...accused("c"), notes: cleared.notes };
+  const forum = (e: JawafEntity, dates: CaseDates, verdict: string | null) =>
+    outcomeForum(e, dates, { [SUPREME]: verdict }, "en");
+  const line = (e: JawafEntity, all: JawafEntity[], verdict: string) =>
+    accusedAppeal(e, all, decided, { [SUPREME]: verdict }, undefined, "en");
+
+  it("gets a bare verdict and no 'overturned' line when the appeal changed the result", () => {
+    for (const verdict of ["REVERSED", "PARTIALLY_REVERSED", "PARTIALLY_UPHELD"]) {
+      expect(forum(cleared, decided, verdict)).toBeNull();
+      expect(line(cleared, [cleared], verdict)).toBeNull();
+    }
+  });
+
+  it("keeps the first court when the appeal was upheld", () => {
+    expect(forum(cleared, decided, "AFFIRMED")).toBe("Special Court");
+    expect(line(cleared, [cleared], "AFFIRMED")?.result).toBe("upheld");
+  });
+
+  it("keeps the first court while the appeal is pending, or when there is none", () => {
+    expect(forum(cleared, pending, "REVERSED")).toBe("Special Court");
+    expect(forum(cleared, { stages: [decided.stages[0]] }, null)).toBe("Special Court");
+  });
+
+  it("changes nothing for a person who stands convicted", () => {
+    expect(forum(convicted, decided, "REVERSED")).toBe("Special Court");
+    expect(line(convicted, [convicted], "REVERSED")?.result).toBe("overturned");
+  });
+
+  it("is told apart from a co-accused the first court acquitted", () => {
+    expect(forum(cleared, decided, "PARTIALLY_REVERSED")).toBeNull();
+    expect(forum(clearedBelow, decided, "PARTIALLY_REVERSED")).toBe("Special Court");
+    expect(forum({ ...clearedBelow, notes: "" }, decided, "REVERSED")).toBe("Special Court");
+  });
+
+  it("is not read from a note saying the Supreme Court undid an acquittal", () => {
+    const notes = "सर्वोच्च अदालतले विशेष अदालतले सफाइ दिएको फैसला उल्टी गर्‍यो।";
+    expect(forum({ ...clearedBelow, notes }, decided, "REVERSED")).toBe("Special Court");
+  });
+
+  it("never names the first court for a remand", () => {
+    expect(forum({ ...cleared, outcome: "remanded" }, decided, null)).toBeNull();
   });
 });
 

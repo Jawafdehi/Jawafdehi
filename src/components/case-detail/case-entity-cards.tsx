@@ -35,12 +35,10 @@ export interface CaseEntityCardsProps {
   resolvedEntities: Record<string, Entity>;
   language: string;
   /**
-   * The court that reached the verdicts on these cards, already localized —
-   * the case's single first instance. Null when the case has several (or
-   * none), in which case the verdict is shown without a forum rather than
-   * pinned on a guessed court.
+   * The court to name before one party's verdict, already localized, or null
+   * for a bare verdict (see `outcomeForum`).
    */
-  forum?: string | null;
+  forumFor?: (jawafEntity: JawafEntity) => string | null;
   /**
    * The decided appeal to draw on one party's card, or null (see
    * `accusedAppeal`): the docket verdict belongs only to the accused on it.
@@ -207,9 +205,6 @@ function EntityCard({ jawafEntity, entity, language, forum, appeal }: Readonly<E
   const notes = stripNotes(jawafEntity.notes, language);
   const href = entityPath(jawafEntity.nes_id);
   const showOutcome = jawafEntity.type === "accused" && shouldShowOutcome(jawafEntity.outcome);
-  // `remanded` is written from the appeal court's order, so it is never the
-  // first instance's verdict to attribute.
-  const outcomeForum = jawafEntity.outcome === "remanded" ? null : forum;
   // The appeal line qualifies the verdict above it; with no verdict shown it
   // would say "overturned" about nothing.
   const showAppeal = showOutcome && appeal != null;
@@ -231,7 +226,7 @@ function EntityCard({ jawafEntity, entity, language, forum, appeal }: Readonly<E
         // outcome colour (convicted red, acquitted green…) without the fill.
         <div className="mt-2.5 flex flex-col items-center gap-0.5 text-sm leading-5">
           <span className={cn(outcomeBadgeClass(jawafEntity.outcome), TEXT_ONLY)}>
-            {outcomeWithForumLabel(jawafEntity.outcome, outcomeForum, language)}
+            {outcomeWithForumLabel(jawafEntity.outcome, forum, language)}
           </span>
           {showAppeal && (
             <span
@@ -370,7 +365,7 @@ export function CaseEntityCards({
   resolvedEntities,
   language,
   initialLimit,
-  forum,
+  forumFor,
   appealFor,
 }: Readonly<CaseEntityCardsProps>) {
   const { t } = useTranslation();
@@ -398,7 +393,7 @@ export function CaseEntityCards({
                 jawafEntity={jawafEntity}
                 entity={entity}
                 language={language}
-                forum={forum}
+                forum={forumFor?.(jawafEntity) ?? null}
                 appeal={appealFor?.(jawafEntity) ?? null}
               />
             </Reveal>
