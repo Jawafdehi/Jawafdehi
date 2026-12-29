@@ -102,6 +102,16 @@ describe("reading a document with the reader's own sign-in", () => {
     expect(readFileSync('wrangler.toml', 'utf8')).toContain('READER_SIGN_IN = "off"');
   });
 
+  it('asks for a token the API accepts only while the setting is on', async () => {
+    const scope = async () => new URL((await send('/sign-in')).headers.get('Location')!).searchParams.get('scope')!.split(' ');
+    const audience = 'urn:zitadel:iam:org:project:id:377760393168159088:aud';
+    const on = await scope();
+    env = { ...ENV, READER_SIGN_IN: 'off' };
+    const off = await scope();
+    expect(on).toContain(audience);
+    expect(off).toEqual(on.filter((item) => item !== audience));
+  });
+
   it('keeps none for staff, who get their own', async () => {
     roles = {
       'urn:zitadel:iam:org:project:377760393168159088:roles': { admin: {} },

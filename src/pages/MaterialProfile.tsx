@@ -195,7 +195,7 @@ export default function MaterialProfile() {
   const params = useParams();
   const tail = params["*"] || "";
   // The answer everyone gets: what the shared page was rendered from.
-  const { data: shared, isLoading, isError, error } = useRecordQuery({
+  const { data: shared, isLoading: sharedLoading, isError: sharedError, error } = useRecordQuery({
     queryKey: ["datalake-material", tail],
     queryFn: () => getMaterial(tail),
     enabled: tail.length > 0,
@@ -203,17 +203,21 @@ export default function MaterialProfile() {
     staleTime: 5 * 60 * 1000,
   });
 
-  // Closed or shortened: ask again with the reader's own sign-in, under a key of its
-  // own, so that this answer never mixes with the shared one. If it fails, the shared
-  // one stays.
-  const { data: own } = useRecordQuery({
-    queryKey: ["datalake-material-signed-in", tail],
-    queryFn: () => getMaterialSignedIn(tail),
-    enabled: tail.length > 0 && restrictionOf(shared) !== null,
+  // Then the reader's own version: for staff always, for others when the document is
+  // closed or shortened. Under a key of its own, so that it never mixes with the
+  // shared one. If it fails, the shared one stays.
+  const restricted = restrictionOf(shared) !== null;
+  const { data: own, isLoading: ownLoading } = useRecordQuery({
+    queryKey: ["datalake-material-signed-in", tail, restricted],
+    queryFn: () => getMaterialSignedIn(tail, restricted),
+    enabled: tail.length > 0 && !sharedLoading,
     retry: false,
     staleTime: 5 * 60 * 1000,
   });
-  const data = shared && (own ?? shared);
+  const data = own ?? shared;
+  // Staff may open a record that is not public at all.
+  const isLoading = sharedLoading || (sharedError && ownLoading);
+  const isError = sharedError && !own;
   const restriction = restrictionOf(data);
 
   // What is inside the document, if we have read it. This rides on the material
@@ -302,8 +306,9 @@ export default function MaterialProfile() {
   // Always from the shared answer: browser history, link previews and the share
   // sheet copy it, and a signed-in reader may see a title others may not.
   const headName = materialDisplayName(shared, tail);
-  const metaDescription = materialMetaDescription(shared, headName, typeLabel);
-  const robots = materialRobots(data);
+  const shareText = shared ? bilingual(shared.description) : { en: "", ne: "" };
+  const metaDescription = materialMetaDescription(shared, headName, materialTypeLabel(shared));
+  const robots = materialRobots(shared);
   // schema.org JSON-LD for crawlers (parity with the retired R2 HTML landing page).
   //
   // materialDescriptionText, not the raw `descText` the body renders: the worker
@@ -726,7 +731,7 @@ export default function MaterialProfile() {
                     <ShareButton
                       url={data["@id"]}
                       title={headName}
-                      description={own ? "" : descText}
+                      description={shareText.en || shareText.ne}
                       variant="ghost"
                       size="default"
                       showLabel

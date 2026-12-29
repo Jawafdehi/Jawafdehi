@@ -732,13 +732,13 @@ const SCOPE = [
   'openid',
   // The org whose login page has Google.
   'urn:zitadel:iam:org:id:377588697018728812',
-  // The API accepts the token (as in src/services/public-oidc.ts).
-  `urn:zitadel:iam:org:project:id:${PUBLIC_PROJECT}:aud`,
   // Both projects' roles in userinfo. They make the access token stronger, so no
   // script, log or error ever gets it: only tokenCookie, encrypted.
   'urn:zitadel:iam:org:projects:roles',
   `urn:zitadel:iam:org:project:id:${INTERNAL_PROJECT}:aud`,
 ].join(' ');
+/** With this the API accepts the token (as in src/services/public-oidc.ts). */
+const API_SCOPE = `urn:zitadel:iam:org:project:id:${PUBLIC_PROJECT}:aud`;
 export const SIGN_IN_CALLBACK_PATH = '/consultations/callback';
 const SIGN_IN_COOKIE = '__Host-sign-in';
 
@@ -794,7 +794,7 @@ export async function handleSignIn(request: Request, env: VisitorLimitsEnv): Pro
     client_id: CLIENT_ID,
     response_type: 'code',
     redirect_uri: origin + SIGN_IN_CALLBACK_PATH,
-    scope: SCOPE,
+    scope: env.READER_SIGN_IN === 'on' ? `${SCOPE} ${API_SCOPE}` : SCOPE,
     state,
     code_challenge: challenge,
     code_challenge_method: 'S256',

@@ -62,7 +62,8 @@ describe("a closed or shortened document", () => {
     open({ ...BASE, text: { en: "Text" }, "jawafdehi:content": undefined });
     expect(await screen.findByRole("tab", { name: "Document text" })).toBeTruthy();
     expect(notice()).toBeNull();
-    expect(getMaterialSignedIn).not.toHaveBeenCalled();
+    // `false`: only staff are asked for (datalake-api.signed-in.test.ts).
+    expect(getMaterialSignedIn.mock.calls.every(([, restricted]) => restricted === false)).toBe(true);
   });
 
   it("says why, and offers to sign in and come back", async () => {
@@ -71,16 +72,18 @@ describe("a closed or shortened document", () => {
     expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/sign-in?next=%2Fmaterial%2Fag%2F1%3Fa%3D1");
     // Never shown as details of the document.
     expect(screen.queryByText("sign_in")).toBeNull();
-    await waitFor(() => expect(getMaterialSignedIn).toHaveBeenCalledWith("ag/1"));
+    await waitFor(() => expect(getMaterialSignedIn).toHaveBeenCalledWith("ag/1", true));
   });
 
   it.each([
-    [{ "jawafdehi:access": "closed", "jawafdehi:accessReason": "unpublished" }, "not published yet"],
+    // Says nothing of a case: that one exists is not public yet.
+    [{ "jawafdehi:access": "closed", "jawafdehi:accessReason": "unpublished" }, "This document is closed."],
     [{ "jawafdehi:access": "preview", "jawafdehi:accessReason": "role" }, "given access"],
     [{ "jawafdehi:access": "something new" }, "This document is closed."],
   ])("explains %o", (keys, text) => {
     open({ ...BASE, ...keys });
     expect(notice()?.textContent).toContain(text);
+    expect(notice()?.textContent).not.toMatch(/\bcase\b/);
   });
 
   it("shows no text of a closed document, whatever came with it", () => {
@@ -99,6 +102,16 @@ describe("a closed or shortened document", () => {
     expect(document.head.innerHTML).not.toContain(NAME);
     expect(JSON.stringify(share.mock.calls)).not.toContain(NAME);
     expect(client.getQueryData(["datalake-material", "ag/1"])).toEqual(closed);
+  });
+
+  it("keeps a staff member's version out of the head when the API marks nothing", async () => {
+    getMaterialSignedIn.mockResolvedValue({ ...full, description: { en: `About ${NAME}` } });
+    const client = open(BASE);
+    expect(await screen.findByRole("heading", { level: 1, name: `Charge sheet, ${NAME}` })).toBeTruthy();
+    await waitFor(() => expect(document.title).toContain("Private document"));
+    expect(document.head.innerHTML).not.toContain(NAME);
+    expect(JSON.stringify(share.mock.calls)).not.toContain(NAME);
+    expect(client.getQueryData(["datalake-material", "ag/1"])).toEqual(BASE);
   });
 
   it("does not ask a signed-in reader without the role to sign in again", async () => {
