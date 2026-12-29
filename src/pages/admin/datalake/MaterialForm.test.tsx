@@ -171,6 +171,57 @@ beforeEach(() => {
   uploadMock.mockReset();
   replaceMock.mockReset();
   getMock.mockReset();
+  getMock.mockRejectedValue({ response: { status: 404 } });
+});
+
+describe("MaterialForm — who may see a new material", () => {
+  const PUBLISHER = "https://ciaa.gov.np/press/42";
+  const pickPublic = () => fireEvent.click(screen.getByLabelText(/already public/i));
+  const saveButton = () =>
+    screen.getByRole("button", { name: /save material/i }) as HTMLButtonElement;
+
+  it("creates it closed by default", async () => {
+    createMock.mockResolvedValue({ "@id": IRI });
+    const { container } = render(<MaterialForm />);
+    fillRequired(container);
+    save();
+    await waitFor(() =>
+      expect(createMock).toHaveBeenCalledWith(expect.anything(), "document", "CASE_GATED"),
+    );
+  });
+
+  it("creates it public only with the publisher's address, which it stores", async () => {
+    createMock.mockResolvedValue({ "@id": IRI });
+    const { container } = render(<MaterialForm />);
+    fillRequired(container);
+    pickPublic();
+    expect(saveButton().disabled).toBe(true);
+    const address = screen.getByLabelText(/web address/i);
+    for (const bad of ["press/42", "https://s3.jawafdehi.org/a.pdf"]) {
+      fireEvent.change(address, { target: { value: bad } });
+      expect(saveButton().disabled).toBe(true);
+    }
+    fireEvent.change(address, { target: { value: PUBLISHER } });
+    save();
+    await waitFor(() => expect(createMock).toHaveBeenCalled());
+    const [doc, , policy] = createMock.mock.calls[0];
+    expect(policy).toBe("PUBLIC");
+    expect(doc.associatedMedia).toEqual([
+      { "@type": "MediaObject", contentUrl: PUBLISHER, "jawafdehi:linkRole": "SOURCE_PAGE" },
+    ]);
+  });
+
+  it.each([
+    ["already exists", () => getMock.mockResolvedValue({ "@id": IRI }), /already exists/i],
+    ["can't be checked", () => getMock.mockRejectedValue(new Error("down")), /failed to save/i],
+  ])("does not save when the material %s", async (_name, arrange, message) => {
+    arrange();
+    const { container } = render(<MaterialForm />);
+    fillRequired(container);
+    save();
+    await waitFor(() => expect(screen.getByText(message)).toBeTruthy());
+    expect(createMock).not.toHaveBeenCalled();
+  });
 });
 
 describe("MaterialForm — create page file upload", () => {

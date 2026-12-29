@@ -36,6 +36,16 @@ export function parseMaterialIri(
   return { source: path.slice(0, lastSlash), ident: path.slice(lastSlash + 1) };
 }
 
+// A web address on someone else's site: where a public document was published.
+export function isPublisherUrl(value: string): boolean {
+  try {
+    const { protocol, hostname } = new URL(value.trim());
+    return /^https?:$/.test(protocol) && !`.${hostname}`.endsWith(".jawafdehi.org");
+  } catch {
+    return false;
+  }
+}
+
 // Material_type tokens (Material.material_type values; see jsonld.py
 // MaterialType). These pick the schema.org @type the backend derives — the
 // create form sends material_type, not the raw @type.
