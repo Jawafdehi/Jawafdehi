@@ -97,7 +97,8 @@ VISITOR_DOCUMENTS_SIGNED_IN = "20"
 VISITOR_DOCUMENTS_ADDRESS = "100"
 # Page types that ask for the check (or sign-in) from the first page: any of
 # case, entity, material, courtcase, series, document. "" = only at the limit.
-VISITOR_CHECK_FIRST = "courtcase,entity,material,series"
+# "document" is original files; a test requires it here.
+VISITOR_CHECK_FIRST = "courtcase,entity,material,series,document"
 # Network numbers (ASN) that get the check before the first page of EVERY type,
 # cases included, separated by commas. For data centres, never for a phone network.
 VISITOR_CHECK_NETWORKS = "45102"

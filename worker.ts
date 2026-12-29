@@ -402,7 +402,8 @@ async function handleDocumentPreview(request: Request): Promise<Response> {
   headers.set('X-Content-Type-Options', 'nosniff');
   headers.set('Content-Security-Policy', "default-src 'none'; sandbox");
   headers.set('Access-Control-Allow-Origin', '*');
-  headers.set('Cache-Control', upstream.ok ? 'public, max-age=3600' : 'no-store');
+  // Not kept anywhere: each opening is asked for, and answered, on its own.
+  headers.set('Cache-Control', 'private, no-store');
   // This route serves ORIGINAL source files (court orders, charge sheets, scans)
   // under jawafdehi.org, the one host the zone-wide Cloudflare noindex rule
   // exempts. Originals can carry private data that only our redacted
@@ -1615,7 +1616,12 @@ const site = {
     }
 
     if (endpoint === HUMAN_CHECK_PATH) {
-      return handleHumanCheck(request, env, (pathname) => edgeKindForRoute(matchRoute(pathname)?.path) ?? null);
+      return handleHumanCheck(request, env, (pathname) =>
+        // The viewer leads to a file, and the file's own address is one.
+        ['/document-viewer', '/document-preview'].includes(normalizePath(pathname))
+          ? 'document'
+          : (edgeKindForRoute(matchRoute(pathname)?.path) ?? null),
+      );
     }
     if (endpoint === SIGN_IN_PATH) {
       return handleSignIn(request, env);
@@ -1628,9 +1634,22 @@ const site = {
     if (endpoint === '/document-preview') {
       // First of all: no counting and no fetch while documents are closed.
       if (env.DOCUMENTS !== 'open') return documentsClosed();
+      // Files are sent on this one host only; every other host answers 404.
+      if (url.hostname !== 'jawafdehi.org') {
+        return new Response('Not Found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+      }
       // Only these two are counted.
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
+      }
+      // Back from a check by Cloudflare, if one stands here (getDocumentCheckUrl):
+      // open the document in the viewer.
+      if (url.searchParams.has('view')) {
+        url.searchParams.delete('view');
+        return new Response(null, {
+          status: 303,
+          headers: { Location: `/document-viewer?${url.searchParams}`, 'Cache-Control': 'no-store', 'X-Robots-Tag': ORIGINAL_DOCUMENT_ROBOTS },
+        });
       }
       return (await limitVisitor(request, env, 'document')) ?? handleDocumentPreview(request);
     }
