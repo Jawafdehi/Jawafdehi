@@ -464,12 +464,16 @@ function forViewer(res: Response, env: VisitorLimitsEnv, type: PageType, why: st
   return res;
 }
 
+/** Original files are closed. No X-Visitor-Limit: the viewer says that documents are closed. */
+export function documentsClosed(): Response {
+  const text = 'कागजातहरू अहिलेका लागि बन्द छन्।\nDocuments are closed for the moment.';
+  return new Response(text, { status: 403, headers: { ...NO_STORE, 'Content-Type': 'text/plain; charset=utf-8' } });
+}
+
 /** Count this page view. Returns the page to send instead, or null to serve it. */
 export async function limitVisitor(request: Request, env: VisitorLimitsEnv, type: PageType): Promise<Response | null> {
   if (type === 'document' && !(isOn(env) && siteKey(env))) {
-    // Nobody could be counted. No X-Visitor-Limit: the viewer says that documents are closed.
-    const text = 'कागजातहरू अहिलेका लागि बन्द छन्।\nDocuments are closed for the moment.';
-    return new Response(text, { status: 403, headers: { ...NO_STORE, 'Content-Type': 'text/plain; charset=utf-8' } });
+    return documentsClosed(); // Nobody could be counted.
   }
   if (!isOn(env)) return null;
   if (request.method !== 'GET' && request.method !== 'HEAD') return null;

@@ -90,6 +90,7 @@ import {
   DOCUMENTS_LEFT_PATH,
   finishVisit,
   handleDocumentsLeft,
+  documentsClosed,
   limitVisitor,
   type VisitorLimitsEnv,
 } from './worker/visitor-limits';
@@ -101,6 +102,8 @@ interface Env extends VisitorLimitsEnv {
   // Edge SSR (see EdgePages below). Plain vars from wrangler.toml unless noted.
   /** "off" turns edge rendering off; pages then get the meta-injection shell. */
   EDGE_SSR?: string;
+  /** "open" sends original files. Anything else, or nothing, keeps them closed. */
+  DOCUMENTS?: string;
   /** Per API call made while rendering. Default 4000. */
   EDGE_SSR_API_TIMEOUT_MS?: string;
   /** For the whole render (a court case makes several calls). Default 8000. */
@@ -1623,6 +1626,8 @@ const site = {
 
     // Original files: a number a day for each visitor.
     if (endpoint === '/document-preview') {
+      // First of all: no counting and no fetch while documents are closed.
+      if (env.DOCUMENTS !== 'open') return documentsClosed();
       // Only these two are counted.
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
