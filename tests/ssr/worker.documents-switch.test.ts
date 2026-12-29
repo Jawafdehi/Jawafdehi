@@ -7,8 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import worker from '../../worker';
 
 const FILE = 'https://s3.jawafdehi.org/1.pdf';
-const QUERY = `?url=${encodeURIComponent(FILE)}`;
-const upstream = vi.fn(async (_url: string | Request) => new Response('%PDF'));
+const QUERY = '?material=laws%2F1';
+const upstream = vi.fn(async (url: string | Request) =>
+  String(url).endsWith('/internal/open-file/') ? Response.json({ url: FILE }) : new Response('%PDF'),
+);
 const counter = vi.fn(() => {
   const within = async () => ({ over: null, retryAfter: 0, fresh: true, left: 4 });
   return { hit: within, open: within, giveBack: async () => {} };
@@ -17,6 +19,7 @@ const counter = vi.fn(() => {
 function ask(documents: string | undefined, address = `/document-preview${QUERY}`, method = 'GET') {
   const env = {
     DOCUMENTS: documents,
+    EDGE_SSR_API_SECRET: 'edge',
     VISITOR_LIMITS: 'on',
     TURNSTILE_SITE_KEY: 'test-site-key',
     TURNSTILE_SECRET_KEY: 'test-secret',

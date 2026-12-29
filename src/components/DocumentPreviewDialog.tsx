@@ -33,6 +33,8 @@ export type PreviewDocument = {
   title: string;
   type: "markdown" | "pdf";
   url: string;
+  /** The record whose redacted PDF this is (`<source>/<id>`): it is loaded by record, not by address. */
+  material?: string;
   /** The publisher's own copy or page, offered when our file can't be opened. */
   sourceUrl?: string;
 };
@@ -92,8 +94,8 @@ export function DocumentPreviewViewer({
   const jumpedToInitialPageRef = useRef(false);
 
   const isMarkdown = document.type === "markdown";
-  const previewUrl = useMemo(() => getDocumentProxyUrl(document.url), [document.url]);
-  const downloadUrl = useMemo(() => getDocumentProxyUrl(document.url, true), [document.url]);
+  const previewUrl = useMemo(() => getDocumentProxyUrl(document.url, false, document.material), [document.url, document.material]);
+  const downloadUrl = useMemo(() => getDocumentProxyUrl(document.url, true, document.material), [document.url, document.material]);
   const viewerUrl = useMemo(() => getDocumentViewerUrl(document), [document]);
   const renderedPageWidth = Math.round(previewWidth * zoom);
 
@@ -148,7 +150,7 @@ export function DocumentPreviewViewer({
     setPageSizes({});
     setZoom(1);
     jumpedToInitialPageRef.current = false;
-  }, [document.url]);
+  }, [previewUrl]);
 
   useEffect(() => {
     const node = previewContainerRef.current;

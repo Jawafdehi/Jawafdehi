@@ -13,11 +13,18 @@ import { signPass } from '../../worker/visitor-limits';
 const ORIGINAL = 'https://ngm-store.jawafdehi.org/uploads/ciaa/press-releases/files/1235.pdf';
 const VISITOR = { 'CF-Connecting-IP': '192.0.2.10' };
 
+/** The API names the record's file; every other request goes to `rest`. */
+function stubFetch(rest: (url: string, init: RequestInit) => Promise<Response>, file = ORIGINAL) {
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) =>
+    url.endsWith('/internal/open-file/') ? Response.json({ url: file }) : rest(url, init)));
+}
+
 /** Files are served only to a visitor who is counted (worker/visitor-limits.ts). */
 function makeEnv() {
   const within = async () => ({ over: null, retryAfter: 0, fresh: true, left: 4 });
   return {
     DOCUMENTS: 'open',
+    EDGE_SSR_API_SECRET: 'edge',
     VISITOR_LIMITS: 'on',
     TURNSTILE_SITE_KEY: 'test-site-key',
     TURNSTILE_SECRET_KEY: 'test-secret',
@@ -43,14 +50,11 @@ function makeEnv() {
 
 beforeEach(() => {
   vi.stubGlobal('caches', { default: { match: async () => undefined, put: async () => undefined } });
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => new Response('%PDF-1.7', {
-      status: 200,
-      // The bucket's own header, which the proxy must not depend on.
-      headers: { 'content-type': 'application/pdf', 'x-robots-tag': 'noindex' },
-    })),
-  );
+  stubFetch(async () => new Response('%PDF-1.7', {
+    status: 200,
+    // The bucket's own header, which the proxy must not depend on.
+    headers: { 'content-type': 'application/pdf', 'x-robots-tag': 'noindex' },
+  }));
 });
 
 afterEach(() => {
@@ -60,7 +64,7 @@ afterEach(() => {
 describe('/document-preview', () => {
   it.each(['', '&download=1'])('marks an original document noindex, nofollow, noarchive (%s)', async (extra) => {
     const res = await worker.fetch(
-      new Request(`https://jawafdehi.org/document-preview?url=${encodeURIComponent(ORIGINAL)}${extra}`, { headers: VISITOR }),
+      new Request(`https://jawafdehi.org/document-preview?material=laws%2F1${extra}`, { headers: VISITOR }),
       makeEnv(),
     );
 
@@ -70,14 +74,14 @@ describe('/document-preview', () => {
   });
 
   it('keeps no copy of a document in the browser', async () => {
-    const res = await worker.fetch(new Request(`https://jawafdehi.org/document-preview?url=${encodeURIComponent(ORIGINAL)}`, { headers: VISITOR }), makeEnv());
+    const res = await worker.fetch(new Request(`https://jawafdehi.org/document-preview?material=laws%2F1`, { headers: VISITOR }), makeEnv());
     expect(res.headers.get('Cache-Control')).toBe('private, no-store');
   });
 
   it.each(['jawafdehi.org.np', 'www.jawafdehi.org.np', 'jawafdehi.example.workers.dev', 'jawafdehi.org.example.com'])(
     'answers on jawafdehi.org only (%s)',
     async (host) => {
-      for (const query of [`url=${encodeURIComponent(ORIGINAL)}`, `view=1&type=pdf&url=${encodeURIComponent(ORIGINAL)}`]) {
+      for (const query of ['material=laws%2F1', 'view=1&type=pdf&material=laws%2F1']) {
         for (const path of ['/document-preview', '/document-preview/']) {
           const res = await worker.fetch(new Request(`https://${host}${path}?${query}`, { headers: VISITOR }), makeEnv());
           expect([res.status, res.headers.get('Cache-Control'), res.headers.get('Location')]).toEqual([404, 'no-store', null]);
@@ -89,39 +93,70 @@ describe('/document-preview', () => {
 
   it('opens the viewer on the same document after the human check', async () => {
     const res = await worker.fetch(
-      new Request(`https://jawafdehi.org/document-preview?${new URLSearchParams({ view: '1', title: 'क & ख', type: 'pdf', url: ORIGINAL })}`),
+      new Request(`https://jawafdehi.org/document-preview?${new URLSearchParams({ view: '1', title: 'क & ख', type: 'pdf', material: 'laws/1' })}`),
       makeEnv(),
     );
     expect(res.status).toBe(303);
     const to = new URL(res.headers.get('Location')!, 'https://jawafdehi.org');
     expect(to.origin + to.pathname).toBe('https://jawafdehi.org/document-viewer');
-    expect(Object.fromEntries(to.searchParams)).toEqual({ title: 'क & ख', type: 'pdf', url: ORIGINAL });
+    expect(Object.fromEntries(to.searchParams)).toEqual({ title: 'क & ख', type: 'pdf', material: 'laws/1' });
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  // The site decides what to preview from the same host set the proxy uses
-  // (src/utils/document-preview-url.ts), so pin the proxy's side of it.
-  it.each([
-    'https://s3.jawafdehi.org/case_uploads/report.pdf',
-    ORIGINAL,
-  ])('proxies a file on our own bucket (%s)', async (target) => {
-    const res = await worker.fetch(
-      new Request(`https://jawafdehi.org/document-preview?url=${encodeURIComponent(target)}`, { headers: VISITOR }),
-      makeEnv(),
-    );
-    expect(res.status).toBe(200);
+  it('asks the API by record, and sends the file it names', async () => {
+    const res = await worker.fetch(new Request('https://jawafdehi.org/document-preview?material=laws%2F1', { headers: VISITOR }), makeEnv());
+    expect(await res.text()).toBe('%PDF-1.7');
+    const [[asked, init], [file]] = vi.mocked(fetch).mock.calls;
+    expect([asked, init!.method, init!.body]).toEqual(['https://api.jawafdehi.org/api/internal/open-file/', 'POST', '{"material":"laws/1"}']);
+    expect(init!.headers).toEqual({ 'Content-Type': 'application/json', 'X-Jawafdehi-Edge-Secret': 'edge' });
+    expect(file).toBe(ORIGINAL);
   });
 
-  it.each([
-    'https://giwmscdnone.gov.np/media/pdf_upload/report.pdf',
-    'http://s3.jawafdehi.org/case_uploads/report.pdf',
-  ])('refuses any other host (%s)', async (target) => {
+  it.each([`url=${encodeURIComponent(ORIGINAL)}`, `url=${encodeURIComponent(ORIGINAL)}&download=1`, 'material=', ''])(
+    'opens nothing by address, and asks nobody (%s)',
+    async (query) => {
+      const res = await worker.fetch(new Request(`https://jawafdehi.org/document-preview?${query}`, { headers: VISITOR }), makeEnv());
+      expect(res.status).toBe(403);
+      expect(await res.text()).toContain('Documents are closed for the moment.');
+      expect(fetch).not.toHaveBeenCalled();
+    },
+  );
+
+  it('takes the file from the API alone when an address is given too', async () => {
+    const other = encodeURIComponent('https://s3.jawafdehi.org/other.pdf');
+    await worker.fetch(new Request(`https://jawafdehi.org/document-preview?material=laws%2F1&url=${other}`, { headers: VISITOR }), makeEnv());
+    expect(vi.mocked(fetch).mock.calls[1][0]).toBe(ORIGINAL);
+  });
+
+  const yes = (url: unknown, status = 200) => async () => Response.json({ url }, { status });
+  it.each<[string, () => Promise<Response>, string?]>([
+    ['a no', async () => new Response(null, { status: 404 })],
+    ['an error', yes(ORIGINAL, 500)],
+    ['a server that is starting', yes(ORIGINAL, 503)],
+    ['a 2xx that is not a 200', yes(ORIGINAL, 202)],
+    ['no answer', async () => { throw new Error('timed out'); }],
+    ['no JSON', async () => new Response('<html>')],
+    ['no address', yes(undefined)],
+    ['another host', yes('https://evil.example/1.pdf')],
+    ['the private host', yes('https://private-originals.jawafdehi.org/case_uploads/1.pdf')],
+    ['no https', yes('http://s3.jawafdehi.org/1.pdf')],
+    ['no shared secret', yes(ORIGINAL), ''],
+  ])('is closed on %s from the API: no file, no record of an opening', async (_, api, secret = 'edge') => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const stub = vi.fn((_url: string) => api());
+    vi.stubGlobal('fetch', stub);
+    const waitUntil = vi.fn();
     const res = await worker.fetch(
-      new Request(`https://jawafdehi.org/document-preview?url=${encodeURIComponent(target)}`, { headers: VISITOR }),
-      makeEnv(),
+      new Request('https://jawafdehi.org/document-preview?material=laws%2F1', { headers: VISITOR }),
+      { ...makeEnv(), EDGE_SSR_API_SECRET: secret },
+      { waitUntil },
     );
-    expect(res.status).toBe(403);
-    expect(await res.text()).not.toContain('Documents are closed');
+    expect([res.status, res.headers.get('X-Visitor-Limit'), res.headers.get('Cache-Control')]).toEqual([403, null, 'no-store']);
+    expect(await res.text()).toContain('Documents are closed for the moment.');
+    expect(stub.mock.calls.every(([url]) => url.endsWith('/internal/open-file/'))).toBe(true);
+    expect(waitUntil).not.toHaveBeenCalled();
+    expect(log.mock.calls.join(' ')).not.toMatch(/laws|1235|edge/);
+    log.mockRestore();
   });
 });
 
@@ -130,14 +165,14 @@ describe('the record of an opened document', () => {
 
   async function openFile({ method = 'GET', status = 200, api = async () => new Response(null, { status: 204 }), secret = 's3cret', cookie = '' } = {}) {
     const calls: [string, RequestInit][] = [];
-    vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
+    stubFetch(async (url, init) => {
       if (!url.includes('/internal/document-opened/')) return new Response('%PDF', { status, headers: { 'content-type': 'application/pdf', 'content-length': '4' } });
       calls.push([url, init]);
       return api();
-    }));
+    });
     const waiting: Promise<unknown>[] = [];
     const res = await worker.fetch(
-      new Request(`https://jawafdehi.org/document-preview?url=${encodeURIComponent(ORIGINAL)}`, { method, headers: cookie ? { ...READER, Cookie: cookie } : READER }),
+      new Request(`https://jawafdehi.org/document-preview?material=laws%2F1`, { method, headers: cookie ? { ...READER, Cookie: cookie } : READER }),
       { ...makeEnv(), EDGE_SSR_API_SECRET: secret },
       { waitUntil: (p: Promise<unknown>) => void waiting.push(p) },
     );
@@ -201,21 +236,21 @@ describe('the record of an opened document', () => {
     };
     const env = { ...makeEnv(), EDGE_SSR_API_SECRET: 's3cret', VISITOR_COUNTER: { idFromName: (name: string) => name, get: () => ({ hit: answer, open: answer, giveBack: async () => {} }) } };
     const waitUntil = vi.fn();
-    const res = await worker.fetch(new Request(`${site}/document-preview?url=${encodeURIComponent(ORIGINAL)}${extra}`, { headers: READER }), env as never, { waitUntil });
+    const res = await worker.fetch(new Request(`${site}/document-preview?material=laws%2F1${extra}`, { headers: READER }), env as never, { waitUntil });
     expect([res.status, waitUntil.mock.calls.length, vi.mocked(fetch).mock.calls.length]).toEqual([status, 0, 0]);
     vi.restoreAllMocks();
   });
 
   it('sends the whole file while the record is still on its way, and leaves out the query', async () => {
     let body = '';
-    vi.stubGlobal('fetch', vi.fn((url: string, init: RequestInit) => {
+    stubFetch((url, init) => {
       if (!url.includes('/internal/document-opened/')) return Promise.resolve(new Response('%PDF'));
       body = String(init.body);
       return new Promise(() => {}); // the API never answers
-    }));
+    }, `${ORIGINAL}?signature=x#page=2`);
     const waitUntil = vi.fn();
     const res = await worker.fetch(
-      new Request(`https://jawafdehi.org/document-preview?url=${encodeURIComponent(`${ORIGINAL}?signature=x#page=2`)}`, { headers: READER }),
+      new Request(`https://jawafdehi.org/document-preview?material=laws%2F1`, { headers: READER }),
       { ...makeEnv(), EDGE_SSR_API_SECRET: 's3cret' },
       { waitUntil },
     );
@@ -227,7 +262,6 @@ describe('the record of an opened document', () => {
   it.each([
     { api: async () => new Response(null, { status: 503 }) },
     { api: async () => { throw new Error('down'); } },
-    { secret: '' },
   ])('still sends the file when it cannot be recorded, and says so without details', async (how) => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { res } = await openFile(how as Parameters<typeof openFile>[0]);
@@ -241,14 +275,14 @@ describe('the record of an opened document', () => {
 
 describe('the type a document is sent with', () => {
   async function open(name: string, stored: string | null, { status = 200, extra = '' } = {}) {
-    vi.stubGlobal('fetch', vi.fn(async () => {
+    stubFetch(async () => {
       const res = new Response('<script>1</script>', { status });
       res.headers.delete('content-type');
       if (stored) res.headers.set('content-type', stored);
       return res;
-    }));
+    }, `https://s3.jawafdehi.org/x/${name}`);
     return worker.fetch(
-      new Request(`https://jawafdehi.org/document-preview?url=${encodeURIComponent(`https://s3.jawafdehi.org/x/${name}`)}${extra}`, { headers: VISITOR }),
+      new Request(`https://jawafdehi.org/document-preview?material=laws%2F1${extra}`, { headers: VISITOR }),
       makeEnv(),
     );
   }

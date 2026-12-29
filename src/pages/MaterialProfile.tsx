@@ -575,6 +575,7 @@ export default function MaterialProfile() {
                               title: displayName,
                               type: link.previewType!,
                               url: link.href,
+                              material: link.material,
                               sourceUrl: publisherUrl(data.url, ...links.map((l) => l.href)),
                             })
                           }
@@ -661,7 +662,7 @@ export default function MaterialProfile() {
                     ) : null}
                   </div>
 
-                  {links.some((link) => isOurDocument(link.href)) ? <DocumentsLeftNote /> : null}
+                  {links.some((link) => link.material) ? <DocumentsLeftNote /> : null}
 
                   {withheldPendingRedaction ? (
                     <p

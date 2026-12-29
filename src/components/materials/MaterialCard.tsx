@@ -152,7 +152,7 @@ export function MaterialCard({
             className={link.isExternal ? ICON_ACTION_BUTTON_CLASS : ACTION_BUTTON_CLASS}
           >
             <a
-              href={getDocumentLinkUrl(link.href)}
+              href={getDocumentLinkUrl(link.href, link.material)}
               target="_blank"
               rel={ORIGINAL_DOCUMENT_REL}
               aria-label={

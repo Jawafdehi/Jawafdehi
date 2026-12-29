@@ -2,6 +2,7 @@ type DocumentPreviewUrlInput = {
   title: string;
   type: "markdown" | "pdf";
   url: string;
+  material?: string;
 };
 
 /**
@@ -38,7 +39,9 @@ export function canPreviewDocument(url: string): boolean {
   }
 }
 
-export function getDocumentProxyUrl(url: string, download = false): string {
+/** `material`: the record (`<source>/<id>`) whose redacted PDF this is. Our own files open only that way. */
+export function getDocumentProxyUrl(url: string, download = false, material?: string): string {
+  if (material) return `/document-preview?${new URLSearchParams({ material, ...(download && { download: "1" }) })}`;
   // Relative URLs are same-origin already. A host the proxy refuses would only
   // turn into a 403, so the viewer's open/download links go to the original.
   if (!isAbsoluteHttpUrl(url) || !canPreviewDocument(url)) return url;
@@ -63,7 +66,8 @@ export function isOurDocument(url: string): boolean {
  * host itself can only answer with a bare error page. Anything else is linked
  * to directly.
  */
-export function getDocumentLinkUrl(url: string): string {
+export function getDocumentLinkUrl(url: string, material?: string): string {
+  if (material) return `/document-viewer?${new URLSearchParams({ type: "file", material })}`;
   return isOurDocument(url) ? `/document-viewer?${new URLSearchParams({ type: "file", url })}` : url;
 }
 
@@ -122,15 +126,15 @@ export function refusalOf(response: Response): Refusal | null {
  * request that gets through by opening this document in the viewer.
  */
 export function getDocumentCheckUrl(document: DocumentPreviewUrlInput): string {
-  const { title, type, url } = document;
-  return `/document-preview?${new URLSearchParams({ view: "1", title, type, url })}`;
+  const { title, type, url, material } = document;
+  return `/document-preview?${new URLSearchParams({ view: "1", title, type, ...(material ? { material } : { url }) })}`;
 }
 
 export function getDocumentViewerUrl(document: DocumentPreviewUrlInput): string {
   const params = new URLSearchParams({
     title: document.title,
     type: document.type,
-    url: document.url,
+    ...(document.material ? { material: document.material } : { url: document.url }),
   });
 
   return `/document-viewer?${params.toString()}`;

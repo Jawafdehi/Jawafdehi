@@ -160,3 +160,18 @@ describe("documents withheld pending redaction (JAW-167)", () => {
     ).toBe(false);
   });
 });
+
+describe("the record a file is opened by", () => {
+  const linkOf = (contentUrl: string, role: string) =>
+    getMaterialSourceLinks({
+      "@id": "https://jawafdehi.org/material/laws/1",
+      associatedMedia: [{ contentUrl, "jawafdehi:linkRole": role }],
+    } as unknown as Parameters<typeof getMaterialSourceLinks>[0])[0]?.material;
+
+  it("is set on our redacted PDF only", () => {
+    expect(linkOf("https://s3.jawafdehi.org/a.pdf", "REDACTED_PDF")).toBe("laws/1");
+    expect(linkOf("https://s3.jawafdehi.org/a.md", "REDACTED_MARKDOWN")).toBeUndefined();
+    expect(linkOf("https://s3.jawafdehi.org/a.pdf", "RAW")).toBeUndefined();
+    expect(linkOf("https://publisher.example/a.pdf", "REDACTED_PDF")).toBeUndefined();
+  });
+});

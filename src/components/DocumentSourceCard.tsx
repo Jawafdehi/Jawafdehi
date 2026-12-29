@@ -14,7 +14,7 @@ import { ORIGINAL_DOCUMENT_REL } from "@/lib/original-document";
 import { cn } from "@/lib/utils";
 import { youtubeEmbedUrl, youtubePosterUrl } from "@/lib/youtube-embed";
 import { materialTail } from "@/services/datalake-api";
-import { canPreviewDocument, getDocumentLinkUrl, publisherUrl } from "@/utils/document-preview-url";
+import { canPreviewDocument, getDocumentLinkUrl, isOurDocument, publisherUrl } from "@/utils/document-preview-url";
 
 interface DocumentSourceCardProps {
   row: EvidenceRow;
@@ -50,6 +50,12 @@ const previewTypeOf = (action: EvidenceAction): PreviewDocument["type"] | undefi
   if (action.kind === "text") return "markdown";
   return undefined;
 };
+
+/** Our redacted PDF opens by its record. */
+const materialOf = (row: DocumentSourceCardProps["row"], action: EvidenceAction) =>
+  action.kind === "pdf" && action.redacted && row.materialIri && isOurDocument(action.href)
+    ? materialTail(row.materialIri)
+    : undefined;
 
 function OriginChip({ origin }: Readonly<{ origin: EvidenceOrigin }>) {
   const { t, i18n } = useTranslation();
@@ -234,7 +240,7 @@ export function DocumentSourceCard({ row, showGroup = false, onPreview }: Readon
                   className={className}
                   title={hint}
                   aria-label={t("documentPreview.previewAria", { title: `${label}: ${title}` })}
-                  onClick={() => onPreview({ title, type: previewType, url: action.href, sourceUrl })}
+                  onClick={() => onPreview({ title, type: previewType, url: action.href, material: materialOf(row, action), sourceUrl })}
                 >
                   <Icon className="h-4 w-4" aria-hidden="true" />
                   {label}
@@ -244,7 +250,7 @@ export function DocumentSourceCard({ row, showGroup = false, onPreview }: Readon
             return (
               <a
                 key={action.href}
-                href={getDocumentLinkUrl(action.href)}
+                href={getDocumentLinkUrl(action.href, materialOf(row, action))}
                 target="_blank"
                 rel={ORIGINAL_DOCUMENT_REL}
                 className={className}
