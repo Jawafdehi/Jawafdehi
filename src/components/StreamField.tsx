@@ -226,6 +226,8 @@ export const StreamField = ({ blocks }: { blocks: StreamBlock[] }) => {
             return (
               <div
                 key={block.id}
+                // A long bare link would make the page wider than a phone.
+                className="[overflow-wrap:anywhere]"
                 dangerouslySetInnerHTML={{ __html: sanitize(String(block.value)) }}
               />
             );
