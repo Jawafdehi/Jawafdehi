@@ -209,6 +209,15 @@ describe("a person the appeal court acquitted", () => {
     expect(forum({ ...clearedBelow, notes }, decided, "REVERSED")).toBe("Special Court");
   });
 
+  it("is not read from a sentence where the first court did the acquitting", () => {
+    for (const notes of [
+      "सर्वोच्च अदालतमा पुनरावेदन परेको यस मुद्दामा विशेष अदालतले सफाइ दियो।",
+      "सर्वोच्च अदालतले सदर गरेको फैसलामा विशेष अदालतले सफाइ दियो।",
+    ]) {
+      expect(forum({ ...clearedBelow, notes }, decided, "REVERSED")).toBe("Special Court");
+    }
+  });
+
   it("never names the first court for a remand", () => {
     expect(forum({ ...cleared, outcome: "remanded" }, decided, null)).toBeNull();
   });

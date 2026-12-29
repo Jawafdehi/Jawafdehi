@@ -111,9 +111,10 @@ export function accusedAppeal(
 }
 
 // The appeal court is the subject of the sentence that says it acquitted them.
-// "।" ends a Nepali sentence, so a first-court acquittal in the same note does
-// not match.
-const ACQUITTED_BY_SUPREME_COURT = /सर्वोच्च अदालत[^।]*सफा[इई] दियो/;
+// "।" ends a Nepali sentence, and "अदालतले" marks a court as the one acting, so
+// neither a first-court acquittal elsewhere in the note nor one later in the
+// same sentence matches.
+const ACQUITTED_BY_SUPREME_COURT = /सर्वोच्च अदालतले(?:(?!अदालतले)[^।])*सफा[इई] दियो/;
 
 // Every result that changed something, including the one RESULT_BY_VERDICT has
 // no label for.
