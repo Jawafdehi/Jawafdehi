@@ -4,7 +4,6 @@ import {
   NavLink,
   Outlet,
   useLocation,
-  useNavigate,
 } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useCaseworkAuth } from "@/context/CaseworkAuthContext";
@@ -190,13 +189,18 @@ function Sidebar({
   );
 }
 
+// A full page load: the Worker answers /sign-in, not the router.
+function LeaveTo({ href }: { href: string }) {
+  useEffect(() => window.location.replace(href), [href]);
+  return null;
+}
+
 // Shell wrapper. Used directly by AdminLayout (route element) — the page body
 // renders through <Outlet/>.
 function AdminShell({ children }: { children: ReactNode }) {
-  const { user, loading, logout, isAdmin } = useCaseworkAuth();
+  const { user, loading, logout, isAdmin, devAuthEnabled } = useCaseworkAuth();
   const { t } = useTranslation();
   const location = useLocation();
-  const navigate = useNavigate();
   // Mobile nav drawer. Closes on any route change so following a link inside it
   // returns to the page (belt-and-braces with the per-link onNavigate).
   const [navOpen, setNavOpen] = useState(false);
@@ -212,10 +216,13 @@ function AdminShell({ children }: { children: ReactNode }) {
     );
   }
 
-  // Auth guard.
+  // Auth guard. The one sign-in page is the Worker's /sign-in; dev login has its own form.
   if (!user) {
-    return (
-      <Navigate to="/admin/login" replace state={{ from: location.pathname }} />
+    const from = location.pathname + location.search + location.hash;
+    return devAuthEnabled ? (
+      <Navigate to="/admin/login" replace state={{ from }} />
+    ) : (
+      <LeaveTo href={`/sign-in?next=${encodeURIComponent(from)}`} />
     );
   }
 
@@ -234,10 +241,7 @@ function AdminShell({ children }: { children: ReactNode }) {
           </p>
           <Button
             variant="outline"
-            onClick={() => {
-              logout();
-              navigate("/admin/login");
-            }}
+            onClick={logout}
           >
             <LogOut className="mr-1 h-4 w-4" /> {t("admin.common.signOut")}
           </Button>
@@ -278,10 +282,7 @@ function AdminShell({ children }: { children: ReactNode }) {
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => {
-                logout();
-                navigate("/admin/login");
-              }}
+              onClick={logout}
             >
               <LogOut className="mr-1 h-4 w-4" /> {t("admin.common.signOut")}
             </Button>
