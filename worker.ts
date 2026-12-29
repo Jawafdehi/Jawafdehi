@@ -92,6 +92,7 @@ import {
   handleDocumentsLeft,
   documentsClosed,
   limitVisitor,
+  readPass,
   type VisitorLimitsEnv,
 } from './worker/visitor-limits';
 
@@ -369,7 +370,40 @@ function inlineDocumentType(name: string): string | null {
   return null;
 }
 
-async function handleDocumentPreview(request: Request): Promise<Response> {
+const DOCUMENT_LOG_TIMEOUT_MS = 5000;
+
+/**
+ * Tells the API that a file was sent (its read_audit/documents.py). After the
+ * answer has started, so the reader never waits for it, and a failure costs the
+ * record, not the file. The log line here carries no details of the reader.
+ */
+async function reportDocumentOpened(request: Request, env: WorkerEnv, file: { url: string; download: boolean; bytes: number | null }) {
+  try {
+    const secret = env.EDGE_SSR_API_SECRET?.trim();
+    if (!secret) throw new Error('no secret configured');
+    // Null for a forged or expired pass, and on a first visit.
+    const passSecret = env.TURNSTILE_SECRET_KEY?.trim();
+    const pass = passSecret ? await readPass(passSecret, request.headers.get('Cookie'), Date.now()) : null;
+    const res = await fetch(`${JDS_API_BASE}/internal/document-opened/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Jawafdehi-Edge-Secret': secret },
+      body: JSON.stringify({
+        ...file,
+        client_ip: request.headers.get('CF-Connecting-IP'),
+        country: request.headers.get('CF-IPCountry') ?? '',
+        user_agent: (request.headers.get('User-Agent') ?? '').slice(0, 1000),
+        // Signed in: the account. Otherwise the random number, never both.
+        ...(pass?.level === 'member' ? { user_sub: pass.account } : pass ? { visitor: pass.id } : {}),
+      }),
+      signal: AbortSignal.timeout(DOCUMENT_LOG_TIMEOUT_MS),
+    });
+    if (!res.ok) throw new Error(`API answered ${res.status}`);
+  } catch (err) {
+    console.error('[document-log] not recorded:', String((err as Error)?.message ?? err));
+  }
+}
+
+async function handleDocumentPreview(request: Request, env: WorkerEnv, ctx?: WorkerContext): Promise<Response> {
   const url = new URL(request.url);
   const target = url.searchParams.get('url');
 
@@ -420,8 +454,17 @@ async function handleDocumentPreview(request: Request): Promise<Response> {
   const contentLength = upstream.headers.get('Content-Length');
   if (contentLength) headers.set('Content-Length', contentLength);
 
-  if (!inlineType || url.searchParams.get('download') === '1') {
-    headers.set('Content-Disposition', attachmentHeader(filename));
+  const download = !inlineType || url.searchParams.get('download') === '1';
+  if (download) headers.set('Content-Disposition', attachmentHeader(filename));
+
+  if (request.method === 'GET') {
+    const report = reportDocumentOpened(request, env, {
+      // Without the query: it is not recorded, and could hold a signature.
+      url: targetUrl.origin + targetUrl.pathname,
+      download,
+      bytes: contentLength ? Number(contentLength) : null,
+    });
+    ctx?.waitUntil?.(report);
   }
 
   return new Response(upstream.body, {
@@ -1651,7 +1694,7 @@ const site = {
           headers: { Location: `/document-viewer?${url.searchParams}`, 'Cache-Control': 'no-store', 'X-Robots-Tag': ORIGINAL_DOCUMENT_ROBOTS },
         });
       }
-      return (await limitVisitor(request, env, 'document')) ?? handleDocumentPreview(request);
+      return (await limitVisitor(request, env, 'document')) ?? handleDocumentPreview(request, env, ctx);
     }
     if (endpoint === DOCUMENTS_LEFT_PATH) {
       return handleDocumentsLeft(request, env);

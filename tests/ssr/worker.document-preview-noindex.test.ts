@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 
 import worker from '../../worker';
+import { signPass } from '../../worker/visitor-limits';
 
 // /document-preview proxies ORIGINAL source files (court orders, charge sheets,
 // scans) from the buckets and serves them under jawafdehi.org, the one host the
@@ -21,6 +22,13 @@ function makeEnv() {
     TURNSTILE_SITE_KEY: 'test-site-key',
     TURNSTILE_SECRET_KEY: 'test-secret',
     VISITOR_LIMIT_NO_COOKIE: '5/10/30',
+    VISITOR_LIMIT_NEW: '20/100/500',
+    VISITOR_LIMIT_NEW_ADDRESS: '20/100/500',
+    VISITOR_LIMIT_CHECKED: '20/100/500',
+    VISITOR_LIMIT_CHECKED_ADDRESS: '20/100/500',
+    VISITOR_LIMIT_WITHOUT_CHECK: '20/100/500',
+    VISITOR_LIMIT_SIGNED_IN: '20/100/500',
+    VISITOR_DOCUMENTS_SIGNED_IN: '20',
     VISITOR_DOCUMENTS: '5',
     VISITOR_DOCUMENTS_ADDRESS: '100',
     VISITOR_COUNTER: { idFromName: (name: string) => name, get: () => ({ hit: within, open: within, giveBack: async () => {} }) },
@@ -114,6 +122,120 @@ describe('/document-preview', () => {
     );
     expect(res.status).toBe(403);
     expect(await res.text()).not.toContain('Documents are closed');
+  });
+});
+
+describe('the record of an opened document', () => {
+  const READER = { 'CF-Connecting-IP': '203.0.113.9', 'CF-IPCountry': 'NP', 'User-Agent': 'Mozilla/5.0', Cookie: 'a=secret', Authorization: 'Bearer t' };
+
+  async function openFile({ method = 'GET', status = 200, api = async () => new Response(null, { status: 204 }), secret = 's3cret', cookie = '' } = {}) {
+    const calls: [string, RequestInit][] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
+      if (!url.includes('/internal/document-opened/')) return new Response('%PDF', { status, headers: { 'content-type': 'application/pdf', 'content-length': '4' } });
+      calls.push([url, init]);
+      return api();
+    }));
+    const waiting: Promise<unknown>[] = [];
+    const res = await worker.fetch(
+      new Request(`https://jawafdehi.org/document-preview?url=${encodeURIComponent(ORIGINAL)}`, { method, headers: cookie ? { ...READER, Cookie: cookie } : READER }),
+      { ...makeEnv(), EDGE_SSR_API_SECRET: secret },
+      { waitUntil: (p: Promise<unknown>) => void waiting.push(p) },
+    );
+    await Promise.all(waiting);
+    return { res, calls };
+  }
+
+  it('reports one file sent, without cookies or tokens', async () => {
+    const { calls } = await openFile();
+    expect(calls).toHaveLength(1);
+    const [url, init] = calls[0];
+    expect(url).toBe('https://api.jawafdehi.org/api/internal/document-opened/');
+    expect(init.headers).toEqual({ 'Content-Type': 'application/json', 'X-Jawafdehi-Edge-Secret': 's3cret' });
+    expect(JSON.parse(String(init.body))).toEqual({
+      url: ORIGINAL, download: false, bytes: 4, client_ip: '203.0.113.9', country: 'NP', user_agent: 'Mozilla/5.0',
+    });
+  });
+
+  it('names the random number of a reader who is not signed in, only from a pass we signed', async () => {
+    const id = 'ab'.repeat(16);
+    const visitorOf = async (cookie: string) => JSON.parse(String((await openFile({ cookie })).calls[0][1].body)).visitor;
+    const now = Date.now();
+    for (const level of ['new', 'checked', 'few'] as const) {
+      expect(await visitorOf(`other=1; ${await signPass('test-secret', { level, id }, now)}`)).toBe(id);
+    }
+    expect(await visitorOf(await signPass('another-secret', { level: 'checked', id }, now))).toBeUndefined();
+    expect(await visitorOf((await signPass('test-secret', { level: 'checked', id }, now)).replace('abab', 'cdcd'))).toBeUndefined();
+    expect(await visitorOf(await signPass('test-secret', { level: 'checked', id }, now - 2 * 86_400_000))).toBeUndefined();
+    // The first visit: the pass it is given now is not reported.
+    const first = await openFile();
+    expect(first.res.headers.get('Set-Cookie')).toContain('__Host-visitor-pass=new.');
+    expect(JSON.parse(String(first.calls[0][1].body))).not.toHaveProperty('visitor');
+  });
+
+  it('names the account of a signed-in reader, and not the number of the pass', async () => {
+    const member = { level: 'member', id: 'ab'.repeat(16), account: '312345678901234567' } as const;
+    const log = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { res, calls } = await openFile({ cookie: await signPass('test-secret', member, Date.now()) });
+    const sent = JSON.parse(String(calls[0][1].body));
+    expect(sent.user_sub).toBe(member.account);
+    expect(sent).not.toHaveProperty('visitor');
+    // The reader is told nothing about it.
+    expect(JSON.stringify([...res.headers]) + (await res.text()) + log.mock.calls.join()).not.toContain(member.account);
+    log.mockRestore();
+  });
+
+  it.each([{ method: 'HEAD' }, { status: 404 }])('reports nothing when no file was sent (%o)', async (how) => {
+    expect((await openFile(how)).calls).toHaveLength(0);
+  });
+
+  it.each([
+    ['another host', 'https://jawafdehi.org.np', {}, '', 404],
+    ['the way back from the check', 'https://jawafdehi.org', {}, '&view=1', 303],
+    ['a refused visitor', 'https://jawafdehi.org', { over: 'day', retryAfter: 60, fresh: false, left: 0 }, '', 429],
+    ['a broken counter', 'https://jawafdehi.org', null, '', 503],
+  ])('reports nothing for %s', async (_, site, verdict, extra, status) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const answer = async () => {
+      if (!verdict) throw new Error('down');
+      return { over: null, retryAfter: 0, fresh: true, left: 4, ...verdict };
+    };
+    const env = { ...makeEnv(), EDGE_SSR_API_SECRET: 's3cret', VISITOR_COUNTER: { idFromName: (name: string) => name, get: () => ({ hit: answer, open: answer, giveBack: async () => {} }) } };
+    const waitUntil = vi.fn();
+    const res = await worker.fetch(new Request(`${site}/document-preview?url=${encodeURIComponent(ORIGINAL)}${extra}`, { headers: READER }), env as never, { waitUntil });
+    expect([res.status, waitUntil.mock.calls.length, vi.mocked(fetch).mock.calls.length]).toEqual([status, 0, 0]);
+    vi.restoreAllMocks();
+  });
+
+  it('sends the whole file while the record is still on its way, and leaves out the query', async () => {
+    let body = '';
+    vi.stubGlobal('fetch', vi.fn((url: string, init: RequestInit) => {
+      if (!url.includes('/internal/document-opened/')) return Promise.resolve(new Response('%PDF'));
+      body = String(init.body);
+      return new Promise(() => {}); // the API never answers
+    }));
+    const waitUntil = vi.fn();
+    const res = await worker.fetch(
+      new Request(`https://jawafdehi.org/document-preview?url=${encodeURIComponent(`${ORIGINAL}?signature=x#page=2`)}`, { headers: READER }),
+      { ...makeEnv(), EDGE_SSR_API_SECRET: 's3cret' },
+      { waitUntil },
+    );
+    expect(await res.text()).toBe('%PDF');
+    expect(waitUntil).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(body).url).toBe(ORIGINAL);
+  });
+
+  it.each([
+    { api: async () => new Response(null, { status: 503 }) },
+    { api: async () => { throw new Error('down'); } },
+    { secret: '' },
+  ])('still sends the file when it cannot be recorded, and says so without details', async (how) => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { res } = await openFile(how as Parameters<typeof openFile>[0]);
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe('%PDF');
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(log.mock.calls.join(' ')).not.toMatch(/203\.0|1235\.pdf|s3cret/);
+    log.mockRestore();
   });
 });
 

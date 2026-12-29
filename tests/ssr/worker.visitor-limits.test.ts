@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Hippocratic-3.0
+import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -292,7 +293,7 @@ const accept = () => {
   vi.stubGlobal('fetch', siteverify);
   return siteverify;
 };
-const memberCookie = (id = 'c') => signPass(SECRET, { level: 'member', id: id.repeat(32) }, START);
+const memberCookie = (id = 'c') => signPass(SECRET, { level: 'member', id: id.repeat(32), account: `person-${id}` }, START);
 
 describe('counting by browser', () => {
   it('gives a first visit a cookie, once, and counts by it', async () => {
@@ -439,7 +440,7 @@ describe('original files', () => {
   it('asks for sign-in after the documents of a whole address, and leaves accounts alone', async () => {
     const { env } = makeEnv({ ...KEYS, VISITOR_DOCUMENTS_ADDRESS: '2' });
     const open = async (id: string, name: string, level: Pass['level'] = 'checked') =>
-      visit(env, { url: doc(name), headers: { Cookie: await signPass(SECRET, { level, id: id.repeat(32) }, START) } });
+      visit(env, { url: doc(name), headers: { Cookie: await signPass(SECRET, { level, id: id.repeat(32), account: 'person-1' }, START) } });
     // A file that could not be sent is given back to the address too.
     vi.stubGlobal('fetch', vi.fn(async () => new Response('gone', { status: 404 })));
     await open('a', '0.pdf');
@@ -708,6 +709,52 @@ describe('the human check', () => {
     expect(await readPass(SECRET, cookie.replace(/[0-9a-f]{64}$/, '0'.repeat(64)), START)).toBeNull();
     expect(await readPass(SECRET, null, START)).toBeNull();
   });
+
+  describe('the account in a member pass', () => {
+    const member: Pass = { level: 'member', id: 'a'.repeat(32), account: '312345678901234567' };
+    /** Signed with our own key, whatever it says. */
+    const signed = (body: string) =>
+      `__Host-visitor-pass=${body}.${createHmac('sha256', SECRET).update(`visitor-pass:v1:${body}`).digest('hex')}`;
+    const partsOf = (cookie: string) => cookie.split('=')[1].split('.');
+
+    it('is read back for one day, and cannot be read from the cookie', async () => {
+      const cookie = await signPass(SECRET, member, START);
+      expect(await readPass(SECRET, cookie, START + DAY_MS - 1000)).toEqual(member);
+      expect(await readPass(SECRET, cookie, START + DAY_MS)).toBeNull();
+      const sealed = partsOf(cookie)[3];
+      for (const text of [cookie, Buffer.from(sealed, 'hex').toString('latin1')]) expect(text).not.toContain(member.account);
+      // The same account looks different in every pass.
+      expect(partsOf(await signPass(SECRET, member, START))[3]).not.toBe(sealed);
+      await expect(signPass(SECRET, { level: 'member', id: member.id }, START)).rejects.toThrow('account');
+    });
+
+    it('makes the pass worthless when it is missing, damaged or from another pass', async () => {
+      const [level, id, expires, sealed] = partsOf(await signPass(SECRET, member, START));
+      const body = `${level}.${id}.${expires}`;
+      expect(await readPass(SECRET, signed(`${body}.${sealed}`), START)).toEqual(member);
+      const bad = {
+        'from before the account was in it': body,
+        damaged: `${body}.${sealed.slice(0, -1)}${sealed.endsWith('0') ? '1' : '0'}`,
+        'cut short': `${body}.${sealed.slice(0, 60)}`,
+        'another id': `member.${'b'.repeat(32)}.${expires}.${sealed}`,
+        'a later end': `member.${id}.${Number(expires) + 60}.${sealed}`,
+        'on another level': `checked.${id}.${expires}.${sealed}`,
+      };
+      for (const [what, text] of Object.entries(bad)) {
+        expect([what, await readPass(SECRET, signed(text), START)]).toEqual([what, null]);
+      }
+    });
+
+    it('leaves a reader with an old member pass on the footing of a first visit', async () => {
+      const { env } = makeEnv({ ...LIMITS, VISITOR_CHECK_FIRST: 'courtcase' });
+      const headers = { Cookie: signed(`member.${member.id}.${START / 1000 + 6 * 86_400}`) };
+      const page = await visit(env, { headers });
+      expect(page.status).toBe(200);
+      expect(cookieOf(page)).toMatch(/^__Host-visitor-pass=new\./);
+      expect((await visit(env, { url: COURT_CASE, headers })).status).toBe(403);
+      expect((await visit(env, { url: COURT_CASE, headers: { Cookie: await signPass(SECRET, member, START) } })).status).toBe(200);
+    });
+  });
 });
 
 describe('the check before the first page', () => {
@@ -873,6 +920,9 @@ describe('signing in', () => {
     expect(await statuses(env, 3, { headers: { Cookie: cookieOf(res) } })).toEqual([200, 200, 200]);
     expect(await statuses(env, 3, { headers: { Cookie: cookieOf(second) }, ip: '192.0.2.77' })).toEqual([200, 200, 429]);
     expect([...counters.objects.keys()].join()).not.toContain('person-1');
+    expect(res.headers.getSetCookie()[0]).toContain('Max-Age=86400;');
+    expect((await readPass(SECRET, cookieOf(res), START))?.account).toBe('person-1');
+    expect(res.headers.getSetCookie().join()).not.toContain('person-1');
   });
 
   it('gives no pass for a made-up answer, and says so', async () => {
