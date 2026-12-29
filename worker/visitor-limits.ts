@@ -359,6 +359,19 @@ function kindLimits(env: VisitorLimitsEnv, pass: Pass | null, kind: Kind): { hou
 }
 
 /**
+ * One spelling for a record's address, as the API stores it. A court case also opens
+ * with capitals, Nepali digits or without the leading zeros (the API's
+ * courts/normalize.py); other shapes of number are left alone there too.
+ */
+function recordTail(type: PageType, tail: string): string {
+  const lower = tail.toLowerCase();
+  if (type !== 'courtcase') return lower;
+  const digits = lower.replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x966));
+  const parts = /^([^/]+)\/(\d+)-([a-z][a-z0-9]*)-(\d+)$/.exec(digits);
+  return parts ? `${parts[1]}/${parts[2].padStart(3, '0')}-${parts[3]}-${parts[4].padStart(4, '0')}` : lower;
+}
+
+/**
  * Null, so that the page limits apply, while this is off and until the list of
  * published records has loaded: readers of those must not meet the lower limits.
  */
@@ -366,12 +379,12 @@ async function readOf(env: VisitorLimitsEnv, type: PageType, tail: string | unde
   if (env.VISITOR_KIND_LIMITS !== 'on' || type === 'document' || !tail) return null;
   const published = await publishedRecords(env);
   if (!published) return null;
-  // A court case's address works in capitals too, and is still one record.
-  const record = type === 'courtcase' ? tail.toLowerCase() : tail;
+  const record = recordTail(type, tail);
   return {
     kind: type === 'series' ? 'case' : type,
     code: (await hmac(secret, `visitor-record:v1:${type}/${record}`)).slice(0, 16),
-    free: await published.has(type, record),
+    // Also as typed: a case may cite a number that was stored without its zeros.
+    free: (await published.has(type, record)) || (await published.has(type, tail.toLowerCase())),
   };
 }
 

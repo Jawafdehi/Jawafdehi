@@ -137,6 +137,17 @@ describe('limits for each kind of record', () => {
     }));
   });
 
+  it('knows a published record in every spelling the API accepts', async () => {
+    const { env } = makeEnv();
+    await opened(env, doc, 5);
+    await opened(env, court, 5);
+    const nepali = encodeURIComponent('०८०-cr-०००१');
+    for (const path of ['/courtcase/special/080-CR-0001', '/courtcase/special/80-cr-1', `/courtcase/special/${nepali}`, '/material/ciaa/LINKED']) {
+      expect((await open(env, path)).status, path).toBe(200);
+    }
+    expect((await open(env, '/courtcase/special/080-cr-0002')).status).toBe(429);
+  });
+
   it.each([
     [{ level: 'member' }, 50],
     [{ level: 'member', role: 'staff' }, 60],
@@ -234,6 +245,11 @@ describe('AI crawlers', () => {
     for (const path of [doc(1), court(1), person(1), '/series/x/', '/', '/search/', '/case/a/b', '/document-preview?url=x', '/reader-pass']) {
       expect((await open(env, path, null, AI)).status, path).toBe(403);
     }
+  });
+
+  it("leave out Meta's fetcher, which our own posts need", async () => {
+    const { env } = makeEnv({ VISITOR_AI_CRAWLERS: 'on' });
+    expect((await open(env, '/', null, { 'User-Agent': 'meta-externalagent/1.1' })).status).not.toBe(403);
   });
 
   it('get no way round the check for a listed network', async () => {
