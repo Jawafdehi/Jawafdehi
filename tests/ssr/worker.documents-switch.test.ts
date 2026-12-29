@@ -78,6 +78,20 @@ describe('the documents switch', () => {
     },
   );
 
+  it.each([
+    ['open', '5'],
+    ['closed', null],
+    [undefined, null],
+    ['', null],
+    ['OPEN', null],
+  ])('says how many documents are left only when open (%j)', async (setting, left) => {
+    for (const method of ['GET', 'HEAD']) {
+      const res = await ask(setting, '/documents-left', method);
+      expect(res.status).toBe(200);
+      expect(['Left', 'Limit', 'Signed-In'].map((name) => res.headers.get(`X-Documents-${name}`))).toEqual([left, left, null]);
+    }
+  });
+
   it('sends the file when open', async () => {
     const res = await ask('open');
     expect([res.status, await res.text()]).toEqual([200, '%PDF']);
