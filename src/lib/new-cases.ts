@@ -11,6 +11,7 @@
  * result never depends on the machine's timezone.
  */
 import { COURT_NAMES } from "@/data/court-names";
+import { API_ORIGIN } from "@/lib/external-links";
 import { adToBS, NEPALI_MONTHS, toNepaliNumerals } from "@/utils/bs-calendar";
 import { formatCourtName } from "@/utils/court-case-format";
 import { parseCourtCaseRef } from "@/utils/courtCaseRef";
@@ -270,7 +271,7 @@ export function courtChip(ref: string, language: string): CourtChip | null {
 // Feeds
 // ---------------------------------------------------------------------------
 
-export const FEED_BASE_URL = "https://api.jawafdehi.org/api/feeds/new-cases";
+export const FEED_BASE_URL = `${API_ORIGIN}/api/feeds/new-cases`;
 
 /** The RSS and Atom feed URLs, with English titles when the page is in English. */
 export function feedUrls(language: string): { rss: string; atom: string } {

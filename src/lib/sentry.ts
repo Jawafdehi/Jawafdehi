@@ -1,11 +1,14 @@
 import * as Sentry from "@sentry/react";
-import { isCloudflarePreviewHost, telemetryAllowedHere } from "./telemetry";
+import { CLOSED_SITE, isCloudflarePreviewHost, telemetryAllowedHere } from "./telemetry";
 
 const HARDCODED_DSN = "https://f5fafd04ccca67355a3b404d1b209e94@o4511364048027648.ingest.de.sentry.io/4511366946226256";
 
 const SENTRY_DSN = import.meta.env.VITE_SENTRY_DSN as string | undefined;
 
 export function initSentry(): void {
+  // Even with a DSN set. Being a build constant, it also drops the DSN from the bundle.
+  if (CLOSED_SITE) return;
+
   // Cloudflare `*.workers.dev` previews NEVER report — even though CI bakes
   // VITE_SENTRY_DSN into every build — so preview errors can't reach the prod
   // Sentry project (which also tripped 429s). This block cannot be overridden.

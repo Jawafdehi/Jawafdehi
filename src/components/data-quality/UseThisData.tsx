@@ -12,6 +12,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { FeedbackForm } from "@/components/FeedbackForm";
+import { API_ORIGIN } from "@/lib/external-links";
 
 /**
  * "Use this data." Accountability data is only as useful as it is reusable, so
@@ -49,7 +50,7 @@ export function UseThisData() {
             )}
           </p>
           <a
-            href="https://api.jawafdehi.org"
+            href={API_ORIGIN}
             target="_blank"
             rel="noopener noreferrer"
             className="mt-auto inline-flex items-center gap-1 pt-4 text-[15px] text-accent hover:underline"

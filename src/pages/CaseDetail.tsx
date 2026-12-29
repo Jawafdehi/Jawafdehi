@@ -49,6 +49,7 @@ import { caseJsonLd } from "@/utils/case-jsonld";
 import { getSubjectEntities } from "@/utils/case-entities";
 import { ReportCaseDialog } from "@/components/ReportCaseDialog";
 import { DisqusComments } from "@/components/DisqusComments";
+import { CLOSED_SITE } from "@/lib/telemetry";
 import { JAWAFDEHI_WHATSAPP_NUMBER, JAWAFDEHI_EMAIL } from "@/config/constants";
 import { translateDynamicText } from "@/lib/translate-dynamic-content";
 import { trackEvent } from "@/utils/analytics";
@@ -861,7 +862,7 @@ const CaseDetail = () => {
                   />
                 </Reveal>
 
-                <DisqusComments caseId={id || ""} caseTitle={caseData.title} caseUrl={canonicalUrl} />
+                {!CLOSED_SITE && <DisqusComments caseId={id || ""} caseTitle={caseData.title} caseUrl={canonicalUrl} />}
               </div>
             </div>
           </div>
