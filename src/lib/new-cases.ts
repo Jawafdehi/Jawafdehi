@@ -11,7 +11,7 @@
  * result never depends on the machine's timezone.
  */
 import { COURT_NAMES } from "@/data/court-names";
-import { API_ORIGIN } from "@/lib/external-links";
+import { API_ORIGIN } from "@/lib/api-origin";
 import { adToBS, NEPALI_MONTHS, toNepaliNumerals } from "@/utils/bs-calendar";
 import { formatCourtName } from "@/utils/court-case-format";
 import { parseCourtCaseRef } from "@/utils/courtCaseRef";

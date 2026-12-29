@@ -12,7 +12,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { FeedbackForm } from "@/components/FeedbackForm";
-import { API_ORIGIN } from "@/lib/external-links";
+import { API_ORIGIN } from "@/lib/api-origin";
 
 /**
  * "Use this data." Accountability data is only as useful as it is reusable, so

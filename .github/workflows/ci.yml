@@ -54,6 +54,21 @@ jobs:
         env:
           VITE_SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
 
+      # Wrangler bundles worker.ts without Vite, so code that only works in a Vite
+      # build passes everything above and then fails the deploy. `deploy --dry-run`
+      # doesn't run the code; this does. /consultations is a redirect the Worker
+      # answers itself, without the API. Same wrangler as deploy-production.yml.
+      - name: Start the Worker
+        run: |
+          bunx wrangler@4.149.0 dev --ip 127.0.0.1 --port 8787 --show-interactive-dev-session=false > worker.log 2>&1 &
+          for _ in $(seq 60); do
+            [ "$(curl -s -m 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:8787/consultations)" = 301 ] && exit 0
+            sleep 1
+          done
+          grep -A5 ERROR worker.log || tail -50 worker.log
+          echo "::error::the Worker did not start"
+          exit 1
+
   # The initial JS payload, which nothing has ever checked. It was 745.7 KB gzip
   # against a documented budget of 350 KB, and one static import of a chart
   # component was worth 103 KB of that — see docs/testing/bundle-and-code-splitting.md.
