@@ -36,6 +36,10 @@ const UNSAFE_METHODS = new Set(["post", "put", "patch", "delete"]);
 // server rendering indefinitely. Per-call `timeout` overrides still win.
 const DEFAULT_TIMEOUT_MS = 30_000;
 
+// Off unless the build says "on". The API and the site Worker must know the pass first:
+// see READER_PASS_SECRET in wrangler.toml.
+const READER_PASS_ON = import.meta.env.VITE_READER_PASS === "on";
+
 /** The shared axios instance. Import this (or the `http` alias) everywhere. */
 export const http: AxiosInstance = axios.create({
   baseURL: API_BASE_URL,
@@ -60,8 +64,21 @@ http.interceptors.request.use(async (config) => {
       config.headers["X-CSRFToken"] = csrf;
     }
   }
+  if (READER_PASS_ON && typeof window !== "undefined" && !token) {
+    const pass = await import("./reader-pass").then((m) => m.readerPass()).catch(() => null);
+    if (pass) config.headers["X-Reader-Pass"] = pass;
+  }
   return config;
 });
+
+if (READER_PASS_ON) {
+  http.interceptors.response.use(undefined, async (error) => {
+    if (typeof window !== "undefined" && !error?.config?.headers?.Authorization) {
+      await import("./reader-pass").then((m) => m.checkIfNeeded(error?.response?.status)).catch(() => {});
+    }
+    throw error;
+  });
+}
 
 /**
  * Best-effort human message from an axios/error value. Handles a plain-string

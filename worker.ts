@@ -64,6 +64,7 @@ import {
   routeTail,
   verifyPurgeSignature,
 } from './worker/edge-cache';
+import { aiCrawlerRefusal, isAiCrawler, openToAiCrawlers } from './worker/ai-crawlers';
 import type { CaseLinksSearch } from './src/lib/case-related';
 import { configureApi, renderEdgeHome, renderEdgeHub, renderEdgeListing, renderEdgePage } from './worker/edge-render';
 import { hubPath, parseBrowsePath } from './src/lib/browse-hubs';
@@ -90,6 +91,8 @@ import {
   DOCUMENTS_LEFT_PATH,
   finishVisit,
   handleDocumentsLeft,
+  handleReaderPass,
+  READER_PASS_PATH,
   documentsClosed,
   limitVisitor,
   readPass,
@@ -1626,6 +1629,8 @@ const site = {
     // SPA shell, which answered 200 with HTML where the caller expected JSON.
     const endpoint = normalizePath(path);
 
+    if (isAiCrawler(env, request.headers.get('User-Agent')) && !openToAiCrawlers(path)) return aiCrawlerRefusal();
+
     // A sign-in started at the visitor limit comes back here. Ahead of the
     // redirect below, which owns this path for everyone else.
     if (endpoint === SIGN_IN_CALLBACK_PATH) {
@@ -1695,6 +1700,9 @@ const site = {
         });
       }
       return (await limitVisitor(request, env, 'document')) ?? handleDocumentPreview(request, env, ctx);
+    }
+    if (endpoint === READER_PASS_PATH) {
+      return handleReaderPass(request, env);
     }
     if (endpoint === DOCUMENTS_LEFT_PATH) {
       return handleDocumentsLeft(request, env);
@@ -1993,7 +2001,7 @@ const site = {
     // ahead of EdgePages, so a cached page counts like a fresh one.
     const recordType = edgeKindForRoute(matched?.path);
     if (recordType) {
-      const limited = await limitVisitor(request, env, recordType);
+      const limited = await limitVisitor(request, env, recordType, routeTail(recordType, matched!.params));
       if (limited) return limited;
     }
 
