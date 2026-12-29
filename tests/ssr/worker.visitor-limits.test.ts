@@ -768,6 +768,72 @@ describe('the check before the first page', () => {
   });
 });
 
+describe('the check before the first document', () => {
+  const setting = /^VISITOR_CHECK_FIRST = "(.+)"$/m.exec(readFileSync(join(__dirname, '../../wrangler.toml'), 'utf8'))![1];
+  const LIVE = { ...KEYS, VISITOR_CHECK_FIRST: setting };
+  const FILE = 'https://s3.jawafdehi.org/1.pdf';
+  const DOCUMENT = `https://jawafdehi.org/document-preview?url=${encodeURIComponent(FILE)}`;
+  const VIEWER = `/document-viewer?${new URLSearchParams({ title: 'A', type: 'pdf', url: FILE })}`;
+  const pass = async (level: 'new' | 'few' | 'checked') => ({ Cookie: await signPass(SECRET, { level, id: 'a'.repeat(32) }, START) });
+  let storage: ReturnType<typeof vi.fn>;
+  beforeEach(() => {
+    storage = vi.fn(async (url: string) =>
+      String(url).includes('siteverify') ? Response.json({ success: true }) : new Response('%PDF'),
+    );
+    vi.stubGlobal('fetch', storage);
+  });
+
+  it('is on in wrangler.toml', () => expect(setting.split(',')).toContain('document'));
+
+  it('sends no file before the check, whoever asks', async () => {
+    const { env } = makeEnv(LIVE);
+    const preview = { headers: { 'User-Agent': 'facebookexternalhit/1.1' }, cf: { asn: 32934 } };
+    for (const options of [{}, { headers: await pass('new') }, { headers: await pass('few') }, preview, { method: 'HEAD' }]) {
+      const res = await visit(env, { url: DOCUMENT, ...options });
+      expect([res.status, res.headers.get('X-Visitor-Limit')]).toEqual([403, 'pages']);
+    }
+    expect(storage).not.toHaveBeenCalled();
+  });
+
+  it('asks once: a pass from a record page opens a document too', async () => {
+    const { env } = makeEnv(LIVE);
+    expect((await visit(env, { url: COURT_CASE })).status).toBe(403);
+    const headers = { Cookie: cookieOf(await solve(env, '/courtcase/special/080-cr-0001')) };
+    expect((await visit(env, { url: COURT_CASE, headers })).status).toBe(200);
+    const res = await visit(env, { url: DOCUMENT, headers });
+    expect([res.status, await res.text()]).toEqual([200, '%PDF']);
+    expect((await visit(env, { url: DOCUMENT, headers: { Cookie: await memberCookie() } })).status).toBe(200);
+  });
+
+  it('stays closed without a key or with a broken counter, pass or not', async () => {
+    const broken = { idFromName: (name: string) => name, get: () => { throw new Error('down'); } };
+    for (const lost of [{ TURNSTILE_SITE_KEY: '' }, { TURNSTILE_SECRET_KEY: '' }, { VISITOR_COUNTER: undefined }, { VISITOR_COUNTER: broken }]) {
+      const { env } = makeEnv({ ...LIVE, ...lost });
+      for (const headers of [{}, await pass('checked'), { Cookie: await memberCookie() }]) {
+        expect([403, 503]).toContain((await visit(env, { url: DOCUMENT, headers })).status);
+      }
+    }
+    expect(storage).not.toHaveBeenCalled();
+  });
+
+  it('says the right thing to a reader from the viewer, and leads back there', async () => {
+    const { env } = makeEnv(LIVE);
+    const { pathname, search } = new URL(DOCUMENT);
+    for (const next of [VIEWER, pathname + search]) {
+      for (const notice of ['', 'notice=check&']) {
+        const html = await (await send(env, `/human-check?${notice}next=${encodeURIComponent(next)}`)).text();
+        expect(html).toContain('id="check"');
+        expect(html).toContain('Your page opens once the check is done.');
+        expect(html).not.toContain('A lot of pages');
+        expect(html).not.toContain('without-check');
+      }
+    }
+    expect((await solve(env, VIEWER)).headers.get('Location')).toBe(VIEWER);
+    // A case page has no check of its own: there the way on without it stays.
+    expect(await (await send(env, '/human-check?next=%2Fcase%2Fram-case%2F')).text()).toContain('without-check');
+  });
+});
+
 describe('signing in', () => {
   /** The sign-in service: a code is good once, for one account. */
   function stubAuth(sub: string | null) {
