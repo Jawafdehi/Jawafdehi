@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "react-oidc-context";
+import { isAdminPath, staffNext } from "@/lib/safe-next";
 
 const CaseworkCallback = () => {
   const auth = useAuth();
   const navigate = useNavigate();
+  const asked = useRef(false);
   // Captured once: react-oidc-context strips ?code after processing, so we can't
   // re-read it on later renders. Distinguishes "mid sign-in" from a stray visit.
   const [hadAuthParams] = useState(() =>
@@ -14,26 +16,28 @@ const CaseworkCallback = () => {
   useEffect(() => {
     if (auth.isLoading) return;
     if (auth.isAuthenticated) {
-      // Return to the pre-login path saved in the OIDC `state`, but never back to
-      // the login/callback pages themselves — fall back to the admin dashboard.
-      const saved = typeof auth.user?.state === "string" ? auth.user.state : "";
-      const dest =
-        saved &&
-        !saved.startsWith("/admin/login") &&
-        !saved.startsWith("/admin/callback")
-          ? saved
-          : "/admin";
-      navigate(dest, { replace: true });
+      // Saved by `login`: the page asked for, and the account used at /sign-in.
+      const { next, account } = (auth.user?.state ?? {}) as { next?: unknown; account?: unknown };
+      if (account && account !== auth.user?.profile.sub) {
+        // Two accounts are signed in at Zitadel and it took the other one. Ask, once:
+        // without `account` in the state, whatever they choose now is accepted.
+        if (asked.current) return;
+        asked.current = true;
+        void auth.signinRedirect({ state: { next }, prompt: "select_account", redirectMethod: "replace" });
+        return;
+      }
+      // The dashboard when no page was asked for.
+      const dest = staffNext(next, window.location.origin);
+      // Outside /admin the Worker may own the path, so load it.
+      if (isAdminPath(dest)) navigate(dest, { replace: true });
+      else window.location.replace(dest);
     } else if (auth.error || !hadAuthParams) {
       // A real sign-in failure, or a stray visit with no pending sign-in. Don't
       // bounce during the brief window where the sign-in is still settling.
       navigate("/admin/login", { replace: true });
     }
   }, [
-    auth.isLoading,
-    auth.isAuthenticated,
-    auth.error,
-    auth.user?.state,
+    auth,
     hadAuthParams,
     navigate,
   ]);

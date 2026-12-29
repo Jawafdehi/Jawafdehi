@@ -1952,6 +1952,8 @@
     "login": {
       "title": "Jawafdehi Admin",
       "signingIn": "Signing in…",
+      "signedOut": "You are signed out.",
+      "signIn": "Sign in",
       "ssoButton": "Login with Jawafdehi Auth",
       "invalidCredentials": "Invalid username or password.",
       "loginFailed": "Login failed. Is the backend running with DEV_AUTH?",
