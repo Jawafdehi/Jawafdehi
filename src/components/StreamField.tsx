@@ -33,6 +33,16 @@ const headingId = (text: string) =>
 // shipped with every article body.
 const DocumentPreviewDialog = lazy(lazyChunk(() => import("@/components/DocumentPreviewDialog"), (m) => m.DocumentPreviewDialog));
 
+// Our own publications that the site serves itself, by their exact CMS address:
+// a file replaced in the CMS gets a new address and is no longer mapped.
+const CMS_DOCUMENTS = "https://api.jawafdehi.org/documents";
+const SITE_COPIES: Record<string, string> = {
+  [`${CMS_DOCUMENTS}/36/cf90693fab42ba35951254aff2280a6395920590ea2fc140fbc62e3478359842.pdf`]:
+    "/documents/jawafdehi-legal-researcher-flyer.pdf",
+  [`${CMS_DOCUMENTS}/70/d56ac47825d7b32ccac727998a6b68cc343e4ab14ade34e5e0437a72974b9033.pdf`]:
+    "/documents/jawafdehi-supreme-court-fire-docket.pdf",
+};
+
 const DOCUMENT_CARD_CLASS =
   "not-prose my-4 flex w-full items-start gap-3 rounded-lg border border-border/70 bg-background p-3 text-left no-underline transition-colors hover:border-primary/20 hover:bg-primary-surface/[0.03]";
 
@@ -78,14 +88,15 @@ const DocumentCardBody = ({
   </>
 );
 
-const DocumentBlock = ({ value }: { value: StreamDocumentValue }) => {
+const DocumentBlock = ({ value: cmsValue }: { value: StreamDocumentValue }) => {
   const { t } = useTranslation();
   const [previewing, setPreviewing] = useState(false);
 
-  if (!value) {
+  if (!cmsValue) {
     return null;
   }
 
+  const value = { ...cmsValue, url: SITE_COPIES[cmsValue.url] ?? cmsValue.url };
   const title = value.title || value.filename;
   const previewType = previewTypeOf(value);
 
