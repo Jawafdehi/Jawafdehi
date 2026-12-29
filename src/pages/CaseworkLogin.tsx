@@ -22,6 +22,7 @@ const CaseworkLogin = () => {
   const accountId = useAuth().user?.profile.sub;
   const fromWorker = new URLSearchParams(location.hash.slice(1));
   const account = fromWorker.get("start");
+  const choose = fromWorker.has("choose");
   // The page asked for: from the Worker, or from AdminShell under dev login.
   // It becomes the OIDC `state`, so the callback can go back there.
   const returnTo = staffNext(
@@ -43,13 +44,13 @@ const CaseworkLogin = () => {
     if (loading || started.current) return;
     if (starting) {
       started.current = true;
-      login(returnTo, account || undefined);
+      login(returnTo, account || undefined, choose);
     } else if (user) {
       // Already signed in: go on. Outside /admin the Worker may own the path, so load it.
       if (isAdminPath(returnTo)) navigate(returnTo, { replace: true });
       else window.location.replace(returnTo);
     }
-  }, [loading, starting, account, user, login, navigate, returnTo]);
+  }, [loading, starting, account, choose, user, login, navigate, returnTo]);
 
   const handleSignIn = () => {
     login(returnTo);

@@ -667,7 +667,8 @@ function rolesIn(claims: Record<string, unknown>, project: string): string[] {
  * On to the staff sign-in (src/pages/CaseworkLogin.tsx), which stores the token the
  * admin pages need. After `#`, so that neither value reaches a server or its logs.
  */
-const staffSignIn = (next: string, account = '') => `/admin/login#${new URLSearchParams({ start: account, next })}`;
+const staffSignIn = (next: string, account = '', choose = false) =>
+  `/admin/login#${new URLSearchParams({ start: account, next, ...(choose && { choose: '1' }) })}`;
 
 /** POST /sign-out: forget the reader pass. The staff session is ended by the admin pages. */
 export function handleSignOut(request: Request): Response {
@@ -696,7 +697,7 @@ export async function handleSignIn(request: Request, env: VisitorLimitsEnv): Pro
     return limitPage({ screen: 'no-access', siteKey: null, signIn: false, retryAfter: null, next: next || '/admin' });
   }
   // No secret, no reader pass. Staff must still get in.
-  if (!env.TURNSTILE_SECRET_KEY?.trim()) return goTo(staffSignIn(next));
+  if (!env.TURNSTILE_SECRET_KEY?.trim()) return goTo(staffSignIn(next, '', searchParams.has('choose')));
   const [state, verifier] = [randomHex(16), randomHex(32)];
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
   const challenge = btoa(String.fromCharCode(...new Uint8Array(digest)))

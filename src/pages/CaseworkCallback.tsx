@@ -21,6 +21,11 @@ const CaseworkCallback = () => {
       if (account && account !== auth.user?.profile.sub) {
         // Two accounts are signed in at Zitadel and it took the other one. Ask, once:
         // without `account` in the state, whatever they choose now is accepted.
+        if (auth.error) {
+          // Zitadel could not be reached. Not /admin/login: it would go on with the wrong account.
+          window.location.replace(`/sign-in?${new URLSearchParams({ choose: "1", next: staffNext(next, window.location.origin) })}`);
+          return;
+        }
         if (asked.current) return;
         asked.current = true;
         void auth.signinRedirect({ state: { next }, prompt: "select_account", redirectMethod: "replace" });

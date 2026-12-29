@@ -883,6 +883,8 @@ describe('one sign-in page for readers and staff', () => {
   it('still lets staff in without the limits secret', async () => {
     const res = await send(makeEnv().env, '/sign-in?next=%2Fadmin%2Freviews');
     expect(staffTarget(res)).toEqual({ start: '', next: '/admin/reviews' });
+    const again = await send(makeEnv().env, '/sign-in?choose=1');
+    expect(staffTarget(again)).toEqual({ start: '', next: '', choose: '1' });
   });
 
   it('never lets the access token out: not in an answer, not in a log', async () => {

@@ -106,6 +106,11 @@ describe("/admin/login", () => {
     },
   );
 
+  it("asks which account when the Worker says so", () => {
+    open("/admin/login#start=&next=%2Fadmin&choose=1");
+    expect(auth.signinRedirect.mock.calls[0][0].prompt).toBe("select_account");
+  });
+
   it("starts nothing after signing out, and then always asks which account", () => {
     open("/admin/login");
     expect(auth.signinRedirect).not.toHaveBeenCalled();
@@ -160,6 +165,15 @@ describe("/admin/callback", () => {
     expect(auth.signinRedirect.mock.calls).toEqual([
       [{ state: { next: "/admin/reviews" }, prompt: "select_account", redirectMethod: "replace" }],
     ]);
+  });
+
+  it("does not get stuck, or go on with the wrong account, when asking fails", () => {
+    signedIn("p2", { next: "/admin/reviews?page=2", account: "p1" });
+    const { rerender } = open("/admin/callback?code=c");
+    auth.error = new Error("network");
+    rerender(tree("/admin/callback?code=c"));
+    expect(auth.signinRedirect).toHaveBeenCalledOnce();
+    expect(leave.mock.calls).toEqual([["/sign-in?choose=1&next=%2Fadmin%2Freviews%3Fpage%3D2"]]);
   });
 
   it("ends a cancelled or failed sign-in on the login page, without another try", async () => {

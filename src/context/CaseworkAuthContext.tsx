@@ -19,7 +19,8 @@ interface AuthContextValue {
   // router `from` state) — omitting it falls back to the current pathname,
   // which is the login page itself and would be discarded by the callback.
   // `account` is the one just used at /sign-in; the callback checks it got the same.
-  login: (returnTo?: string, account?: string) => void;
+  // `choose` always shows the accounts.
+  login: (returnTo?: string, account?: string, choose?: boolean) => void;
   logout: () => void;
   isAdmin: boolean;
   // True when the user holds admin OR moderator — the UI gate for privileged
@@ -84,7 +85,7 @@ export function CaseworkAuthProvider({ children }: { children: React.ReactNode }
   const user = devUser ?? oidcUser;
   const [signingOut, setSigningOut] = useState(false);
 
-  const login = (returnTo?: string, account?: string) => {
+  const login = (returnTo?: string, account?: string, choose?: boolean) => {
     auth.signinRedirect({
       state: {
         next: returnTo ?? window.location.pathname + window.location.search,
@@ -92,6 +93,7 @@ export function CaseworkAuthProvider({ children }: { children: React.ReactNode }
       },
       // Replace, so that Back does not land on a page that sends them on again.
       redirectMethod: "replace",
+      ...(choose && { prompt: "select_account" }),
     });
   };
 
