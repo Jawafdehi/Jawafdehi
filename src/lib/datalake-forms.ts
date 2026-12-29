@@ -37,10 +37,12 @@ export function parseMaterialIri(
 }
 
 // A web address on someone else's site: where a public document was published.
+const OWN_HOST_RE = /(^|\.)jawafdehi\./;
+
 export function isPublisherUrl(value: string): boolean {
   try {
     const { protocol, hostname } = new URL(value.trim());
-    return /^https?:$/.test(protocol) && !`.${hostname}`.endsWith(".jawafdehi.org");
+    return /^https?:$/.test(protocol) && !OWN_HOST_RE.test(hostname);
   } catch {
     return false;
   }

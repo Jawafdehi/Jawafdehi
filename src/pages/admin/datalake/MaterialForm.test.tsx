@@ -197,7 +197,7 @@ describe("MaterialForm — who may see a new material", () => {
     pickPublic();
     expect(saveButton().disabled).toBe(true);
     const address = screen.getByLabelText(/web address/i);
-    for (const bad of ["press/42", "https://s3.jawafdehi.org/a.pdf"]) {
+    for (const bad of ["press/42", "https://s3.jawafdehi.org/a.pdf", "https://www.jawafdehi.com/a.pdf"]) {
       fireEvent.change(address, { target: { value: bad } });
       expect(saveButton().disabled).toBe(true);
     }
