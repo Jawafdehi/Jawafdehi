@@ -34,16 +34,17 @@ export function RestrictedNotice({ restriction }: Readonly<{ restriction: Restri
   const { pathname, search } = useLocation();
   const copy = COPY[i18n.language?.startsWith("ne") ? "ne" : "en"];
   const { access, reason } = restriction;
+  // Empty for "unpublished", which must look exactly like no reason at all.
+  const why = reason ? copy[reason] : "";
   return (
     <div data-testid="restricted-notice" className="mt-6 flex max-w-3xl items-start gap-3 rounded-2xl bg-muted px-5 py-4 text-primary">
       <Lock className="mt-1 h-5 w-5 shrink-0 text-accent" aria-hidden="true" />
       <div className="text-base leading-7">
         <p>
           {copy[access]}
-          {reason ? ` ${copy[reason]}` : null}
+          {why ? ` ${why}` : null}
         </p>
-        {/* "unpublished" must look exactly like no reason at all. */}
-        {!reason || reason === "unpublished" ? null : (
+        {!why ? null : (
           // A full page load, not a router link: the Worker answers /sign-in.
           <a
             href={`/sign-in?next=${encodeURIComponent(pathname + search)}`}
