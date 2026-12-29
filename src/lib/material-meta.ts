@@ -17,6 +17,7 @@
 // rather than by vite and does not get vite's alias config. CI never bundles the
 // Worker, so an unresolvable specifier here would surface at deploy time.
 import { humanizeEntityType } from "../utils/entity-helpers";
+import { restrictionOf } from "./material-access";
 import { SITE_URL, stripHtml, truncateMeta } from "../utils/seo";
 
 /** A schema.org language map, or a plain string for a single-language value. */
@@ -325,7 +326,7 @@ export function materialJsonLd(
     // had already preferred its English name — mislabelling the one string this
     // node exposes. Mirror materialDisplayName's preference instead.
     inLanguage: name.en ? "en" : name.ne ? "ne" : "en",
-    isAccessibleForFree: true,
+    isAccessibleForFree: restrictionOf(data) === null,
     ...(description ? { description } : {}),
     ...(data.datePublished
       ? { datePublished: String(data.datePublished) }

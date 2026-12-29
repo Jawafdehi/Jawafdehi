@@ -45,7 +45,9 @@ import {
   getMaterialSourceLinks,
   isWithheldPendingRedaction,
 } from "@/lib/material-links";
+import { RestrictedNotice } from "@/components/materials/RestrictedNotice";
 import { StaffOriginals } from "@/components/materials/StaffOriginals";
+import { restrictionOf } from "@/lib/material-access";
 import { staffOriginalsOf } from "@/lib/staff-originals";
 import {
   materialBilingual as bilingual,
@@ -169,6 +171,8 @@ const HANDLED_KEYS = new Set([
   "jawafdehi:visibility",
   "jawafdehi:visibilityPolicy",
   "jawafdehi:indexable",
+  "jawafdehi:access",
+  "jawafdehi:accessReason",
   // Rendered by ChargeSheetDetails (labelled, lists, "and others") or internal
   // to it (courtId, caseType code, provenance), never as raw generic rows.
   ...CHARGE_SHEET_KEYS,
@@ -197,11 +201,13 @@ export default function MaterialProfile() {
     staleTime: 5 * 60 * 1000,
   });
 
+  const restriction = restrictionOf(data);
+
   // What is inside the document, if we have read it. This rides on the material
   // payload itself, so deciding whether to offer the tab costs no request —
   // and the key is ABSENT rather than zeroed for the ~346k materials we have
   // not parsed, which is why presence is the test.
-  const contentSummary = data?.["jawafdehi:content"];
+  const contentSummary = restriction ? undefined : data?.["jawafdehi:content"];
 
   // `?table=<key>` addresses one table directly — the `page` candidate in
   // ContentLayoutLab. Harmless in production: nothing links to it there,
@@ -239,7 +245,7 @@ export default function MaterialProfile() {
   const typeLabel = materialTypeLabel(data);
   const description = data ? bilingual(data.description) : { en: "", ne: "" };
   const descText = description.en || description.ne;
-  const fullText = data
+  const fullText = data && restriction?.access !== "closed"
     ? bilingual(data.text as MaterialBilingual | string | undefined)
     : { en: "", ne: "" };
   const fullTextStr = fullText.en || fullText.ne;
@@ -447,6 +453,7 @@ export default function MaterialProfile() {
               {name.ne && name.ne !== displayName ? (
                 <p className="mt-3 text-xl text-muted-foreground">{name.ne}</p>
               ) : null}
+              {restriction ? <RestrictedNotice restriction={restriction} /> : null}
             </header>
 
             {/* One focused table takes the whole width: these are 14-column
@@ -674,7 +681,7 @@ export default function MaterialProfile() {
                         व्यक्तिगत विवरण नहटाइन्जेल मूल फाइल सार्वजनिक गरिएको छैन।
                       </span>
                     </p>
-                  ) : links.length === 0 && !data.url ? (
+                  ) : links.length === 0 && !data.url && !restriction ? (
                     <p className="mt-4 text-sm leading-6 text-muted-foreground">
                       No downloadable files are attached to this record.
                     </p>
