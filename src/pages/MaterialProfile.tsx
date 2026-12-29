@@ -249,7 +249,11 @@ export default function MaterialProfile() {
     ? bilingual(data.text as MaterialBilingual | string | undefined)
     : { en: "", ne: "" };
   const fullTextStr = fullText.en || fullText.ne;
-  const links = getMaterialSourceLinks(data);
+  // Restricted: only links to someone else's site, even if the answer names a file of
+  // ours. The API leaves the publisher's link out where it must not be shown.
+  const mayLink = (href: string) => !restriction || publisherUrl(href) !== undefined;
+  const links = getMaterialSourceLinks(data).filter((link) => mayLink(link.href));
+  const originalUrl = data?.url && mayLink(data.url) ? data.url : undefined;
   const withheldPendingRedaction = isWithheldPendingRedaction(data);
   // Present only for staff holding the unredacted permission (the API adds it).
   const staffOriginals = staffOriginalsOf(data);
@@ -628,14 +632,14 @@ export default function MaterialProfile() {
                         </Button>
                       ),
                     )}
-                    {data.url ? (
+                    {originalUrl ? (
                       <Button
                         asChild
                         variant="ghost"
                         className={ASIDE_ACTION}
                       >
                         <a
-                          href={getDocumentLinkUrl(data.url)}
+                          href={getDocumentLinkUrl(originalUrl)}
                           target="_blank"
                           rel={ORIGINAL_DOCUMENT_REL}
                         >

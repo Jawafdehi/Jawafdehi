@@ -42,7 +42,8 @@ export function RestrictedNotice({ restriction }: Readonly<{ restriction: Restri
           {copy[access]}
           {reason ? ` ${copy[reason]}` : null}
         </p>
-        {reason === "unpublished" ? null : (
+        {/* "unpublished" must look exactly like no reason at all. */}
+        {!reason || reason === "unpublished" ? null : (
           // A full page load, not a router link: the Worker answers /sign-in.
           <a
             href={`/sign-in?next=${encodeURIComponent(pathname + search)}`}
