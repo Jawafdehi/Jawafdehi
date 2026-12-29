@@ -3,7 +3,8 @@
 # The website for a closed system: static files and nginx, no Cloudflare, no internet.
 #   docker build -t jawafdehi-web-closed .
 #   docker run -e API_ORIGIN=https://api.example.org -e AUTH_ORIGIN=https://sign-in.example.org ...
-# The addresses are filled in when the container starts, so one image fits every server.
+# The addresses are filled in when the container starts, so one image fits every server. The staff
+# sign-in's client ids are not: they are this repo's defaults, fixed at build time.
 # jawafdehi.org itself is NOT built from this; it runs on the Worker (wrangler.toml).
 FROM --platform=$BUILDPLATFORM oven/bun:1.3-slim AS build
 WORKDIR /src
