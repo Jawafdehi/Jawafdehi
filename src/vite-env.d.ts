@@ -13,6 +13,8 @@ interface ImportMetaEnv {
   // DEV-ONLY: enables the username/password login form ("true"/"false").
   readonly VITE_DEV_AUTH?: string;
   readonly VITE_SENTRY_DSN?: string;
+  /** "true" for the closed-system image: no telemetry, no comments, nothing from outside. */
+  readonly VITE_CLOSED_SITE?: string;
 }
 
 interface ImportMeta {
