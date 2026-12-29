@@ -229,6 +229,15 @@ describe('limits for each kind of record', () => {
     expect([(await open(env, doc(9))).status, (await open(env, doc('linked'))).status]).toEqual([429, 200]);
   });
 
+  it('does not hold earlier views against a reader when the list is missing for a moment', async () => {
+    const { env } = makeEnv();
+    const staff = { level: 'member', role: 'staff' } as const;
+    expect(await opened(env, doc, 120, staff)).toBe(120);
+    forgetPublishedRecords();
+    api.mockImplementation(async () => new Response('', { status: 503 }));
+    expect((await open(env, doc('next'), staff)).status).toBe(200);
+  });
+
   it('still asks for the check first', async () => {
     const { env } = makeEnv({ VISITOR_CHECK_FIRST: vars.VISITOR_CHECK_FIRST });
     expect((await open(env, doc(1), null)).status).toBe(403);

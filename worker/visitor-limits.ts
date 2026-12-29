@@ -449,6 +449,9 @@ async function count(
   const checks: Array<{ name: string; limits: Limits; signInHelps?: boolean; checkHelps?: (over: Window) => boolean }> = [];
   // Kinds have hour and day limits of their own: of the browser's, only the pace is left.
   const paceOnly = (limits: Limits): Limits => (read ? { minute: limits.minute, hour: Infinity, day: Infinity } : limits);
+  // In a counter of its own: when the list of published records is missing for a moment
+  // and the page limits apply, these views must not already have used them up.
+  const pages = read ? `${own}:pace` : own;
   if (aiCrawler) {
     checks.push({ name: `ai-crawler:${visitor}`, limits: limitsFrom(env.VISITOR_LIMIT_CHECKED_ADDRESS), checkHelps: () => false });
   } else if (id && !pass) {
@@ -461,7 +464,7 @@ async function count(
       checks.push({ name: `${own}:${type}`, limits, checkHelps: () => false });
     }
     if (member) {
-      checks.push({ name: own, limits: paceOnly(limitsFrom(env.VISITOR_LIMIT_SIGNED_IN)) });
+      checks.push({ name: pages, limits: paceOnly(limitsFrom(env.VISITOR_LIMIT_SIGNED_IN)) });
     } else if (pass?.level === 'few') {
       checks.push({ name: `few:${visitor}`, limits: limitsFrom(env.VISITOR_LIMIT_WITHOUT_CHECK) });
     } else {
@@ -473,7 +476,7 @@ async function count(
       const limits = paceOnly(checked ? afterCheck : limitsFrom(unchecked));
       // The check keeps the browser's count, so it helps only where its limit is
       // higher. An account has a count of its own.
-      checks.push({ name: own, limits, signInHelps: true, checkHelps: (over) => afterCheck[over] > limits[over] });
+      checks.push({ name: pages, limits, signInHelps: true, checkHelps: (over) => afterCheck[over] > limits[over] });
       if (pass) {
         checks.push({
           name: `${pass.level}-address:${visitor}`,
