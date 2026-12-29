@@ -57,6 +57,7 @@ function makeEnv(extra: Record<string, unknown> = {}) {
   const counters = makeCounters();
   const env = {
     ASSETS: { fetch: async () => new Response('not found', { status: 404 }) },
+    DOCUMENTS: 'open',
     VISITOR_LIMITS: 'on',
     ...NUMBERS,
     VISITOR_COUNTER: counters.binding,
