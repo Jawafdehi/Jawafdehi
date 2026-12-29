@@ -24,6 +24,7 @@
 
 import { hasAdminAccess } from '../src/lib/roles';
 import { isAdminPath, safeNext } from '../src/lib/safe-next';
+import { SIGNED_IN_COOKIE } from '../src/lib/signed-in';
 import { limitPage, type Notice } from './limit-page';
 
 export interface VisitorLimitsEnv {
@@ -708,6 +709,10 @@ function rolesIn(claims: Record<string, unknown>, project: string): string[] {
 const staffSignIn = (next: string, account = '', choose = false) =>
   `/admin/login#${new URLSearchParams({ start: account, next, ...(choose && { choose: '1' }) })}`;
 
+/** For the page's "Sign out" button. The one cookie here that scripts may read. */
+const signedInCookie = (on: boolean) =>
+  `${SIGNED_IN_COOKIE}=${on ? `1; Max-Age=${PASS_SECONDS.member}` : '; Max-Age=0'}; Path=/; Secure; SameSite=Lax`;
+
 /** POST /sign-out: forget the reader pass. The staff session is ended by the admin pages. */
 export function handleSignOut(request: Request): Response {
   if (request.method !== 'POST') {
@@ -716,7 +721,8 @@ export function handleSignOut(request: Request): Response {
   if (request.headers.get('Origin') !== new URL(request.url).origin) {
     return new Response('Forbidden', { status: 403, headers: NO_STORE });
   }
-  const headers = { ...NO_STORE, 'Set-Cookie': `${PASS_COOKIE}=; Max-Age=0; ${COOKIE_ATTRIBUTES}` };
+  const headers = new Headers({ ...NO_STORE, 'Set-Cookie': `${PASS_COOKIE}=; Max-Age=0; ${COOKIE_ATTRIBUTES}` });
+  headers.append('Set-Cookie', signedInCookie(false));
   return new Response(null, { status: 204, headers });
 }
 
@@ -800,11 +806,15 @@ export async function handleSignInCallback(request: Request, env: VisitorLimitsE
     // Roles only choose the page. The staff client, /admin and the API each check for themselves.
     const roles = rolesIn(claims, PUBLIC_PROJECT);
     const staff = hasAdminAccess(roles, roles.includes('admin'));
+    const staffClient = staff && rolesIn(claims, INTERNAL_PROJECT).length > 0;
     let target = next || '/';
-    if (staff && rolesIn(claims, INTERNAL_PROJECT).length) target = staffSignIn(next, sub);
+    if (staffClient) target = staffSignIn(next, sub);
     // Sending them on would loop (/admin asks to sign in again) or strand them on Zitadel's account list.
     else if (isAdminPath(next)) target = `${SIGN_IN_PATH}?${new URLSearchParams({ 'no-access': '1', next })}`;
-    return goTo(target, pass, forget);
+    const res = goTo(target, pass, forget);
+    // Not for staff: they get a session of their own, which only the admin pages can end.
+    res.headers.append('Set-Cookie', signedInCookie(!staffClient));
+    return res;
   } catch (err) {
     console.warn('[visitor-limits] sign-in failed', String((err as Error)?.message ?? err));
     const back = tryAgain('sign-in', next || '/');
