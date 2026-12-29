@@ -36,7 +36,7 @@ const full = { ...BASE, name: { en: `Charge sheet, ${NAME}` }, text: { en: "All 
 function open(shared: object) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(["datalake-material", "ag/1"], shared);
-  render(
+  const view = render(
     <HelmetProvider>
       <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={["/material/ag/1?a=1"]}>
@@ -47,7 +47,7 @@ function open(shared: object) {
       </QueryClientProvider>
     </HelmetProvider>,
   );
-  return client;
+  return { client, ...view };
 }
 const notice = () => screen.queryByTestId("restricted-notice");
 
@@ -86,6 +86,34 @@ describe("a closed or shortened document", () => {
     expect(notice()?.textContent).not.toMatch(/\bcase\b/);
   });
 
+  it("looks the same for an unpublished case as for no reason at all", () => {
+    const html = [{ "jawafdehi:accessReason": "unpublished" }, {}, { "jawafdehi:accessReason": "new reason" }].map((keys) => {
+      const { unmount } = open({ ...BASE, "jawafdehi:access": "closed", ...keys });
+      const shown = notice()?.outerHTML;
+      unmount();
+      return shown;
+    });
+    expect(html[0]).toContain("This document is closed.");
+    expect(new Set(html).size).toBe(1);
+  });
+
+  it.each([closed, preview])("offers none of our files, but keeps the publisher's link: %o", (restricted) => {
+    open({
+      ...restricted,
+      url: "https://ngm-store.jawafdehi.org/a/original.html",
+      associatedMedia: [
+        { contentUrl: "https://s3.jawafdehi.org/a/original.pdf", "jawafdehi:linkRole": "RAW" },
+        { contentUrl: "https://s3.jawafdehi.org/a/original.jpg", "jawafdehi:linkRole": "RAW" },
+        { contentUrl: "https://ciaa.gov.np/a/report.pdf", "jawafdehi:linkRole": "RAW" },
+      ],
+    });
+    const hrefs = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
+    expect(hrefs.join()).not.toContain("original");
+    expect(hrefs).toContain("https://ciaa.gov.np/a/report.pdf");
+    // One of ours would be a button that opens the viewer.
+    expect(screen.queryByRole("button", { name: "PDF" })).toBeNull();
+  });
+
   it("shows no text of a closed document, whatever came with it", () => {
     open({ ...closed, text: { en: "should not be here" }, "jawafdehi:content": { pages: 1, pages_read: 1 } });
     expect(screen.queryByRole("tab")).toBeNull();
@@ -94,7 +122,7 @@ describe("a closed or shortened document", () => {
 
   it("shows a signed-in reader the document, and keeps its title out of the head, the share sheet and the shared copy", async () => {
     getMaterialSignedIn.mockResolvedValue(full);
-    const client = open(closed);
+    const { client } = open(closed);
     expect(await screen.findByRole("heading", { level: 1, name: `Charge sheet, ${NAME}` })).toBeTruthy();
     expect(notice()).toBeNull();
     await waitFor(() => expect(document.title).toContain("Private document"));
@@ -106,7 +134,7 @@ describe("a closed or shortened document", () => {
 
   it("keeps a staff member's version out of the head when the API marks nothing", async () => {
     getMaterialSignedIn.mockResolvedValue({ ...full, description: { en: `About ${NAME}` } });
-    const client = open(BASE);
+    const { client } = open(BASE);
     expect(await screen.findByRole("heading", { level: 1, name: `Charge sheet, ${NAME}` })).toBeTruthy();
     await waitFor(() => expect(document.title).toContain("Private document"));
     expect(document.head.innerHTML).not.toContain(NAME);
