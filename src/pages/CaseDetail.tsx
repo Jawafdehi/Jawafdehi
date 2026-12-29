@@ -27,8 +27,8 @@ import { MissingDetailsSection } from "@/components/case-detail/missing-details-
 import { NotesSection } from "@/components/case-detail/notes-section";
 import { CaseByline } from "@/components/case-detail/case-byline";
 import { CaseStageDates } from "@/components/case-detail/case-stage-dates";
-import { caseStages, caseVerdictForum } from "@/utils/case-stages";
-import { accusedAppeal } from "@/utils/appeal-verdict";
+import { caseStages } from "@/utils/case-stages";
+import { accusedAppeal, outcomeForum } from "@/utils/appeal-verdict";
 import { useIsLoggedIn } from "@/hooks/use-is-logged-in";
 import { CaseTimelineSection } from "@/components/case-detail/case-timeline-section";
 import { MobileShareExpander } from "@/components/case-detail/mobile-share-expander";
@@ -771,7 +771,9 @@ const CaseDetail = () => {
                           language={currentLang}
                           resolvedEntities={resolvedEntities}
                           title={t("caseDetail.partiesInvolved")}
-                          forum={caseVerdictForum(caseData.dates, currentLang)}
+                          forumFor={(entity) =>
+                            outcomeForum(entity, caseData.dates, caseData.appeal_verdicts, currentLang)
+                          }
                           appealFor={appealFor}
                           translateRelation={(relationType) =>
                             t(`caseDetail.relationTypes.${relationType}`, {
