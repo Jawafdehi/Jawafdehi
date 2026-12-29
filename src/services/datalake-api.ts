@@ -15,6 +15,7 @@
  */
 
 import { http, extractErrorMessage } from './http';
+import { getAccessToken } from './oidc-session';
 import { JDSApiError } from './jds-api';
 import { parseCourtCaseRef as parseRefParts } from '@/utils/courtCaseRef';
 import type { CourtCase, CourtCaseHearing, CourtCaseEntity } from '@/types/jds';
@@ -114,6 +115,32 @@ export async function getMaterial(iriOrTail: string): Promise<Material> {
     const response = await http.get<Material>(endpoint);
     return response.data;
   } catch (error) {
+    handleDataLakeError(error, endpoint);
+  }
+}
+
+/** Documents read through the Worker with the reader's own sign-in (worker/reader-api.ts). */
+const readWithSignIn = new Set<string>();
+const readerEndpoint = (tail: string) => `${window.location.origin}/reader-api/materials/${tail}`;
+
+/**
+ * The same document as the signed-in reader gets it, or null when nobody is signed in.
+ *
+ * Staff have a token in the browser, which `http` sends. Readers do not: theirs is
+ * in a cookie only the Worker can open, so the Worker asks for them.
+ */
+export async function getMaterialSignedIn(iriOrTail: string): Promise<Material | null> {
+  if (await getAccessToken()) return getMaterial(iriOrTail);
+  const tail = encodeTail(materialTail(iriOrTail));
+  const endpoint = readerEndpoint(tail);
+  try {
+    const { data } = await http.get<Material>(endpoint);
+    // Where no Worker runs (local development), the site's own page comes back.
+    if (!data || typeof data !== 'object') return null;
+    readWithSignIn.add(tail);
+    return data;
+  } catch (error) {
+    if ((error as { response?: { status?: number } })?.response?.status === 401) return null;
     handleDataLakeError(error, endpoint);
   }
 }
@@ -296,7 +323,8 @@ function queryParam(query?: string): Record<string, string> {
 export const MAX_CONTENT_QUERY = 200;
 
 function contentEndpoint(iriOrTail: string): string {
-  return `/api/materials/${encodeTail(materialTail(iriOrTail))}/content`;
+  const tail = encodeTail(materialTail(iriOrTail));
+  return `${readWithSignIn.has(tail) ? readerEndpoint(tail) : `/api/materials/${tail}`}/content`;
 }
 
 /**
