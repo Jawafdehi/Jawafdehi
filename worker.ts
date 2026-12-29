@@ -408,9 +408,9 @@ const OPEN_FILE_TIMEOUT_MS = 4000;
 /**
  * The file this record may show to readers right now, or null. The API decides
  * (its materials/open_files.py), for every opening anew: only a clear yes with an
- * address on our own file hosts opens anything.
+ * address on our own file hosts, and the ETag of the checked bytes, opens anything.
  */
-async function openFileOf(material: string, env: WorkerEnv): Promise<URL | null> {
+async function openFileOf(material: string, env: WorkerEnv): Promise<{ url: URL; etag: string } | null> {
   try {
     const secret = env.EDGE_SSR_API_SECRET?.trim();
     if (!secret) throw new Error('no secret configured');
@@ -422,9 +422,11 @@ async function openFileOf(material: string, env: WorkerEnv): Promise<URL | null>
     });
     if (res.status === 404) return null;
     if (res.status !== 200) throw new Error(`API answered ${res.status}`);
-    const file = new URL(((await res.json()) as { url: string }).url);
+    const { url, etag } = (await res.json()) as { url: string; etag?: unknown };
+    const file = new URL(url);
     if (file.protocol !== 'https:' || !DOCUMENT_PREVIEW_ALLOWED_HOSTS.has(file.hostname)) throw new Error('not one of our file hosts');
-    return file;
+    if (typeof etag !== 'string' || !etag) throw new Error('no ETag');
+    return { url: file, etag };
   } catch (err) {
     console.error('[open-file] refused:', String((err as Error)?.message ?? err));
     return null;
@@ -433,14 +435,25 @@ async function openFileOf(material: string, env: WorkerEnv): Promise<URL | null>
 
 async function handleDocumentPreview(request: Request, env: WorkerEnv, material: string, ctx?: WorkerContext): Promise<Response> {
   const url = new URL(request.url);
-  const targetUrl = await openFileOf(material, env);
-  if (!targetUrl) return documentsClosed();
+  const file = await openFileOf(material, env);
+  if (!file) return documentsClosed();
+  const targetUrl = file.url;
 
   const upstream = await fetch(targetUrl.toString(), {
+    redirect: 'manual',
     headers: {
       'Accept': 'application/pdf,text/markdown,text/plain,*/*',
     },
   });
+
+  // Other bytes than the checked ones, or a redirect: nothing is sent. Compared
+  // here because the file host ignores If-Match.
+  const etag = upstream.headers.get('ETag')?.replace(/^W\//, '');
+  if (upstream.status < 400 && (upstream.status !== 200 || etag !== `"${file.etag}"`)) {
+    console.error('[open-file] refused: not the checked file', upstream.status);
+    await upstream.body?.cancel();
+    return documentsClosed();
+  }
 
   const headers = new Headers();
   const filename = getPreviewFilename(targetUrl);

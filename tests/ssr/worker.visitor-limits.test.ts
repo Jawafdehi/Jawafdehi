@@ -363,8 +363,11 @@ describe('counting by browser', () => {
 /** The API opens every record; the file host answers `file`. */
 function stubFiles(file: () => Response) {
   const stub = vi.fn(async (url: string) => {
-    if (url.endsWith('/internal/open-file/')) return Response.json({ url: 'https://s3.jawafdehi.org/1.pdf' });
-    return url.endsWith('/internal/document-opened/') ? new Response(null, { status: 204 }) : file();
+    if (url.endsWith('/internal/open-file/')) return Response.json({ url: 'https://s3.jawafdehi.org/1.pdf', etag: 'tag-1' });
+    if (url.endsWith('/internal/document-opened/')) return new Response(null, { status: 204 });
+    const res = file();
+    res.headers.set('ETag', '"tag-1"');
+    return res;
   });
   vi.stubGlobal('fetch', stub);
   return stub;
@@ -841,8 +844,8 @@ describe('the check before the first document', () => {
       url.includes('siteverify')
         ? Response.json({ success: true })
         : url.endsWith('/internal/open-file/')
-          ? Response.json({ url: FILE })
-          : new Response('%PDF'),
+          ? Response.json({ url: FILE, etag: 'tag-1' })
+          : new Response('%PDF', { headers: { ETag: '"tag-1"' } }),
     );
     vi.stubGlobal('fetch', storage);
   });

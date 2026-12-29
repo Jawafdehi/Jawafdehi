@@ -9,7 +9,7 @@ import worker from '../../worker';
 const FILE = 'https://s3.jawafdehi.org/1.pdf';
 const QUERY = '?material=laws%2F1';
 const upstream = vi.fn(async (url: string | Request) =>
-  String(url).endsWith('/internal/open-file/') ? Response.json({ url: FILE }) : new Response('%PDF'),
+  String(url).endsWith('/internal/open-file/') ? Response.json({ url: FILE, etag: 'tag-1' }) : new Response('%PDF', { headers: { ETag: '"tag-1"' } }),
 );
 const counter = vi.fn(() => {
   const within = async () => ({ over: null, retryAfter: 0, fresh: true, left: 4 });

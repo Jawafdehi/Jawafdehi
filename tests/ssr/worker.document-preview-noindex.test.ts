@@ -13,10 +13,16 @@ import { signPass } from '../../worker/visitor-limits';
 const ORIGINAL = 'https://ngm-store.jawafdehi.org/uploads/ciaa/press-releases/files/1235.pdf';
 const VISITOR = { 'CF-Connecting-IP': '192.0.2.10' };
 
+/** The file host's ETag, unless the answer has its own. */
+function withTag(res: Response) {
+  if (!res.headers.has('ETag')) res.headers.set('ETag', '"tag-1"');
+  return res;
+}
+
 /** The API names the record's file; every other request goes to `rest`. */
 function stubFetch(rest: (url: string, init: RequestInit) => Promise<Response>, file = ORIGINAL) {
   vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) =>
-    url.endsWith('/internal/open-file/') ? Response.json({ url: file }) : rest(url, init)));
+    url.endsWith('/internal/open-file/') ? Response.json({ url: file, etag: 'tag-1' }) : withTag(await rest(url, init))));
 }
 
 /** Files are served only to a visitor who is counted (worker/visitor-limits.ts). */
@@ -128,7 +134,7 @@ describe('/document-preview', () => {
     expect(vi.mocked(fetch).mock.calls[1][0]).toBe(ORIGINAL);
   });
 
-  const yes = (url: unknown, status = 200) => async () => Response.json({ url }, { status });
+  const yes = (url: unknown, status = 200, etag: unknown = 'tag-1') => async () => Response.json({ url, etag }, { status });
   it.each<[string, () => Promise<Response>, string?]>([
     ['a no', async () => new Response(null, { status: 404 })],
     ['an error', yes(ORIGINAL, 500)],
@@ -137,6 +143,8 @@ describe('/document-preview', () => {
     ['no answer', async () => { throw new Error('timed out'); }],
     ['no JSON', async () => new Response('<html>')],
     ['no address', yes(undefined)],
+    ['no ETag', yes(ORIGINAL, 200, null)],
+    ['an empty ETag', yes(ORIGINAL, 200, '')],
     ['another host', yes('https://evil.example/1.pdf')],
     ['the private host', yes('https://private-originals.jawafdehi.org/case_uploads/1.pdf')],
     ['no https', yes('http://s3.jawafdehi.org/1.pdf')],
@@ -157,6 +165,32 @@ describe('/document-preview', () => {
     expect(waitUntil).not.toHaveBeenCalled();
     expect(log.mock.calls.join(' ')).not.toMatch(/laws|1235|edge/);
     log.mockRestore();
+  });
+});
+
+describe('a file that is not the checked one', () => {
+  it.each<[string, ResponseInit]>([
+    ['other bytes', { headers: { ETag: '"tag-2"' } }],
+    ['an ETag without quotes', { headers: { ETag: 'tag-1' } }],
+    ['an empty ETag', { headers: { ETag: '' } }],
+    ['a redirect', { status: 302, headers: { Location: 'https://evil.example/1.pdf', ETag: '"tag-1"' } }],
+    ['a part of the file', { status: 206, headers: { ETag: '"tag-1"' } }],
+  ])('is not sent, and not recorded: %s', async (_, init) => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    stubFetch(async () => new Response('SECRET', init));
+    const waitUntil = vi.fn();
+    const res = await worker.fetch(new Request('https://jawafdehi.org/document-preview?material=laws%2F1', { headers: VISITOR }), makeEnv(), { waitUntil });
+    expect([res.status, res.headers.get('Location')]).toEqual([403, null]);
+    expect(await res.text()).not.toContain('SECRET');
+    expect(waitUntil).not.toHaveBeenCalled();
+    expect(vi.mocked(fetch).mock.calls).toHaveLength(2);
+    expect(vi.mocked(fetch).mock.calls[1][1]).toMatchObject({ redirect: 'manual' });
+    log.mockRestore();
+  });
+
+  it('is sent with the weak form of the same ETag', async () => {
+    stubFetch(async () => new Response('%PDF', { headers: { ETag: 'W/"tag-1"' } }));
+    expect((await worker.fetch(new Request('https://jawafdehi.org/document-preview?material=laws%2F1', { headers: VISITOR }), makeEnv())).status).toBe(200);
   });
 });
 
