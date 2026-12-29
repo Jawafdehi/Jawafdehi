@@ -96,7 +96,8 @@ const CaseworkLogin = () => {
         </div>
 
         <div className="space-y-4">
-          <FormError message={error} />
+          {/* The library's own message is for developers. */}
+          <FormError message={error && !devAuthEnabled ? t("admin.login.failed") : error} />
 
           {devAuthEnabled ? (
             <Button

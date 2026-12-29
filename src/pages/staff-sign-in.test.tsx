@@ -118,7 +118,8 @@ describe("/admin/login", () => {
     auth.error = new Error("access_denied");
     open("/admin/login#start=p1&next=%2Fadmin");
     expect(auth.signinRedirect).not.toHaveBeenCalled();
-    expect(document.body.textContent).toContain("access_denied");
+    expect(document.body.textContent).toContain("admin.login.failed");
+    expect(document.body.textContent).not.toContain("access_denied");
     expect(screen.getByRole("link").getAttribute("href")).toBe("/sign-in?choose=1");
   });
 
@@ -166,7 +167,8 @@ describe("/admin/callback", () => {
     open("/admin/callback?error=access_denied&state=s");
     await waitFor(() => expect(at()).toBe("/admin/login"));
     expect(auth.signinRedirect).not.toHaveBeenCalled();
-    expect(document.body.textContent).toContain("access_denied");
+    expect(document.body.textContent).toContain("admin.login.failed");
+    expect(document.body.textContent).not.toContain("access_denied");
   });
 });
 
