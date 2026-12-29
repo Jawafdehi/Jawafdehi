@@ -91,7 +91,7 @@ export function PrivacyEn() {
 
       <h3 id="accounts-and-sign-in">2.7 Accounts and Sign-In</h3>
       <p>
-        Most of the Platform needs no account. You need one only to use services that require sign-in: Jawafdehi Chat (chat.jawafdehi.org) and the signed-in tools of our MCP connector (api.jawafdehi.org/mcp, which lets AI assistants such as Claude or ChatGPT read the archive). Sign-in is handled by our own sign-in service at auth.jawafdehi.org. Our team also uses it to reach internal tools such as the caseworker portal; the staff notice covers those.
+        Most of the Platform needs no account. You need one only to use services that require sign-in: Jawafdehi Chat (chat.jawafdehi.org) and the signed-in tools of our MCP connector (api.jawafdehi.org/mcp, which lets AI assistants such as Claude or ChatGPT read the archive). Sign-in is handled by our own sign-in service at auth.jawafdehi.org. Our team also uses it to reach internal tools such as the caseworker portal; the staff notice covers those. You can also sign in to open more documents a day than you can without an account.
       </p>
       <p>
         When you create an account, we collect your name, email address, and password (stored in a scrambled form we cannot read), and, if you turn it on, two-factor authentication details. If you sign in with Google instead, Google tells us your name, email address, and profile picture. We also keep a record of sign-ins (time, IP address, and browser) for security. We use this information only to let you sign in, decide what you are allowed to do, keep accounts secure, and contact you about your account.
@@ -120,6 +120,9 @@ export function PrivacyEn() {
       </p>
       <p>
         We use these records only to protect the people in our archive, to stop misuse, and to improve our search. We never use them for advertising, and we don't sell or share them. Only a small number of Jawafdehi staff can see them. We keep IP addresses for up to a year and everything else for up to 13 months.
+      </p>
+      <p>
+        <strong>When you open a document.</strong> When we send you a document file, we record which document it was, the time, whether it was viewed or downloaded, and the full IP address, country and browser it was sent to. If you signed in on jawafdehi.org less than a day earlier and have not signed out, we also record your account and whether it has our team's access rights. If not, we record the random number in the cookie that counts your visits (Section 3), so that we can notice bulk copying. It does not tell us who you are. Only Jawafdehi administrators can see these records. We delete them after 90 days, not after the longer periods above. Copies in our regular backups are gone within about 90 more days (Section 10).
       </p>
 
       <h3 id="ai-assistants">2.10 AI Assistants (ChatGPT, Claude and Others)</h3>
@@ -150,7 +153,7 @@ export function PrivacyEn() {
         The Platform uses the following cookies and similar technologies:
       </p>
       <ul>
-        <li><strong>Essential cookies and browser storage</strong>: On jawafdehi.org and research.jawafdehi.org, your language preference (English or Nepali) is saved in your browser. jawafdehi.org also saves your cookie-banner choice and whether you have dismissed the newsletter prompt. If you sign in (Section 2.7), the sign-in service and the service you are using keep you signed in with a cookie or browser storage. On some services, Cloudflare sets a load-balancing cookie (<code>__cflb</code>) so that your visit stays on one server. To stop computer programs from copying the archive, jawafdehi.org limits how many record pages and files each visitor can open. A cookie with a random number, kept for up to 7 days, lets us count for each browser. We also count for each internet address, mainly for browsers that do not keep the cookie. If you pass the human check (Cloudflare Turnstile) or sign in on the check or page-limit screen, the cookie remembers that, and signed-in visits are counted for the account. For pages the counter stores only the times, not which pages you opened. For documents it stores a one-way code for each one until the end of the day. All of it is forgotten within about two days. These are necessary for the site to function and are not used for tracking.</li>
+        <li><strong>Essential cookies and browser storage</strong>: On jawafdehi.org and research.jawafdehi.org, your language preference (English or Nepali) is saved in your browser. jawafdehi.org also saves your cookie-banner choice and whether you have dismissed the newsletter prompt. If you sign in (Section 2.7), the sign-in service and the service you are using keep you signed in with a cookie or browser storage. On some services, Cloudflare sets a load-balancing cookie (<code>__cflb</code>) so that your visit stays on one server. To stop computer programs from copying the archive, jawafdehi.org limits how many record pages and files each visitor can open. A cookie with a random number, kept for up to 7 days, lets us count for each browser. We also count for each internet address, mainly for browsers that do not keep the cookie. If you pass the human check (Cloudflare Turnstile) or sign in on the check or page-limit screen, the cookie remembers that, and signed-in visits are counted for the account. The cookie then also holds your account number, encrypted, for one day, so that we can record it with the documents you open (Section 2.9). For pages the counter stores only the times, not which pages you opened. For documents it stores a one-way code for each one until the end of the day. The counter forgets all of it within about two days. If you open a document without signing in, the random number is also kept with the record of that document for 90 days (Section 2.9). These are necessary for the site to function and are not used for tracking.</li>
         <li><strong>Analytics cookies (optional)</strong>: Set by Google Analytics on jawafdehi.org only after you opt in. These help us understand site usage. They are never set if you decline. Cloudflare Web Analytics (Section 2.3) sets no cookies.</li>
       </ul>
       <p>
@@ -231,6 +234,7 @@ export function PrivacyEn() {
         <li><strong>Application and security logs</strong>: up to 1 year.</li>
         <li><strong>Error-monitoring (Sentry) events</strong>: up to 90 days.</li>
         <li><strong>Records of what is searched for and viewed (Section 2.9), including requests made through the MCP connector (Section 2.10)</strong>: IP addresses kept for up to 1 year; the rest for up to 13 months.</li>
+        <li><strong>Records of documents opened (Section 2.9)</strong>: 90 days.</li>
         <li><strong>Analytics data</strong>: up to 14 months.</li>
         <li><strong>Feedback submissions</strong>: up to 24 months, then deleted unless tied to a published case.</li>
         <li><strong>Allegation reports</strong>: retained for the life of any resulting public record; otherwise purged when closed without action.</li>
