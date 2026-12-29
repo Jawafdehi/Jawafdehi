@@ -90,6 +90,17 @@ describe("legal pages name the Nepal company, on both sites and in both language
   });
 });
 
+describe("the record of opened documents", () => {
+  it.each([
+    ["en", ["the full IP address", "or sign in on jawafdehi.org, the cookie remembers that", "whether it has our team's access rights", "holds your account number, encrypted, for one day", "If we do not record your account with a document you open, the random number is also kept with that record for 90 days", "Records of documents opened (Section 2.9): 90 days."]],
+    ["ne", ["पूरा IP ठेगाना", "वा jawafdehi.org मा साइन इन गर्नुभएमा कुकीले त्यो कुरा सम्झन्छ", "हाम्रो टोलीको पहुँच दिइएको छ कि छैन", "इन्क्रिप्ट गरेर एक दिनसम्म", "तपाईंको खाता नराखिएमा त्यो अनियमित सङ्ख्या त्यही अभिलेखसँग ९० दिनसम्म", "खोलिएका कागजातको अभिलेख (दफा २.९): ९० दिन।"]],
+  ] as const)("the policy says what is kept, about whom and for how long (%s)", (language, sentences) => {
+    state.language = language;
+    const text = textOf("privacy");
+    for (const sentence of sentences) expect(text).toContain(sentence);
+  });
+});
+
 describe("the ChatGPT plugin publisher", () => {
   // OpenAI's directory lists the US Inc as publisher; the pages must say so
   // while keeping the Nepal company as operator and controller.
