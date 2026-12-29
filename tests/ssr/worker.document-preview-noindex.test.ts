@@ -17,6 +17,7 @@ const VISITOR = { 'CF-Connecting-IP': '192.0.2.10' };
 function makeEnv() {
   const within = async () => ({ over: null, retryAfter: 0, fresh: true, left: 4 });
   return {
+    DOCUMENTS: 'open',
     VISITOR_LIMITS: 'on',
     TURNSTILE_SITE_KEY: 'test-site-key',
     TURNSTILE_SECRET_KEY: 'test-secret',

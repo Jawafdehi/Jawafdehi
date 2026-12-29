@@ -67,6 +67,9 @@ EDGE_SSR = "on"
 # Sized for a cold page on a busy API (see DEFAULT_EDGE_API_TIMEOUT_MS in worker.ts).
 EDGE_SSR_API_TIMEOUT_MS = "7000"
 EDGE_SSR_DEADLINE_MS = "12000"
+# Original files through /document-preview: only "open" sends them. Any other
+# value, or none, answers "Documents are closed for the moment".
+DOCUMENTS = "closed"
 # Record pages and original files a visitor may open (worker/visitor-limits.ts).
 # This is the only place with the numbers. Pages are a minute/hour/day.
 # VISITOR_LIMITS = "off" stops counting and limiting pages. Original files are

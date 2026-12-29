@@ -90,6 +90,7 @@ import {
   DOCUMENTS_LEFT_PATH,
   finishVisit,
   handleDocumentsLeft,
+  documentsClosed,
   limitVisitor,
   readPass,
   type VisitorLimitsEnv,
@@ -102,6 +103,8 @@ interface Env extends VisitorLimitsEnv {
   // Edge SSR (see EdgePages below). Plain vars from wrangler.toml unless noted.
   /** "off" turns edge rendering off; pages then get the meta-injection shell. */
   EDGE_SSR?: string;
+  /** "open" sends original files. Anything else, or nothing, keeps them closed. */
+  DOCUMENTS?: string;
   /** Per API call made while rendering. Default 4000. */
   EDGE_SSR_API_TIMEOUT_MS?: string;
   /** For the whole render (a court case makes several calls). Default 8000. */
@@ -1672,6 +1675,8 @@ const site = {
 
     // Original files: a number a day for each visitor.
     if (endpoint === '/document-preview') {
+      // First of all: no counting and no fetch while documents are closed.
+      if (env.DOCUMENTS !== 'open') return documentsClosed();
       // Files are sent on this one host only; every other host answers 404.
       if (url.hostname !== 'jawafdehi.org') {
         return new Response('Not Found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
