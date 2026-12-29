@@ -858,8 +858,8 @@ describe('one sign-in page for readers and staff', () => {
       const page = await send(makeEnv(KEYS).env, to(res));
       expect(page.status).toBe(403);
       const html = await page.text();
-      expect(html).toContain('No admin access');
-      expect(html).toContain('एडमिन पहुँच छैन');
+      expect(html).toContain('Staff access only');
+      expect(html).toContain('कर्मचारीका लागि मात्र');
       expect(html).not.toContain('misuse of information');
       expect(html).toContain('href="/sign-in?choose=1&amp;next=%2F');
     }

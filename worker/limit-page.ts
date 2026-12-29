@@ -134,7 +134,7 @@ export function limitPage(options: LimitPageOptions): Response {
     ],
     address: ['आजको कागजात सीमा पुग्यो। थप हेर्न साइन इन गर्नुहोस्।', 'Daily document limit reached. Sign in to open more.'],
     stop: ['अहिलेको सीमा पुग्यो', "You've reached the limit for now"],
-    'no-access': ['एडमिन पहुँच छैन', 'No admin access'],
+    'no-access': ['कर्मचारीका लागि मात्र', 'Staff access only'],
   }[screen];
 
   const time = (nepali: boolean) => `<b class="time">${waitText(retryAfter ?? 0, nepali)}</b>`;
@@ -191,7 +191,6 @@ ${signInButton}
       'अनुसन्धान वा समाचारका लागि धेरै अभिलेख चाहिए <a href="mailto:inquiry@jawafdehi.org">हामीलाई लेख्नुहोस्</a>।',
       'Need a lot of records for research or reporting? <a href="mailto:inquiry@jawafdehi.org">Write to us</a>.',
     )}</p>`,
-    // ponytail: these two buttons are NOT approved yet (28 Dec 2026).
     'no-access': () => `<a class="b" href="/sign-in?choose=1&amp;next=${encodeURIComponent(next)}">${both('अर्को खाता प्रयोग गर्नुहोस्', 'Use another account')}</a>
 <p><a href="/">${both('गृहपृष्ठमा जानुहोस्', 'Go to the home page')}</a></p>`,
   }[screen]();
