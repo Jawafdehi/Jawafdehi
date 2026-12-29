@@ -82,9 +82,11 @@ import {
   HUMAN_CHECK_PATH,
   SIGN_IN_CALLBACK_PATH,
   SIGN_IN_PATH,
+  SIGN_OUT_PATH,
   handleHumanCheck,
   handleSignIn,
   handleSignInCallback,
+  handleSignOut,
   DOCUMENTS_LEFT_PATH,
   finishVisit,
   handleDocumentsLeft,
@@ -1614,6 +1616,9 @@ const site = {
     }
     if (endpoint === SIGN_IN_PATH) {
       return handleSignIn(request, env);
+    }
+    if (endpoint === SIGN_OUT_PATH) {
+      return handleSignOut(request);
     }
 
     // Original files: a number a day for each visitor.

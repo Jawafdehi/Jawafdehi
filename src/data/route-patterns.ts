@@ -38,6 +38,7 @@ export const WORKER_OWNED_PATHS: readonly string[] = [
   "/documents-left",
   "/human-check",
   "/sign-in",
+  "/sign-out",
   "/api/latest-videos",
 ];
 

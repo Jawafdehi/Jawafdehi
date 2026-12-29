@@ -1952,6 +1952,9 @@
     "login": {
       "title": "Jawafdehi Admin",
       "signingIn": "Signing in…",
+      "signedOut": "You are signed out.",
+      "signIn": "Sign in",
+      "failed": "Sign-in was not completed. Please try again.",
       "ssoButton": "Login with Jawafdehi Auth",
       "invalidCredentials": "Invalid username or password.",
       "loginFailed": "Login failed. Is the backend running with DEV_AUTH?",
@@ -1964,7 +1967,7 @@
     "shell": {
       "title": "Jawafdehi Admin",
       "openNav": "Open navigation menu",
-      "noAccessTitle": "No admin access",
+      "noAccessTitle": "Staff access only",
       "noAccessBody": "Your account ({{username}}) doesn't have a role that grants access to the admin panel. Ask an admin to grant you a role, then sign in again."
     },
     "nav": {

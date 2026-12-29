@@ -667,7 +667,6 @@ describe('the human check', () => {
     }
     expect((await solve(env, 'https://jawafdehi.org//evil.example/')).headers.get('Location')).toBe('/evil.example/');
     expect((await solve(makeEnv().env)).status).toBe(404);
-    expect((await send(makeEnv().env, '/sign-in')).status).toBe(404);
   });
 
   it('refuses an expired, forged or upgraded pass', async () => {
@@ -798,6 +797,127 @@ describe('signing in', () => {
     const res = await send(makeEnv(LIMITS).env, '/consultations/callback?code=c&state=s');
     expect(res.status).toBe(301);
     expect(res.headers.get('Location')).toContain('https://nrn.jawafdehi.org/');
+  });
+});
+
+describe('one sign-in page for readers and staff', () => {
+  const PUBLIC = 'urn:zitadel:iam:org:project:377760393168159088:roles';
+  const INTERNAL = 'urn:zitadel:iam:org:project:377590446026654060:roles';
+  const role = (...names: string[]) => Object.fromEntries(names.map((name) => [name, { org: 'jawafdehi' }]));
+  const TOKEN = 'bearer-that-must-not-leak';
+
+  /** Sign in with these claims; returns the answer to the callback. */
+  async function signIn(claims: unknown, query = '', env: unknown = makeEnv(KEYS).env) {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) =>
+      url.endsWith('/token') ? Response.json({ access_token: TOKEN }) : Response.json(claims),
+    ));
+    const start = await send(env, `/sign-in${query}`);
+    const state = new URL(start.headers.get('Location')!).searchParams.get('state');
+    return send(env, `/consultations/callback?code=c&state=${state}`, { headers: { Cookie: cookieOf(start) } });
+  }
+  const to = (res: Response) => res.headers.get('Location')!;
+  const staffTarget = (res: Response) => {
+    expect(to(res)).toMatch(/^\/admin\/login#/);
+    return Object.fromEntries(new URLSearchParams(to(res).split('#')[1]));
+  };
+  const admin = { sub: 'p1', [PUBLIC]: role('admin'), [INTERNAL]: role('admin', 'staff') };
+
+  it.each(['admin', 'caseworker', 'moderator', 'readonly'])('sends a %s on to the staff sign-in, with a reader pass', async (name) => {
+    const res = await signIn({ sub: 'p1', [PUBLIC]: role(name), [INTERNAL]: role('staff') });
+    expect(staffTarget(res)).toEqual({ start: 'p1', next: '' });
+    expect(res.headers.get('Set-Cookie')).toContain('__Host-visitor-pass=member.');
+  });
+
+  it('keeps the page staff asked for, query included', async () => {
+    const next = '/admin/reviews?state=open&page=2#row';
+    expect(staffTarget(await signIn(admin, `?next=${encodeURIComponent(next)}`)).next).toBe(next);
+  });
+
+  it('sends a reader back to the page, or home', async () => {
+    expect(to(await signIn({ sub: 'p2' }, '?next=%2Fcase%2Fram-case%2F'))).toBe('/case/ram-case/');
+    expect(to(await signIn({ sub: 'p2' }))).toBe('/');
+  });
+
+  it.each([
+    ['missing', {}],
+    ['null', { [PUBLIC]: null, [INTERNAL]: null }],
+    ['text', { [PUBLIC]: 'admin', [INTERNAL]: 'staff' }],
+    ['a list', { [PUBLIC]: ['admin'], [INTERNAL]: ['staff'] }],
+    ['of an unknown role', { [PUBLIC]: role('job_poller'), [INTERNAL]: role('staff') }],
+    ['without the staff client’s project', { [PUBLIC]: role('caseworker') }],
+  ])('signs in as a reader when the roles are %s', async (_, claims) => {
+    const res = await signIn({ sub: 'p3', ...claims });
+    expect(to(res)).toBe('/');
+    expect(res.headers.get('Set-Cookie')).toContain('__Host-visitor-pass=member.');
+  });
+
+  it.each(['/admin', '/admin/reviews?page=2', '/Admin/', '/%61dmin'])('never sends an account without access round to %s again', async (next) => {
+    for (const claims of [{ sub: 'p4' }, { sub: 'p4', [PUBLIC]: role('caseworker') }]) {
+      const res = await signIn(claims, `?next=${encodeURIComponent(next)}`);
+      expect(to(res)).toMatch(/^\/sign-in\?no-access=1&next=/);
+      const page = await send(makeEnv(KEYS).env, to(res));
+      expect(page.status).toBe(403);
+      const html = await page.text();
+      expect(html).toContain('Staff access only');
+      expect(html).toContain('कर्मचारीका लागि मात्र');
+      expect(html).not.toContain('misuse of information');
+      expect(html).toContain('href="/sign-in?choose=1&amp;next=%2F');
+    }
+  });
+
+  it('is not fooled by a path that only starts like /admin', async () => {
+    expect(to(await signIn({ sub: 'p5' }, '?next=%2Fadministration'))).toBe('/administration');
+  });
+
+  it.each(['https://evil.example/', '//evil.example/admin', '/\\evil.example', 'javascript:alert(1)'])('never passes %s on to staff', async (next) => {
+    expect(staffTarget(await signIn(admin, `?next=${encodeURIComponent(next)}`)).next).toBe('/');
+  });
+
+  it('asks which account when told to, and only then', async () => {
+    const prompt = async (path: string) =>
+      new URL(to(await send(makeEnv(KEYS).env, path))).searchParams.get('prompt');
+    expect(await prompt('/sign-in?choose=1')).toBe('select_account');
+    expect(await prompt('/sign-in')).toBeNull();
+  });
+
+  it('still lets staff in without the limits secret', async () => {
+    const res = await send(makeEnv().env, '/sign-in?next=%2Fadmin%2Freviews');
+    expect(staffTarget(res)).toEqual({ start: '', next: '/admin/reviews' });
+    const again = await send(makeEnv().env, '/sign-in?choose=1');
+    expect(staffTarget(again)).toEqual({ start: '', next: '', choose: '1' });
+  });
+
+  it('never lets the access token out: not in an answer, not in a log', async () => {
+    const answers: Response[] = [await signIn(admin), await signIn({ sub: 'p6' }), await signIn({})];
+    // Answers that are not JSON: a parse error would quote them.
+    for (const broken of ['/token', '/userinfo']) {
+      const { env } = makeEnv(KEYS);
+      const start = await send(env, '/sign-in');
+      const state = new URL(to(start)).searchParams.get('state');
+      vi.stubGlobal('fetch', vi.fn(async (url: string) =>
+        url.endsWith(broken) ? new Response(TOKEN) : Response.json({ access_token: TOKEN }),
+      ));
+      answers.push(await send(env, `/consultations/callback?code=c&state=${state}`, { headers: { Cookie: cookieOf(start) } }));
+      expect(to(answers.at(-1)!)).toContain('/human-check?notice=sign-in');
+    }
+    for (const res of answers) {
+      expect(JSON.stringify([...res.headers]) + (await res.text())).not.toContain('bearer-that');
+    }
+    expect(warn).toHaveBeenCalledTimes(3);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('bearer-that');
+  });
+
+  it('signs out only for our own pages, and clears only the reader pass', async () => {
+    const { env } = makeEnv(KEYS);
+    const post = (headers: Record<string, string>) => send(env, '/sign-out', { method: 'POST', headers });
+    const res = await post({ Origin: 'https://jawafdehi.org' });
+    expect(res.status).toBe(204);
+    expect(res.headers.getSetCookie()).toEqual(['__Host-visitor-pass=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax']);
+    for (const headers of [{}, { Origin: 'https://evil.example' }, { Origin: 'null' }] as Record<string, string>[]) {
+      const refused = await post(headers);
+      expect([refused.status, refused.headers.get('Set-Cookie')]).toEqual([403, null]);
+    }
+    expect((await send(env, '/sign-out')).status).toBe(405);
   });
 });
 

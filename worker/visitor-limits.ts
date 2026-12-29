@@ -22,6 +22,8 @@
 // pages are served uncounted, but the check before a first page still stands (it
 // needs no counter) and original files stay closed. Every number is a setting in wrangler.toml.
 
+import { hasAdminAccess } from '../src/lib/roles';
+import { isAdminPath, safeNext } from '../src/lib/safe-next';
 import { limitPage, type Notice } from './limit-page';
 
 export interface VisitorLimitsEnv {
@@ -88,6 +90,7 @@ const WINDOW_MS: Limits = { minute: 60_000, hour: 3_600_000, day: DAY_MS };
 const COUNTER_TIMEOUT_MS = 1000;
 export const HUMAN_CHECK_PATH = '/human-check';
 export const SIGN_IN_PATH = '/sign-in';
+export const SIGN_OUT_PATH = '/sign-out';
 export const DOCUMENTS_LEFT_PATH = '/documents-left';
 
 /**
@@ -552,18 +555,6 @@ const notFound = () => new Response('Not Found', { status: 404, headers: NO_STOR
 const siteKey = (env: VisitorLimitsEnv) =>
   (env.TURNSTILE_SECRET_KEY?.trim() && env.TURNSTILE_SITE_KEY?.trim()) || null;
 
-/** The page to go back to: always a path on this site. */
-function safeNext(value: unknown, origin: string): string {
-  try {
-    const target = new URL(String(value ?? '/'), origin);
-    // One leading slash, or `//host` would leave the site as a Location.
-    if (target.origin === origin) return `/${target.pathname.replace(/^\/+/, '')}${target.search}${target.hash}`;
-  } catch {
-    // Not a URL.
-  }
-  return '/';
-}
-
 const COOKIE_ATTRIBUTES = 'Path=/; Secure; HttpOnly; SameSite=Lax';
 
 function goTo(location: string, ...cookies: string[]): Response {
@@ -649,18 +640,64 @@ export async function handleHumanCheck(
 // it, register the new one there first.
 const AUTH = 'https://auth.jawafdehi.org';
 const CLIENT_ID = '402399748230743441';
-// The org whose login page has Google.
-const SCOPE = 'openid urn:zitadel:iam:org:id:377588697018728812';
+// Roles live in two Zitadel projects: the public one says what a person may do in
+// the API and /admin, and the staff sign-in client lets in only people with a grant
+// in Internal Tools.
+const PUBLIC_PROJECT = '377760393168159088';
+const INTERNAL_PROJECT = '377590446026654060';
+const SCOPE = [
+  'openid',
+  // The org whose login page has Google.
+  'urn:zitadel:iam:org:id:377588697018728812',
+  // Both projects' roles in userinfo. They make the access token stronger, so it
+  // never leaves handleSignInCallback: not to the browser, a log or an error.
+  'urn:zitadel:iam:org:projects:roles',
+  `urn:zitadel:iam:org:project:id:${INTERNAL_PROJECT}:aud`,
+].join(' ');
 export const SIGN_IN_CALLBACK_PATH = '/consultations/callback';
 const SIGN_IN_COOKIE = '__Host-sign-in';
 
-/** GET /sign-in?next=: off to the sign-in service. */
+/** A person's role names in one project; none when the claim is missing or odd. */
+function rolesIn(claims: Record<string, unknown>, project: string): string[] {
+  const roles = claims[`urn:zitadel:iam:org:project:${project}:roles`];
+  return roles && typeof roles === 'object' && !Array.isArray(roles) ? Object.keys(roles) : [];
+}
+
+/**
+ * On to the staff sign-in (src/pages/CaseworkLogin.tsx), which stores the token the
+ * admin pages need. After `#`, so that neither value reaches a server or its logs.
+ */
+const staffSignIn = (next: string, account = '', choose = false) =>
+  `/admin/login#${new URLSearchParams({ start: account, next, ...(choose && { choose: '1' }) })}`;
+
+/** POST /sign-out: forget the reader pass. The staff session is ended by the admin pages. */
+export function handleSignOut(request: Request): Response {
+  if (request.method !== 'POST') {
+    return new Response('Method Not Allowed', { status: 405, headers: { ...NO_STORE, Allow: 'POST' } });
+  }
+  if (request.headers.get('Origin') !== new URL(request.url).origin) {
+    return new Response('Forbidden', { status: 403, headers: NO_STORE });
+  }
+  const headers = { ...NO_STORE, 'Set-Cookie': `${PASS_COOKIE}=; Max-Age=0; ${COOKIE_ATTRIBUTES}` };
+  return new Response(null, { status: 204, headers });
+}
+
+/**
+ * GET /sign-in?next=: off to the sign-in service. The one address for readers and staff.
+ * `choose` always shows the accounts; `no-access` says that an account cannot open /admin.
+ */
 export async function handleSignIn(request: Request, env: VisitorLimitsEnv): Promise<Response> {
-  if (!env.TURNSTILE_SECRET_KEY?.trim() || request.method !== 'GET') return notFound();
+  if (request.method !== 'GET') return notFound();
   const { origin, searchParams } = new URL(request.url);
+  // Empty when no page was asked for: staff then land on the dashboard.
   // `;` would end the cookie; a cookie holds about 4 KB.
-  const wanted = safeNext(searchParams.get('next'), origin).replace(/;/g, '%3B');
-  const next = wanted.length <= 3000 ? wanted : '/';
+  const wanted = searchParams.get('next') ? safeNext(searchParams.get('next'), origin).replace(/;/g, '%3B') : '';
+  const next = wanted.length <= 3000 ? wanted : '';
+  if (searchParams.has('no-access')) {
+    return limitPage({ screen: 'no-access', siteKey: null, signIn: false, retryAfter: null, next: next || '/admin' });
+  }
+  // No secret, no reader pass. Staff must still get in.
+  if (!env.TURNSTILE_SECRET_KEY?.trim()) return goTo(staffSignIn(next, '', searchParams.has('choose')));
   const [state, verifier] = [randomHex(16), randomHex(32)];
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
   const challenge = btoa(String.fromCharCode(...new Uint8Array(digest)))
@@ -675,6 +712,7 @@ export async function handleSignIn(request: Request, env: VisitorLimitsEnv): Pro
     state,
     code_challenge: challenge,
     code_challenge_method: 'S256',
+    ...(searchParams.has('choose') && { prompt: 'select_account' }),
   });
   return goTo(`${AUTH}/oauth/v2/authorize?${query}`, `${SIGN_IN_COOKIE}=${state}.${verifier}.${next}; Max-Age=1800`);
 }
@@ -688,7 +726,7 @@ export async function handleSignInCallback(request: Request, env: VisitorLimitsE
   if (!secret || !started || request.method !== 'GET') return null;
   const { origin, searchParams } = new URL(request.url);
   const [, state, verifier] = started;
-  const next = safeNext(started[3], origin);
+  const next = started[3] && safeNext(started[3], origin);
   const forget = `${SIGN_IN_COOKIE}=; Max-Age=0`;
   try {
     const code = searchParams.get('code');
@@ -705,19 +743,33 @@ export async function handleSignInCallback(request: Request, env: VisitorLimitsE
       }),
     });
     if (!token.ok) throw new Error(`token endpoint answered ${token.status}`);
-    const { access_token: bearer } = (await token.json()) as { access_token?: unknown };
+    // A parse error quotes the text it could not read, here a token: never log it.
+    const { access_token: bearer } = (await token.json().catch(() => {
+      throw new Error('token endpoint sent no JSON');
+    })) as { access_token?: unknown };
     const user = await fetch(`${AUTH}/oidc/v1/userinfo`, {
       signal: AbortSignal.timeout(8000),
       headers: { Authorization: `Bearer ${bearer}` },
     });
     if (!user.ok) throw new Error(`userinfo answered ${user.status}`);
-    const { sub } = (await user.json()) as { sub?: unknown };
+    const claims = (await user.json().catch(() => {
+      throw new Error('userinfo sent no JSON');
+    })) as Record<string, unknown>;
+    const { sub } = claims;
     if (typeof sub !== 'string' || !sub) throw new Error('userinfo named no account');
     const id = (await hmac(secret, `visitor-member:v1:${sub}`)).slice(0, 32);
-    return goTo(next, await passCookie(secret, { level: 'member', id }), forget);
+    const pass = await passCookie(secret, { level: 'member', id });
+    // Roles only choose the page. The staff client, /admin and the API each check for themselves.
+    const roles = rolesIn(claims, PUBLIC_PROJECT);
+    const staff = hasAdminAccess(roles, roles.includes('admin'));
+    let target = next || '/';
+    if (staff && rolesIn(claims, INTERNAL_PROJECT).length) target = staffSignIn(next, sub);
+    // Sending them on would loop (/admin asks to sign in again) or strand them on Zitadel's account list.
+    else if (isAdminPath(next)) target = `${SIGN_IN_PATH}?${new URLSearchParams({ 'no-access': '1', next })}`;
+    return goTo(target, pass, forget);
   } catch (err) {
     console.warn('[visitor-limits] sign-in failed', String((err as Error)?.message ?? err));
-    const back = tryAgain('sign-in', next);
+    const back = tryAgain('sign-in', next || '/');
     back.headers.append('Set-Cookie', `${forget}; ${COOKIE_ATTRIBUTES}`);
     return back;
   }
