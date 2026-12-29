@@ -92,8 +92,8 @@ describe("legal pages name the Nepal company, on both sites and in both language
 
 describe("the record of opened documents", () => {
   it.each([
-    ["en", ["the full IP address", "or sign in on jawafdehi.org, the cookie remembers that", "whether it has our team's access rights", "holds your account number, encrypted, for one day", "Records of documents opened (Section 2.9): 90 days."]],
-    ["ne", ["पूरा IP ठेगाना", "वा jawafdehi.org मा साइन इन गर्नुभएमा कुकीले त्यो कुरा सम्झन्छ", "हाम्रो टोलीको पहुँच दिइएको छ कि छैन", "इन्क्रिप्ट गरेर एक दिनसम्म", "खोलिएका कागजातको अभिलेख (दफा २.९): ९० दिन।"]],
+    ["en", ["the full IP address", "or sign in on jawafdehi.org, the cookie remembers that", "whether it has our team's access rights", "holds your account number, encrypted, for one day", "If we do not record your account with a document you open, the random number is kept", "Records of documents opened (Section 2.9): 90 days."]],
+    ["ne", ["पूरा IP ठेगाना", "वा jawafdehi.org मा साइन इन गर्नुभएमा कुकीले त्यो कुरा सम्झन्छ", "हाम्रो टोलीको पहुँच दिइएको छ कि छैन", "इन्क्रिप्ट गरेर एक दिनसम्म", "तपाईंको खाता अभिलेख नगरिएमा त्यसको सट्टा त्यो अनियमित सङ्ख्या", "खोलिएका कागजातको अभिलेख (दफा २.९): ९० दिन।"]],
   ] as const)("the policy says what is kept, about whom and for how long (%s)", (language, sentences) => {
     state.language = language;
     const text = textOf("privacy");
