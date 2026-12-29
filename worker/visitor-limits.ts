@@ -29,6 +29,8 @@ import { limitPage, type Notice } from './limit-page';
 export interface VisitorLimitsEnv {
   /** "on" turns the limits on; anything else is off. */
   VISITOR_LIMITS?: string;
+  /** "open" sends original files. Anything else, or nothing, keeps them closed. */
+  DOCUMENTS?: string;
   /** Pages a minute/hour/day, e.g. "20/100/500". What each one means: wrangler.toml. */
   VISITOR_LIMIT_NO_COOKIE?: string;
   VISITOR_LIMIT_NEW?: string;
@@ -440,7 +442,8 @@ export async function handleDocumentsLeft(request: Request, env: VisitorLimitsEn
     return new Response('Method Not Allowed', { status: 405, headers: { ...NO_STORE, Allow: 'GET, HEAD' } });
   }
   let headers = {};
-  if (isOn(env) && siteKey(env)) {
+  // No numbers while documents are closed: the site would promise some.
+  if (env.DOCUMENTS === 'open' && isOn(env) && siteKey(env)) {
     try {
       const pass = await readPass(env.TURNSTILE_SECRET_KEY!.trim(), request.headers.get('Cookie'), Date.now());
       const member = pass?.level === 'member';
