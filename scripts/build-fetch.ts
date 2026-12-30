@@ -9,7 +9,8 @@
 // down, and a second try would have gone through.
 //
 // So a request that times out, fails at the network level, or answers 429/5xx
-// is retried with backoff. Anything else (a 4xx, or a 2xx) is returned on the
+// is retried with backoff. A 429 waits longer, because a rate limit does not
+// clear in a few seconds. Anything else (a 4xx, or a 2xx) is returned on the
 // first try: retrying a 404 or a 400 cannot change the answer.
 
 /** Per-attempt timeout. The case-list pages are the slowest calls a build makes. */
@@ -18,6 +19,8 @@ export const BUILD_FETCH_TIMEOUT_MS = 30_000;
 export const BUILD_FETCH_ATTEMPTS = 3;
 /** Wait before the 2nd try; it doubles for each try after that. */
 export const BUILD_FETCH_BACKOFF_MS = 2_000;
+/** Wait after a 429, and the longest wait a Retry-After header can ask for. */
+export const BUILD_FETCH_RATE_LIMIT_WAIT_MS = 60_000;
 
 export interface BuildFetchOptions {
   headers?: Record<string, string>;
@@ -34,6 +37,12 @@ export interface BuildFetchOptions {
 
 function isRetryableStatus(status: number): boolean {
   return status === 429 || status >= 500;
+}
+
+/** Retry-After in whole seconds, plus two to be past the reset. A date or no header: the full wait. */
+function rateLimitWait(res: Response): number {
+  const seconds = /^[1-9]\d*$/.exec(res.headers.get('Retry-After') ?? '')?.[0];
+  return seconds ? Math.min((Number(seconds) + 2) * 1_000, BUILD_FETCH_RATE_LIMIT_WAIT_MS) : BUILD_FETCH_RATE_LIMIT_WAIT_MS;
 }
 
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -53,10 +62,12 @@ export async function fetchWithRetry(url: string, options: BuildFetchOptions = {
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let wait = backoffMs * 2 ** (attempt - 1);
     try {
       const res = await fetchImpl(url, { signal: controller.signal, headers });
       if (!isRetryableStatus(res.status) || attempt === attempts) return res;
       lastError = new Error(`API error ${res.status} fetching ${url}`);
+      if (res.status === 429) wait = rateLimitWait(res);
       // Release the discarded answer's connection before the next try: Node's
       // fetch does not reliably free an unread body, and a run of 5xx answers
       // during the case-list walk would otherwise hold connections open.
@@ -72,7 +83,6 @@ export async function fetchWithRetry(url: string, options: BuildFetchOptions = {
     } finally {
       clearTimeout(timer);
     }
-    const wait = backoffMs * 2 ** (attempt - 1);
     log(`[build-fetch] ${lastError.message} (try ${attempt} of ${attempts}); retrying in ${wait}ms`);
     await sleep(wait);
   }
