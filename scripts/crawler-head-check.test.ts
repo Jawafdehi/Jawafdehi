@@ -5,6 +5,7 @@ import {
   bodyTextLength,
   checkHead,
   isCloudflareChallenge,
+  emptySitemapVerdict,
   pageVerdict,
   runProblem,
   sample,
@@ -187,6 +188,15 @@ describe("a check or a limit page is not a measurement", () => {
     const res = limitPage({ screen, siteKey: "key", signIn: true, retryAfter, next: "/case/namuna/", first: retryAfter === null });
     expect(res.status).toBe(status);
     expect(pageVerdict(res.status, await res.text(), null, 2500, url)).toMatchObject({ ok: false, notMeasured: true });
+  });
+
+  it("treats a sitemap the same way", async () => {
+    const check = limitPage({ screen: "check", siteKey: "key", signIn: true, retryAfter: null, next: "/", first: true });
+    expect(emptySitemapVerdict(check.status, await check.text(), null).notMeasured).toBe(true);
+    expect(emptySitemapVerdict(403, "", "challenge").notMeasured).toBe(true);
+    for (const [status, text] of [[503, ""], [404, "Not Found"], [200, "<urlset></urlset>"]] as const) {
+      expect(emptySitemapVerdict(status, text, null)).toEqual({ ok: false, problems: [`HTTP ${status}, 0 URLs`], title: "" });
+    }
   });
 
   it("calls everything else that is not the page broken", () => {

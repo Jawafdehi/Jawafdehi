@@ -145,6 +145,12 @@ export function pageVerdict(
   return { ok: false, problems: [`HTTP ${status}`], title: "" };
 }
 
+/** A sitemap we got no addresses from: broken, unless a check or a limit page came instead. */
+export function emptySitemapVerdict(status: number, text: string, mitigated: string | null): HeadVerdict {
+  const page = pageVerdict(status, text, null, 0, undefined, mitigated);
+  return page.notMeasured ? page : { ok: false, problems: [`HTTP ${status}, 0 URLs`], title: "" };
+}
+
 /** Fewer measured cases than this say nothing about the site. */
 export const MIN_MEASURED_CASES = 3;
 
@@ -271,9 +277,9 @@ async function main(): Promise<number> {
     const sm = await fetchText(`${base}/sitemap-${section}.xml`);
     const locs = sm.status === 200 ? sitemapLocs(sm.text) : [];
     if (!locs.length) {
-      const problem = `HTTP ${sm.status}, ${locs.length} URLs`;
-      console.log(`✗ sitemap-${section}.xml: ${problem}`);
-      verdicts[section].push({ ok: false, problems: [problem], title: "" });
+      const verdict = emptySitemapVerdict(sm.status, sm.text, sm.mitigated);
+      console.log(`${verdict.notMeasured ? "–" : "✗"} sitemap-${section}.xml: ${verdict.problems.join("; ")}`);
+      verdicts[section].push(verdict);
       continue;
     }
     console.log(`sitemap-${section}.xml: ${locs.length} URLs`);
