@@ -6,10 +6,12 @@ import {
   checkHead,
   isCloudflareChallenge,
   pageVerdict,
+  runProblem,
   sample,
   sitemapLocs,
   tagAttributes,
 } from "./crawler-head-check";
+import { limitPage } from "../worker/limit-page";
 
 const BODY = `<main><h1>नमुना सहकारी प्रकरण</h1><p>${"विवरण ".repeat(600)}</p></main>`;
 
@@ -98,6 +100,12 @@ describe("sample", () => {
     expect(sample(items, 8, 20261124)).not.toEqual(a);
   });
 
+  it("starts with other items on every day of a month", () => {
+    const many = Array.from({ length: 3269 }, (_, i) => i);
+    const first = Array.from({ length: 31 }, (_, day) => sample(many, 1, 20261201 + day)[0]);
+    expect(new Set(first).size).toBeGreaterThan(28);
+  });
+
   it("never asks for more than there is", () => {
     expect(sample([1, 2, 3], 8, 1).sort()).toEqual([1, 2, 3]);
   });
@@ -156,23 +164,62 @@ describe("the canonical must name the page itself", () => {
   });
 });
 
-describe("a Cloudflare challenge is not a measurement", () => {
+describe("a check or a limit page is not a measurement", () => {
+  const url = "https://jawafdehi.org/case/namuna/";
   const challenge =
     "<!DOCTYPE html><html><head><title>Just a moment...</title></head>" +
     '<body><script src="/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1"></script></body></html>';
 
-  it("is recognised", () => {
+  it("knows Cloudflare's own check, by its page or its header", () => {
     expect(isCloudflareChallenge(challenge)).toBe(true);
     expect(isCloudflareChallenge(page(GOOD_HEAD))).toBe(false);
+    for (const status of [200, 403, 503]) {
+      expect(pageVerdict(status, challenge, null, 2500, url)).toMatchObject({ ok: false, notMeasured: true });
+    }
+    expect(pageVerdict(403, "", null, 2500, url, "challenge").notMeasured).toBe(true);
   });
 
-  it("is reported as a challenge, whatever the status, never as a blank page", () => {
-    for (const status of [200, 403, 503]) {
-      const verdict = pageVerdict(status, challenge, null, 2500, "https://jawafdehi.org/case/namuna/");
-      expect(verdict.ok).toBe(false);
-      expect(verdict.problems).toEqual([
-        "Cloudflare challenge served to our fake Googlebot — not a measurement of what Google gets",
-      ]);
-    }
+  it.each([
+    ["check", null, 403],
+    ["check", 60, 429],
+    ["stop", 60, 429],
+  ] as const)("knows the site's own page: %s, %s", async (screen, retryAfter, status) => {
+    const res = limitPage({ screen, siteKey: "key", signIn: true, retryAfter, next: "/case/namuna/", first: retryAfter === null });
+    expect(res.status).toBe(status);
+    expect(pageVerdict(res.status, await res.text(), null, 2500, url)).toMatchObject({ ok: false, notMeasured: true });
+  });
+
+  it("calls everything else that is not the page broken", () => {
+    const broken = [
+      pageVerdict(403, "Forbidden", null, 2500, url),
+      pageVerdict(429, "", null, 2500, url),
+      pageVerdict(503, "Please try again later.", null, 2500, url),
+      pageVerdict(0, "TimeoutError", null, 2500, url),
+      // A blank page stays a blank page, whatever it mentions.
+      pageVerdict(200, page("", "challenges.cloudflare.com"), null, 2500, url),
+    ];
+    for (const verdict of broken) expect([verdict.ok, verdict.notMeasured]).toEqual([false, undefined]);
+  });
+});
+
+describe("runProblem", () => {
+  const good = { ok: true, problems: [], title: "x" };
+  const broken = { ok: false, problems: ["HTTP 503"], title: "" };
+  const unmeasured = { ok: false, notMeasured: true, problems: [], title: "" } as const;
+
+  it("passes when enough cases were measured and none is broken", () => {
+    expect(runProblem([good, good, good, unmeasured], [unmeasured])).toBeNull();
+  });
+
+  it("fails on one broken page, of either kind", () => {
+    expect(runProblem([good, good, good, broken], [])).toContain("1 problem");
+    expect(runProblem([good, good, good], [broken])).toContain("1 problem");
+  });
+
+  it("fails when it could hardly measure a case, and does not call that broken", () => {
+    const problem = runProblem([good, good, unmeasured], [good]);
+    expect(problem).toContain("Only 2 case page(s) could be measured");
+    expect(problem).not.toContain("broken");
+    expect(runProblem([], [])).not.toBeNull();
   });
 });

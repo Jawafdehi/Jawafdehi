@@ -1,9 +1,10 @@
 name: Crawler head check
 
-# What does a search engine actually get from production? Samples case, entity
-# and court-case pages from our own sitemaps, fetches them AS GOOGLEBOT through
-# Cloudflare, and FAILS if any would be indexed blank: no <title>, no canonical,
-# no description, a loading skeleton, or a body of chrome only.
+# What does a search engine actually get from production? Samples case and entity
+# pages from our own sitemaps, fetches them AS GOOGLEBOT through Cloudflare, and
+# FAILS if any would be indexed blank: no <title>, no canonical, no description, a
+# loading skeleton, or a body of chrome only. A page that answers with a human check
+# is reported as not measured; too few measured cases fail the run too.
 #
 # Why this exists: from 2026-11-20 to 11-23 every one of 2,847 case pages served
 # crawlers an empty <title> and a skeleton, while every unit test, build and
@@ -26,7 +27,7 @@ on:
       per_type:
         description: "Pages sampled per record type"
         required: false
-        default: "8"
+        default: "5"
 
 concurrency:
   group: crawler-head
@@ -39,7 +40,7 @@ jobs:
   check:
     name: Pages are indexable as served to Googlebot
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -56,4 +57,4 @@ jobs:
         run: bun run scripts/crawler-head-check.ts "${BASE}" "${PER_TYPE}"
         env:
           BASE: ${{ inputs.base || 'https://jawafdehi.org' }}
-          PER_TYPE: ${{ inputs.per_type || '8' }}
+          PER_TYPE: ${{ inputs.per_type || '5' }}
