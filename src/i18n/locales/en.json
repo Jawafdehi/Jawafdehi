@@ -1267,7 +1267,8 @@
       "rateLimitWaitTime": "{{value}}",
       "rateLimitWaitTimeSeconds": "{{value}}",
       "rateLimitCountdown": "Time remaining: {{time}}",
-      "fileNotSaved": "We could not save your file, so nothing was sent. Your text is still here. Try again, or remove the file and send without it."
+      "fileNotSaved": "We could not save your file, so nothing was sent. Your text is still here. Try again, or remove the file and send without it.",
+      "tryAgain": "Something went wrong. Your text is still here. Please try again."
     },
     "attachment": "Attachment",
     "attachmentOptional": "optional",

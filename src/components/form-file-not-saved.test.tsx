@@ -38,15 +38,15 @@ const FORMS = [
 
 describe.each(FORMS)("the %s form, when the file could not be saved", (_, form, feedbackType) => {
   /** Fill in the form with a file, send it, and get a 503. */
-  const sendWithFile = async () => {
-    post.mockRejectedValueOnce(refuse(503));
+  const sendWithFile = async (refusal: Error = refuse(503, { code: "attachment_not_stored" }), message = "feedback.error.fileNotSaved") => {
+    post.mockRejectedValueOnce(refusal);
     const { container } = render(form());
     const file = new File(["x"], "a.pdf", { type: "application/pdf" });
     fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [file] } });
     fireEvent.change(container.querySelector("#subject")!, { target: { value: "A subject" } });
     fireEvent.change(container.querySelector("#description")!, { target: { value: "What happened" } });
     fireEvent.submit(container.querySelector("form")!);
-    expect((await screen.findByRole("alert")).textContent).toContain("feedback.error.fileNotSaved");
+    expect((await screen.findByRole("alert")).textContent).toBe(message);
     expect((post.mock.calls[0][1] as FormData).get("attachment")).toBeInstanceOf(File);
     return container;
   };
@@ -70,6 +70,23 @@ describe.each(FORMS)("the %s form, when the file could not be saved", (_, form, 
     expect(body).toMatchObject({ feedbackType, subject: "A subject" });
     expect(body.description).toContain("What happened");
     await waitFor(() => expect(screen.queryByText(/fileNotSaved/)).toBeNull());
+  });
+
+  const HTML = "<html><body><h1>503 Service Temporarily Unavailable</h1></body></html>";
+  it.each([
+    ["no code", refuse(503)],
+    ["another code", refuse(503, { code: "busy" })],
+    ["a proxy's HTML", Object.assign(new Error("503"), { response: { status: 503, data: HTML } })],
+    ["no body", Object.assign(new Error("503"), { response: { status: 503 } })],
+  ])("does not blame the file for a 503 with %s, and keeps text and file", async (_what, refusal) => {
+    const container = await sendWithFile(refusal, "feedback.error.tryAgain");
+    expect(container.textContent).not.toMatch(/fileNotSaved|refused 503|Unavailable/);
+    expectText(container);
+
+    // The file is still attached: the next try sends it again.
+    fireEvent.submit(container.querySelector("form")!);
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+    expect((post.mock.calls[1][1] as FormData).get("attachment")).toBeInstanceOf(File);
   });
 
   // The refused try counts towards the hourly limit, so the next one can be a 429.
