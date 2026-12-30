@@ -37,7 +37,8 @@ export function parseMaterialIri(
 }
 
 // A web address on someone else's site: where a public document was published.
-const OWN_HOST_RE = /(^|\.)jawafdehi\./;
+// Storage hosts don't count: a link there names no publisher.
+const OWN_HOST_RE = /(^|\.)(jawafdehi\..+|r2\.dev|r2\.cloudflarestorage\.com)\.?$/;
 
 export function isPublisherUrl(value: string): boolean {
   try {
