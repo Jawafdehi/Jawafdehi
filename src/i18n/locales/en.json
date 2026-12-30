@@ -929,6 +929,7 @@
   },
   "documentSource": {
     "fallbackTitle": "Source {{id}}",
+    "originalClosed": "We hold the original file, but it is not public.",
     "more": "More",
     "viewSource": "View Source",
     "viewSourceN": "View Source {{n}}",

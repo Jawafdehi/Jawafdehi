@@ -215,6 +215,8 @@ export interface EvidenceMaterial {
   source_type?: string | null;
   /** Originals we hold but have not published yet, pending redaction. */
   withheld?: { pdf: boolean; transcript: boolean } | null;
+  /** We hold the original file, but it is not public. Sent only when true. */
+  pdf_closed?: boolean;
   /** Court identifier ("supreme", "patanhc") for court records. */
   court?: string | null;
   /** Who published it (a YouTube channel, a person), when the archive records one. */
