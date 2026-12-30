@@ -32,6 +32,8 @@ const NUMBERS = {
   VISITOR_DOCUMENTS: '5',
   VISITOR_DOCUMENTS_SIGNED_IN: '20',
   VISITOR_DOCUMENTS_ADDRESS: '100',
+  VISITOR_READER_PASSES: '100',
+  VISITOR_READER_PASSES_UNCHECKED: '20',
 };
 const START = Date.parse('2026-12-27T00:00:00Z');
 
@@ -1077,6 +1079,47 @@ describe('one sign-in page for readers and staff', () => {
   });
 });
 
+describe('the pass for the API', () => {
+  const ON = { ...KEYS, READER_PASS_SECRET: 'shared', VISITOR_READER_PASSES: '2', VISITOR_READER_PASSES_UNCHECKED: '1' };
+  const ask = async (env: unknown, level?: Pass['level'], id = 'a') =>
+    send(env, '/reader-pass', {
+      headers: level ? { Cookie: await signPass(SECRET, { level, id: id.repeat(32), account: 'person-1' }, START) } : {},
+    });
+
+  it('is signed as the API expects, and names no account', async () => {
+    const { env } = makeEnv(ON);
+    const res = await ask(env, 'checked');
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+    const body = `checked.${'a'.repeat(32)}.${START / 1000 + 1800}`;
+    expect(await res.text()).toBe(`${body}.${createHmac('sha256', 'shared').update(`reader-pass:v1:${body}`).digest('hex')}`);
+    expect(await (await ask(env, 'member', 'e')).text()).toMatch(/^member\.e{32}\.\d+\.[0-9a-f]{64}$/);
+  });
+
+  it('gives a browser without the check one too, and the cookie it is counted by', async () => {
+    const { env } = makeEnv(ON);
+    const res = await ask(env);
+    const id = (await readPass(SECRET, cookieOf(res), START))!.id;
+    expect(await res.text()).toContain(`checked.${id}.`);
+    const again = await send(env, '/reader-pass', { headers: { Cookie: cookieOf(res) } });
+    expect([again.status, again.headers.get('Set-Cookie')]).toEqual([200, null]);
+    // The next one on this address does the check first.
+    expect([(await ask(env)).status, (await ask(env, 'new', 'b')).status, (await ask(env, 'few', 'd')).status]).toEqual([403, 403, 403]);
+  });
+
+  it('stops an address that keeps solving checks, but not a renewal or an account', async () => {
+    const { env } = makeEnv(ON);
+    const seen: number[] = [];
+    for (const id of ['a', 'b', 'a', 'd']) seen.push((await ask(env, 'checked', id)).status);
+    expect(seen).toEqual([200, 200, 200, 429]);
+    expect((await ask(env, 'member', 'e')).status).toBe(200);
+  });
+
+  it('is off without the shared secret, and closed when the counter is broken', async () => {
+    expect((await ask(makeEnv(KEYS).env, 'checked')).status).toBe(404);
+    expect((await ask(makeEnv({ ...ON, VISITOR_COUNTER: undefined }).env, 'checked')).status).toBe(503);
+  });
+});
+
 describe('failing open', () => {
   it.each([
     ['throws', async () => Promise.reject(new Error('boom'))],
@@ -1104,7 +1147,7 @@ it('wrangler.toml sets every number, or the limits would be off', () => {
   const toml = readFileSync(join(__dirname, '../../wrangler.toml'), 'utf8');
   for (const name of Object.keys(NUMBERS)) {
     const value = new RegExp(`^${name} = "(.+)"$`, 'm').exec(toml)?.[1];
-    expect([name, value]).toEqual([name, expect.stringMatching(name.includes('DOCUMENTS') ? /^\d+$/ : /^\d+\/\d+\/\d+$/)]);
+    expect([name, value]).toEqual([name, expect.stringMatching(/DOCUMENTS|PASSES/.test(name) ? /^\d+$/ : /^\d+\/\d+\/\d+$/)]);
   }
 });
 

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import worker from '../../worker';
 import { readerApiPath } from '../../worker/reader-api';
-import { signPass } from '../../worker/visitor-limits';
+import { readPass, signPass } from '../../worker/visitor-limits';
 
 const SECRET = 'test-secret';
 const TOKEN = 'bearer-that-must-not-leak';
@@ -118,6 +118,19 @@ describe("reading a document with the reader's own sign-in", () => {
       'urn:zitadel:iam:org:project:377590446026654060:roles': { staff: {} },
     };
     expect(cookiesOf(await signIn()).join()).not.toContain('reader-token');
+  });
+
+  it('keeps the role in the pass and the sign-in bound to that pass, with the limits per kind on too', async () => {
+    env = { ...ENV, VISITOR_KIND_LIMITS: 'on' };
+    // An admin whom the staff client does not let in: the one person who gets both.
+    roles = { 'urn:zitadel:iam:org:project:377760393168159088:roles': { admin: {} } };
+    const [pass, own] = cookiesOf(await signIn());
+    expect(await readPass(SECRET, pass, Date.now())).toMatchObject({ level: 'member', account: 'reader-1', role: 'admin' });
+    expect((await read([pass, own])).status).toBe(200);
+    sub = 'reader-2';
+    const [otherPass, otherOwn] = cookiesOf(await signIn());
+    expect((await read([otherPass, own])).status).toBe(401);
+    expect((await read([pass, otherOwn])).status).toBe(401);
   });
 
   it("drops an earlier account's sign-in when the new one does not fit", async () => {
