@@ -217,6 +217,43 @@ describe("SeriesTimelineChart", () => {
     expect(within(screen.getByRole("dialog")).getByText(/दाबी नपुगेको/)).toBeTruthy();
   });
 
+  describe("status", () => {
+    const base = { ...DEEPAK.court_cases[0], case_status: null, verdict_type: null, verdict_date_ad: null, verdict_date_bs: null };
+    const show = (fields: object) =>
+      wrap(<SeriesTimelineChart courtCases={[{ ...base, ...fields }]} members={DEEPAK.members} today={TODAY} />);
+    const popupText = () => {
+      fireEvent.click(chartRows()[0]);
+      return screen.getByRole("dialog").textContent;
+    };
+
+    it("says that an empty status is not recorded, in words and without the open bar", () => {
+      const { container } = show({});
+      const [row] = chartRows();
+      expect(row.getAttribute("aria-label")).toMatch(/, स्थिति नखुलेको$/);
+      expect(row.querySelector("path")).toBeNull();
+      expect(row.innerHTML).not.toContain("--tone-amber");
+      // The legend and the line below explain the hollow circle.
+      expect(container.textContent).toContain("स्थिति नखुलेको");
+      expect(container.textContent).toContain("खाली गोलो");
+      expect(popupText()).toContain("स्थिति नखुलेको");
+      expect(screen.getByRole("dialog").textContent).not.toContain("विचाराधीन");
+    });
+
+    it("shows the register's status when there is only that", () => {
+      const { container } = show({ case_status: "चालु" });
+      expect(chartRows()[0].querySelector("path")).toBeTruthy();
+      expect(container.textContent).not.toContain("स्थिति नखुलेको");
+      expect(popupText()).toContain("चालु");
+    });
+
+    it("shows a verdict when there is only that", () => {
+      const { container } = show({ verdict_type: "CLAIM_DENIED" });
+      expect(chartRows()[0].innerHTML).toContain("--success-strong");
+      expect(container.textContent).not.toContain("स्थिति नखुलेको");
+      expect(popupText()).not.toContain("विचाराधीन");
+    });
+  });
+
   it("regroups the rows by member case on the toggle", () => {
     const { container } = wrap(
       <SeriesTimelineChart courtCases={DEEPAK.court_cases} members={DEEPAK.members} today={TODAY} />,
