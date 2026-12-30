@@ -9,7 +9,7 @@ import { getDocumentLinkUrl, isMissingFile, NO_FILES } from "@/utils/document-pr
 
 const TEXT = {
   file: { en: "This file is not available here", ne: "यो फाइल यहाँ उपलब्ध छैन" },
-  photo: { en: "Photo not available here", ne: "तस्बिर यहाँ उपलब्ध छैन" },
+  photo: { en: "This photo is not available here", ne: "यो तस्बिर यहाँ उपलब्ध छैन" },
 } as const;
 
 export function missingText(what: keyof typeof TEXT): string {

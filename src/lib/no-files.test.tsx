@@ -18,7 +18,7 @@ const PHOTO = "https://s3.jawafdehi.org/case_uploads/photo.webp";
 const CMS_FILE = "https://api.jawafdehi.org/documents/1/report.docx";
 const PUBLISHER = "https://www.ppmo.gov.np/content/1/";
 const FILE_TEXT = "This file is not available here";
-const PHOTO_TEXT = "Photo not available here";
+const PHOTO_TEXT = "This photo is not available here";
 const linkTo = (url: string) => `/document-viewer?${new URLSearchParams({ type: "file", url })}`;
 const hrefs = () => [...document.querySelectorAll("a")].map((a) => a.getAttribute("href"));
 
@@ -115,5 +115,5 @@ it("both texts are in Nepali for a Nepali reader", async () => {
   const { MissingPhotoNote } = await import("@/components/MissingPhotoNote");
   render(<><DocumentNotice refusal={{ why: "missing" }} checkUrl="" returnUrl="" /><MissingPhotoNote urls={[PHOTO]} /></>);
   expect(screen.getByRole("alert").textContent).toBe("यो फाइल यहाँ उपलब्ध छैन");
-  expect(screen.getByText("तस्बिर यहाँ उपलब्ध छैन")).toBeTruthy();
+  expect(screen.getByText("यो तस्बिर यहाँ उपलब्ध छैन")).toBeTruthy();
 });
