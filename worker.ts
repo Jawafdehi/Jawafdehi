@@ -410,9 +410,9 @@ async function reportDocumentOpened(request: Request, env: WorkerEnv, file: { ur
 const OPEN_FILE_TIMEOUT_MS = 4000;
 
 /**
- * The file this record may show to readers right now, or null. The API decides
- * (its materials/open_files.py), for every opening anew: only a clear yes with an
- * address on our own file hosts, and the ETag of the checked bytes, opens anything.
+ * The file this record may show to readers right now, or null. The API decides,
+ * for every opening anew: only a clear yes with an address on our own file hosts,
+ * and the ETag of the checked bytes, opens anything.
  */
 async function openFileOf(material: string, env: WorkerEnv): Promise<{ url: URL; etag: string } | null> {
   try {
