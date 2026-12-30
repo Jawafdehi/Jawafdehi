@@ -13,6 +13,7 @@ import { Eyebrow } from "@/components/ui/eyebrow";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { articlePath } from "@/lib/article-path";
+import { availablePhoto } from "@/lib/no-files";
 import { DotField, ProductTile } from "@/components/updates/feed-tiles";
 import { entriesFor } from "@/data/whats-new";
 import { getArticles } from "@/services/cms-api";
@@ -46,7 +47,7 @@ export const FEED_GRID = "grid grid-cols-1 gap-x-6 gap-y-12 md:grid-cols-2 lg:gr
  */
 export function StoryTile({ article }: Readonly<{ article: ArticleListItem }>) {
   const { t } = useTranslation();
-  const image = article.thumbnail?.url;
+  const image = availablePhoto(article.thumbnail?.url);
 
   return (
     <Link

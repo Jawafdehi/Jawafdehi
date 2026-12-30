@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { Building2, MapPin, User } from "@/components/icons";
 
+import { availablePhoto } from "@/lib/no-files";
 import { cn } from "@/lib/utils";
 import type { EntityKind } from "@/utils/entity-helpers";
 
@@ -23,7 +24,8 @@ interface EntityAvatarProps {
   size?: keyof typeof SIZE;
 }
 
-export function EntityAvatar({ kind, src, size = "lg" }: Readonly<EntityAvatarProps>) {
+export function EntityAvatar({ kind, src: url, size = "lg" }: Readonly<EntityAvatarProps>) {
+  const src = availablePhoto(url);
   // Remember WHICH url failed, not just that one did: a reused instance handed a
   // new `src` must try it rather than inherit the previous entity's glyph.
   const [failedSrc, setFailedSrc] = useState<string | null>(null);

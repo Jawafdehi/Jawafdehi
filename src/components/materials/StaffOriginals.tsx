@@ -9,6 +9,7 @@ import {
   type OriginalArtifact,
   type StaffOriginals as StaffOriginalsFlags,
 } from "@/services/datalake-api";
+import { NO_FILES } from "@/utils/document-preview-url";
 
 /**
  * The staff-only originals of a document: the file as the publisher issued it,
@@ -24,6 +25,7 @@ const BUTTON_CLASS = "h-auto min-h-11 justify-start gap-3 px-4 py-2.5 text-left"
 
 export function StaffOriginals({ tail, flags }: { tail: string; flags: StaffOriginalsFlags }) {
   const [busy, setBusy] = useState<string | null>(null);
+  if (NO_FILES) return null;
 
   async function open(artifact: OriginalArtifact, download: boolean) {
     const id = `${artifact}:${download ? "download" : "view"}`;

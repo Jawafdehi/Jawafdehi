@@ -16,6 +16,7 @@
 // scripts/images/build-optimized.py, which keeps the source at
 // scripts/images/sources/placeholder.png.
 import type { CaseImage } from "@/types/jds";
+import { isMissingFile } from "@/utils/document-preview-url";
 
 export const CASE_PLACEHOLDER_IMAGE = "/assets/placeholder.webp";
 
@@ -35,7 +36,7 @@ export const CASE_PLACEHOLDER_DARK_CLASS = "dark:invert dark:hue-rotate-180";
 export function isValidCaseImage(url?: string | null): boolean {
   const trimmedUrl = url?.trim();
 
-  return Boolean(trimmedUrl) && !trimmedUrl?.includes("/admin/");
+  return Boolean(trimmedUrl) && !trimmedUrl?.includes("/admin/") && !isMissingFile(trimmedUrl);
 }
 
 /**

@@ -15,6 +15,8 @@ interface ImportMetaEnv {
   readonly VITE_SENTRY_DSN?: string;
   /** "true" for the closed-system image: no telemetry, no comments, nothing from outside. */
   readonly VITE_CLOSED_SITE?: string;
+  /** "true" for a build without files: documents and photos say they are not available here. */
+  readonly VITE_NO_FILES?: string;
 }
 
 interface ImportMeta {

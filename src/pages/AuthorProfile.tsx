@@ -15,6 +15,7 @@ import {
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { getAuthorProfile } from "@/services/jds-api";
+import { MissingPhotoNote } from "@/components/MissingPhotoNote";
 import { Seo } from "@/components/Seo";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -31,6 +32,7 @@ import {
 } from "@/utils/seo";
 import type { AuthorLink } from "@/types/jds";
 import { casePath } from "@/lib/case-links";
+import { availablePhoto, noFilesPlugins } from "@/lib/no-files";
 
 // Same icon vocabulary as the team page (src/data/team.ts ContactType), so the
 // two surfaces render the same person the same way.
@@ -146,7 +148,7 @@ export default function AuthorProfile() {
   }
 
   const name = (isNepali && author.name_ne?.trim()) || author.display_name;
-  const photo = author.photo_url?.trim();
+  const photo = availablePhoto(author.photo_url?.trim());
   const pageTitle = isNepali
     ? `${name} — जवाफदेही`
     : `${name} — Jawafdehi`;
@@ -210,6 +212,7 @@ export default function AuthorProfile() {
               {title && (
                 <p className="mt-2 text-lg text-muted-foreground">{title}</p>
               )}
+              <MissingPhotoNote className="mt-1" urls={[author.photo_url]} />
 
               {(author.email || author.links.length > 0) && (
                 <div className="mt-5 flex flex-wrap items-center gap-2">
@@ -259,7 +262,7 @@ export default function AuthorProfile() {
             {/* Markdown-only (no rehype-raw): a biography is prose, and there is
                 no reason for it to be able to inject markup. */}
             <div className="content-prose max-w-3xl text-lg leading-8 text-primary/85">
-              <Markdown remarkPlugins={[remarkGfm]}>{bio}</Markdown>
+              <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={noFilesPlugins()}>{bio}</Markdown>
             </div>
           </section>
         )}
