@@ -929,6 +929,7 @@
   },
   "documentSource": {
     "fallbackTitle": "स्रोत {{id}}",
+    "originalClosed": "मूल फाइल हामीसँग छ, तर सार्वजनिक छैन।",
     "more": "थप",
     "viewSource": "स्रोत हेर्नुहोस्",
     "viewSourceN": "स्रोत {{n}} हेर्नुहोस्",
