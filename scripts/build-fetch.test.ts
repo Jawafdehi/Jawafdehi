@@ -1,5 +1,5 @@
 // Build-script fetches retry a slow or failing API instead of failing the deploy.
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { fetchWithRetry } from './build-fetch.ts';
 
@@ -17,6 +17,10 @@ function harness(responses: Array<Response | Error>) {
   const log = vi.fn();
   return { fetchImpl, sleep, log };
 }
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('fetchWithRetry', () => {
   it('returns the first answer when it is fine, without waiting', async () => {
@@ -36,11 +40,38 @@ describe('fetchWithRetry', () => {
     expect(h.log.mock.calls[0][0]).toMatch(/timed out after 30000ms .*page=2.*try 1 of 3/);
   });
 
-  it('retries a 429 or a 5xx, backing off each time', async () => {
-    const h = harness([status(503), status(429), ok()]);
+  it('retries a 5xx, backing off each time', async () => {
+    const h = harness([status(503), status(502), ok()]);
     const res = await fetchWithRetry('https://api.example/x', h);
     expect(res.status).toBe(200);
     expect(h.sleep.mock.calls.map((call) => call[0])).toEqual([2_000, 4_000]);
+  });
+
+  it.each([
+    ['no Retry-After', undefined, 60_000],
+    ['a short one', '7', 9_000],
+    ['a long one', '3600', 60_000],
+    ['zero', '0', 60_000],
+    ['a date', 'Wed, 30 Dec 2026 07:00:00 GMT', 60_000],
+  ])('waits out a 429 with %s', async (_, retryAfter, wait) => {
+    const limited = new Response('error', { status: 429, headers: retryAfter ? { 'Retry-After': retryAfter } : {} });
+    const h = harness([limited, status(503), ok()]);
+    expect((await fetchWithRetry('https://api.example/x', h)).status).toBe(200);
+    // The 503 after it keeps the normal wait of a second try.
+    expect(h.sleep.mock.calls.map((call) => call[0])).toEqual([wait, 4_000]);
+  });
+
+  it('tries again only once the wait is over, and no more often than before', async () => {
+    vi.useFakeTimers();
+    const { fetchImpl, log } = harness([status(429), status(429), status(429)]);
+    const answer = fetchWithRetry('https://api.example/x', { fetchImpl, log });
+    await vi.advanceTimersByTimeAsync(59_999);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect((await answer).status).toBe(429);
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
   });
 
   it('does not retry a 4xx: the answer would not change', async () => {
