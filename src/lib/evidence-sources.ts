@@ -11,7 +11,7 @@ import { COURT_NAMES } from "@/data/court-names";
 import { formatCourtName } from "@/utils/court-case-format";
 import { NEPALI_MONTHS, adStringToBSString, toNepaliNumerals } from "@/utils/bs-calendar";
 import { extractUrls } from "@/lib/linkify";
-import { withholdUnredacted } from "@/lib/material-links";
+import { isClosedAddress, withholdUnredacted } from "@/lib/material-links";
 import { youtubeId } from "@/lib/youtube-embed";
 import type { EvidenceEntry, EvidenceMaterial, SourceLink } from "@/types/jds";
 
@@ -412,11 +412,15 @@ const isArchiveUrl = (link: string) => /^https?:\/\/(web\.)?archive\.org\//i.tes
 /**
  * The buttons a source row shows, best first: the PDF, the text transcript,
  * the original page, then anything else (other formats, archive snapshots).
- * Staff-only originals are dropped before anything else happens.
+ * Staff-only originals, and links to a file that is not public, are dropped
+ * before anything else happens.
  */
 export function evidenceActions(material: EvidenceMaterial | null | undefined): EvidenceAction[] {
   const raw = (material?.urls ?? []).filter(
-    (u): u is SourceLink => Boolean(u?.link) && /^https?:\/\//i.test(u.link.trim()),
+    (u): u is SourceLink =>
+      Boolean(u?.link) &&
+      /^https?:\/\//i.test(u.link.trim()) &&
+      !(material?.pdf_closed === true && isClosedAddress(u.link)),
   );
   const links = withholdUnredacted(raw, (u) => u.link, (u) => u.role as string);
   const seen = new Set<string>();

@@ -137,7 +137,13 @@ export function isOriginalClosed(data: Material | undefined): boolean {
  * the storage we publish from. Answers for staff can still name it.
  */
 export function isClosedFileLink(data: Material | undefined, href: string | undefined): boolean {
-  return Boolean(href) && isOriginalClosed(data) && !isOurCopy(href!) && !publisherUrl(href);
+  return Boolean(href) && isOriginalClosed(data) && isClosedAddress(href!);
+}
+
+/** The address part of that rule, shared with the case page's source list. */
+export function isClosedAddress(href: string): boolean {
+  const address = href.trim();
+  return !isOurCopy(address) && !publisherUrl(address);
 }
 
 function mediaEntries(data: Material): MediaLink[] {

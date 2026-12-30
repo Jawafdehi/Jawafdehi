@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 import { EvidenceSection } from "@/components/case-detail/evidence-section";
+import { evidenceActions } from "@/lib/evidence-sources";
 import en from "@/i18n/locales/en.json";
 import ne from "@/i18n/locales/ne.json";
 import type { EvidenceEntry, SourceLink } from "@/types/jds";
@@ -103,6 +104,28 @@ describe("EvidenceSection", () => {
     expect(en.documentSource.originalClosed).toBeTruthy();
     expect(ne.documentSource.originalClosed).toBeTruthy();
   });
+
+  it.each(["RAW", "ALTERNATE", "PERMALINK", "MARKDOWN", "REDACTED_PDF", "REDACTED_MARKDOWN", "SOURCE_PAGE", "OTHER"])(
+    "never shows or links the file that is not public, whatever its role: %s",
+    (role) => {
+      const page = "https://ciaa.gov.np/pressrelease/1";
+      const text = `${OUR}a.md`;
+      const closed = ["a.pdf", "a.md", "a.docx", "a"].map((name) => ({ link: ` https://closed-test.jawafdehi.org/${name} `, role }));
+      const kept = [{ link: text, role: "REDACTED_MARKDOWN" }, { link: page, role: "SOURCE_PAGE" }];
+      const urls = [...closed, ...kept] as unknown as SourceLink[];
+
+      const { container, unmount } = renderSection([entry(1, "document", { pdf_closed: true, urls })]);
+      expect(container.innerHTML).not.toContain("closed-test");
+      expect(screen.getByRole("link", { name: /caseSources.action.source/ }).getAttribute("href")).toBe(page);
+      expect(screen.getByText("caseSources.action.text")).toBeTruthy();
+      unmount();
+      // A preview button does not show its address, so check the list behind the buttons too.
+      expect(evidenceActions({ display_name: "x", material_type: "document", pdf_closed: true, urls }).map((a) => a.href)).toEqual([text, page]);
+
+      // Without the API's word that the file is closed, the list is as it was.
+      expect(evidenceActions({ display_name: "x", material_type: "document", urls }).some((a) => a.href.includes("closed-test"))).toBe(true);
+    },
+  );
 
   it.each([[{}], [{ pdf_closed: false }]])("leaves the pending state as it was with %o", (extra) => {
     renderSection([entry(1, "document", { withheld: { pdf: true, transcript: false }, ...extra }), entry(2, "document", extra)]);
