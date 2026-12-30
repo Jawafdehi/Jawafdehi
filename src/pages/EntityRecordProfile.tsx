@@ -14,6 +14,7 @@ import { previewImageUrl, SITE_URL } from "@/utils/seo";
 import { ViewJsonButton } from "@/components/ViewJsonButton";
 import { ShareButton } from "@/components/ShareButton";
 import { EntityAvatar } from "@/components/EntityAvatar";
+import { MissingPhotoNote } from "@/components/MissingPhotoNote";
 import { EntityRelatedCases } from "@/components/EntityRelatedCases";
 import { entityRelatedCasesQuery } from "@/queries/related-cases";
 import { entityCasesPage, entityCasesPagePath } from "@/lib/entity-cases-page";
@@ -463,6 +464,7 @@ export default function EntityRecordProfile() {
                       <p className="mt-2 text-xl text-muted-foreground">{name.ne}</p>
                     ) : null}
                     <p className="mt-3 text-base text-muted-foreground">{identity.join(" · ")}</p>
+                    <MissingPhotoNote className="mt-1" urls={[imageUrl]} />
                     {aliases.length > 0 ? (
                       <p className="mt-1 text-[15px] text-muted-foreground">Also known as {aliases.join(", ")}</p>
                     ) : null}

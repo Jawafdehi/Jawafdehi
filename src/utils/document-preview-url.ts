@@ -23,6 +23,28 @@ function isAbsoluteHttpUrl(url: string): boolean {
   return /^https?:\/\//i.test(url);
 }
 
+/** A build without files. `?.` because the Worker bundles this file without Vite. */
+export const NO_FILES = import.meta.env?.VITE_NO_FILES === "true";
+
+const FILE_HOSTS: ReadonlySet<string> = new Set([...DOCUMENT_PREVIEW_ALLOWED_HOSTS, "private-originals.jawafdehi.org"]);
+
+// The API serves the CMS's files itself: under its public name, and under this build's own.
+const API_HOSTS = ["https://api.jawafdehi.org", import.meta.env?.VITE_JAWAFDEHI_API_BASE_URL].map((origin) =>
+  origin && isAbsoluteHttpUrl(origin) ? new URL(origin).hostname : "",
+);
+
+/** Whether `url` is a file of ours that this build doesn't have. Always false in an ordinary build. */
+export function isMissingFile(url: string | null | undefined): boolean {
+  if (!NO_FILES || !url) return false;
+  try {
+    // A relative address is this site's own file, and it is there.
+    const { hostname, pathname } = new URL(url.trim());
+    return FILE_HOSTS.has(hostname) || (API_HOSTS.includes(hostname) && /^\/(documents|media)\//.test(pathname));
+  } catch {
+    return false;
+  }
+}
+
 /** Whether the in-site viewer can load `url` (through the proxy, or same-origin). */
 export function canPreviewDocument(url: string): boolean {
   if (!isAbsoluteHttpUrl(url)) return true;
@@ -64,7 +86,7 @@ export function isOurDocument(url: string): boolean {
  * to directly.
  */
 export function getDocumentLinkUrl(url: string): string {
-  return isOurDocument(url) ? `/document-viewer?${new URLSearchParams({ type: "file", url })}` : url;
+  return isOurDocument(url) || isMissingFile(url) ? `/document-viewer?${new URLSearchParams({ type: "file", url })}` : url;
 }
 
 /** The first of these links that leads to someone else's site: the publisher's own copy or page. */
@@ -91,6 +113,8 @@ function isHumanCheck(response: Response): boolean {
 /** Why a file was refused, and what the reader can do about it. */
 export type Refusal =
   | { why: "closed" }
+  /** A build without files. */
+  | { why: "missing" }
   | { why: "check" }
   /** Too many pages: the site's own check, on its own page. */
   | { why: "pages" }

@@ -11,11 +11,12 @@ import {
   type EvidenceOrigin,
   type EvidenceRow,
 } from "@/lib/evidence-sources";
+import { missingText } from "@/lib/no-files";
 import { ORIGINAL_DOCUMENT_REL } from "@/lib/original-document";
 import { cn } from "@/lib/utils";
 import { youtubeEmbedUrl, youtubePosterUrl } from "@/lib/youtube-embed";
 import { materialTail } from "@/services/datalake-api";
-import { canPreviewDocument, getDocumentLinkUrl, publisherUrl } from "@/utils/document-preview-url";
+import { canPreviewDocument, getDocumentLinkUrl, isMissingFile, publisherUrl } from "@/utils/document-preview-url";
 
 interface DocumentSourceCardProps {
   row: EvidenceRow;
@@ -128,7 +129,7 @@ export function DocumentSourceCard({ row, showGroup = false, onPreview }: Readon
           <ul>
             {row.actions.map((a) => (
               <li key={a.href}>
-                <a href={a.href} rel={ORIGINAL_DOCUMENT_REL}>{a.href}</a>
+                {isMissingFile(a.href) ? missingText("file") : <a href={a.href} rel={ORIGINAL_DOCUMENT_REL}>{a.href}</a>}
               </li>
             ))}
           </ul>

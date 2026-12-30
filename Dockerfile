@@ -11,7 +11,7 @@ WORKDIR /src
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --ignore-scripts
 COPY . .
-RUN VITE_CLOSED_SITE=true VITE_JAWAFDEHI_API_BASE_URL=https://api-origin.invalid VITE_OIDC_AUTHORITY=https://auth-origin.invalid \
+RUN VITE_CLOSED_SITE=true VITE_NO_FILES=true VITE_JAWAFDEHI_API_BASE_URL=https://api-origin.invalid VITE_OIDC_AUTHORITY=https://auth-origin.invalid \
       bunx --bun vite build \
     && ! grep -rlE "ingest\.(de\.)?sentry\.io" dist/client
 

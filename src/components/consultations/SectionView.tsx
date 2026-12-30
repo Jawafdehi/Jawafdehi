@@ -2,6 +2,7 @@ import Markdown from "react-markdown";
 import { useTranslation } from "react-i18next";
 
 import { FileText, MessageSquare } from "@/components/icons";
+import { noFilesPlugins } from "@/lib/no-files";
 import { cn } from "@/lib/utils";
 import { sectionDomId, type SectionNode } from "@/lib/consultations/section-tree";
 
@@ -65,6 +66,7 @@ export function SectionView({
         {node.body_md && (
           <div className="mt-2 text-[15px] leading-7 text-foreground [&_blockquote]:my-3 [&_p]:my-2">
             <Markdown
+              rehypePlugins={noFilesPlugins()}
               components={{
                 blockquote: ({ children }) => (
                   <blockquote

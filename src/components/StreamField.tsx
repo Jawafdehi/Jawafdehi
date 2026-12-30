@@ -16,6 +16,7 @@ import type {
   StreamImageValue,
 } from "@/types/cms";
 import { casePath } from "@/lib/case-links";
+import { availablePhoto, missingText, withoutMissingFiles } from "@/lib/no-files";
 import { canPreviewDocument, getDocumentLinkUrl } from "@/utils/document-preview-url";
 
 // CMS rich-text/oEmbed HTML is authored by staff, but we sanitize as
@@ -175,12 +176,16 @@ const ImageBlock = ({ value }: { value: StreamImageValue }) => {
   }
   return (
     <figure>
-      <img
-        src={value.image.url}
-        alt={value.image.alt || value.caption || ""}
-        loading="lazy"
-        className="rounded-lg"
-      />
+      {availablePhoto(value.image.url) ? (
+        <img
+          src={value.image.url}
+          alt={value.image.alt || value.caption || ""}
+          loading="lazy"
+          className="rounded-lg"
+        />
+      ) : (
+        <p>{missingText("photo")}</p>
+      )}
       {value.caption ? <figcaption>{value.caption}</figcaption> : null}
     </figure>
   );
@@ -228,7 +233,7 @@ export const StreamField = ({ blocks }: { blocks: StreamBlock[] }) => {
                 key={block.id}
                 // A long bare link would make the page wider than a phone.
                 className="[overflow-wrap:anywhere]"
-                dangerouslySetInnerHTML={{ __html: sanitize(String(block.value)) }}
+                dangerouslySetInnerHTML={{ __html: sanitize(withoutMissingFiles(String(block.value))) }}
               />
             );
           case "quote":

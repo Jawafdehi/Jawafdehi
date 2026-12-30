@@ -3,10 +3,12 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Calendar, ArrowRight } from "@/components/icons";
 
+import { MissingPhotoNote } from "@/components/MissingPhotoNote";
 import { StreamField } from "@/components/StreamField";
 import { formatPublicationDate } from "@/utils/date";
 import type { Article } from "@/types/cms";
 import { casePath } from "@/lib/case-links";
+import { availablePhoto } from "@/lib/no-files";
 
 /**
  * Presentational article view shared by the public Updates detail page and the
@@ -52,7 +54,8 @@ export const ArticleView = ({ article }: { article: Article }) => {
                                 </p>
                             </header>
 
-                            {hero?.url && (
+                            <MissingPhotoNote className="mb-10" urls={[hero?.url]} />
+                            {availablePhoto(hero?.url) && (
                                 <figure className="mb-10 max-w-5xl">
                                     <img
                                         src={hero.url}
