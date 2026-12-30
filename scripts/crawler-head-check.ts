@@ -214,7 +214,7 @@ const GOOGLEBOT = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.co
 // The cases decide whether a run counts (MIN_MEASURED_CASES); the others are a small extra.
 const SECTIONS = [
   { name: "case", minBodyChars: 2500, attempts: 2 },
-  { name: "entity", minBodyChars: 1800, attempts: 1, most: 3 },
+  { name: "entity", minBodyChars: 1800, attempts: 2, most: 3 },
 ] as const;
 
 /** Between two pages: a check should add no load. */
