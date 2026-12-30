@@ -157,9 +157,18 @@ export function verdictLabelKey(verdict: string | null | undefined): string | nu
   return known ? `series.verdict.${known}` : null;
 }
 
-/** A court case is decided once it has a verdict date or a verdict type. */
+/** Decided: a verdict type or date. A date in BS only counts when the register gives no status. */
 export function isCourtCaseDecided(courtCase: SeriesCourtCase): boolean {
-  return Boolean(courtCase.verdict_date_ad || courtCase.verdict_type);
+  const { case_status, verdict_type, verdict_date_ad, verdict_date_bs } = courtCase;
+  return Boolean(verdict_date_ad || verdict_type || (!case_status?.trim() && verdict_date_bs?.trim()));
+}
+
+/**
+ * Nothing recorded about where the case stands: no status, no verdict type and
+ * no verdict date. An empty status is not the same as a pending case.
+ */
+export function isCourtCaseStatusUnknown(courtCase: SeriesCourtCase): boolean {
+  return !courtCase.case_status?.trim() && !isCourtCaseDecided(courtCase);
 }
 
 /** Tier 4: a member's proceedings outside any court (no court-case number). */
@@ -231,11 +240,13 @@ export interface ChartRow {
   start: number;
   /**
    * The verdict date; today while the case is pending; and the start itself
-   * for a case decided on an unrecorded date, so the chart never presents
-   * today as its verdict date.
+   * for a case decided on an unrecorded date or with no recorded status, so
+   * the chart never presents today as its verdict date or as still open.
    */
   end: number;
   decided: boolean;
+  /** No status, verdict type or verdict date is recorded. */
+  statusUnknown: boolean;
   /** False for a decided case whose verdict date is not recorded. */
   verdictDateKnown: boolean;
 }
@@ -274,13 +285,15 @@ export function buildChartGroups(
     if (start == null) continue;
     const verdict = parseAdDate(courtCase.verdict_date_ad);
     const decided = isCourtCaseDecided(courtCase);
-    const pendingEnd = decided ? start : today;
+    const statusUnknown = isCourtCaseStatusUnknown(courtCase);
+    const openEnd = decided || statusUnknown ? start : today;
     rows.push({
       courtCase,
       member: bySlug.get(courtCase.member_slug),
       start,
-      end: Math.max(verdict ?? pendingEnd, start),
+      end: Math.max(verdict ?? openEnd, start),
       decided,
+      statusUnknown,
       verdictDateKnown: verdict != null,
     });
   }
