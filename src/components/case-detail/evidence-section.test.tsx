@@ -3,6 +3,8 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 import { EvidenceSection } from "@/components/case-detail/evidence-section";
+import en from "@/i18n/locales/en.json";
+import ne from "@/i18n/locales/ne.json";
 import type { EvidenceEntry, SourceLink } from "@/types/jds";
 
 vi.mock("react-i18next", () => ({
@@ -83,6 +85,30 @@ describe("EvidenceSection", () => {
     expect(screen.getByText("caseSources.pending")).toBeTruthy();
     expect(screen.getByText("caseSources.pdfPending")).toBeTruthy();
     expect(screen.getByText("caseSources.pendingCount:1")).toBeTruthy();
+  });
+
+  it("says that we hold an original that is not public, and promises nothing", () => {
+    const page = "https://ciaa.gov.np/pressrelease/1";
+    const { container } = renderSection([
+      entry(1, "document", {
+        pdf_closed: true,
+        // Also flagged as pending: the closed sentence wins.
+        withheld: { pdf: true, transcript: true },
+        urls: [{ link: page, role: "SOURCE_PAGE" }] as unknown as SourceLink[],
+      }),
+    ]);
+    expect(screen.getByText("documentSource.originalClosed")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /caseSources.action.source/ }).getAttribute("href")).toBe(page);
+    expect(container.innerHTML).not.toMatch(/caseSources\.(pending|pdfPending|legend)/);
+    expect(en.documentSource.originalClosed).toBeTruthy();
+    expect(ne.documentSource.originalClosed).toBeTruthy();
+  });
+
+  it.each([[{}], [{ pdf_closed: false }]])("leaves the pending state as it was with %o", (extra) => {
+    renderSection([entry(1, "document", { withheld: { pdf: true, transcript: false }, ...extra }), entry(2, "document", extra)]);
+    expect(screen.queryByText("documentSource.originalClosed")).toBeNull();
+    expect(screen.getAllByText("caseSources.pending")).toHaveLength(1);
+    expect(screen.getByText("caseSources.legend")).toBeTruthy();
   });
 
   it("never renders staff-only originals, and links publisher files directly", () => {

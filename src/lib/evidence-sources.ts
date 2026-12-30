@@ -454,11 +454,12 @@ export function evidenceActions(material: EvidenceMaterial | null | undefined): 
   return out;
 }
 
-export type WithheldState = "none" | "all" | "pdf";
+export type WithheldState = "none" | "all" | "pdf" | "closed";
 
 /**
  * What the reader is told is still to come. "all": nothing readable is public
- * yet; "pdf": the transcript is out but the PDF is still being redacted.
+ * yet; "pdf": the transcript is out but the PDF is still being redacted;
+ * "closed": we hold the original, but it is not public, and nothing is promised.
  * Needs the API's `withheld` flags; without them a source with no links says
  * nothing rather than guessing.
  */
@@ -466,6 +467,7 @@ export function withheldState(
   material: EvidenceMaterial | null | undefined,
   actions: EvidenceAction[],
 ): WithheldState {
+  if (material?.pdf_closed === true) return "closed";
   const w = material?.withheld;
   if (!w) return "none";
   const hasPdf = actions.some((a) => a.kind === "pdf");

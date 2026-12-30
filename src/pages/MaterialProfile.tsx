@@ -44,8 +44,11 @@ import { ShareButton } from "@/components/ShareButton";
 import { seriesBySource, seriesSearchPath } from "@/data/material-series";
 import {
   getMaterialSourceLinks,
+  isClosedFileLink,
+  isOriginalClosed,
   isWithheldPendingRedaction,
 } from "@/lib/material-links";
+import { ClosedOriginalNote } from "@/components/ClosedOriginalNote";
 import { RestrictedNotice } from "@/components/materials/RestrictedNotice";
 import { StaffOriginals } from "@/components/materials/StaffOriginals";
 import { restrictionOf } from "@/lib/material-access";
@@ -270,7 +273,8 @@ export default function MaterialProfile() {
   // ours. The API leaves the publisher's link out where it must not be shown.
   const mayLink = (href: string) => !restriction || publisherUrl(href) !== undefined;
   const links = getMaterialSourceLinks(data).filter((link) => mayLink(link.href));
-  const originalUrl = data?.url && mayLink(data.url) ? data.url : undefined;
+  const originalUrl =
+    data?.url && mayLink(data.url) && !isClosedFileLink(data, data.url) ? data.url : undefined;
   const withheldPendingRedaction = isWithheldPendingRedaction(data);
   // Present only for staff holding the unredacted permission (the API adds it).
   const staffOriginals = staffOriginalsOf(data);
@@ -695,7 +699,10 @@ export default function MaterialProfile() {
 
                   {links.some((link) => isOurDocument(link.href)) ? <DocumentsLeftNote /> : null}
 
-                  {withheldPendingRedaction ? (
+                  {/* First: the redaction note below would promise the file. */}
+                  {isOriginalClosed(data) ? (
+                    <ClosedOriginalNote className="mt-4 text-sm leading-6 text-muted-foreground" />
+                  ) : withheldPendingRedaction ? (
                     <p
                       className="mt-4 text-sm leading-6 text-muted-foreground"
                       data-testid="withheld-pending-redaction"
