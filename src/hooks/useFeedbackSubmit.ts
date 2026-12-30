@@ -87,6 +87,9 @@ export function useFeedbackSubmit() {
                         setGeneralError(describeRateLimit(error.retryAfter));
                     } else if (error.statusCode === 400 && error.validationErrors) {
                         setValidationErrors(error.validationErrors);
+                    } else if (error.statusCode === 503 && submission.attachment) {
+                        // Nothing was sent. The caller keeps what was typed.
+                        setGeneralError(t("feedback.error.fileNotSaved"));
                     } else {
                         setGeneralError(error.message);
                     }
@@ -98,7 +101,7 @@ export function useFeedbackSubmit() {
                 setIsSubmitting(false);
             }
         },
-        [describeRateLimit],
+        [describeRateLimit, t],
     );
 
     const getFieldError = useCallback(
