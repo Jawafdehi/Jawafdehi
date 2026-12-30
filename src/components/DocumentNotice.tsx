@@ -2,6 +2,7 @@
 import { useTranslation } from "react-i18next";
 
 import { ExternalLink } from "@/components/icons";
+import { missingText } from "@/lib/no-files";
 import { ORIGINAL_DOCUMENT_REL } from "@/lib/original-document";
 import { cn } from "@/lib/utils";
 import type { Refusal } from "@/utils/document-preview-url";
@@ -35,6 +36,7 @@ export function DocumentNotice({
   // Full page loads, not router links: the Worker or Cloudflare answers these.
   const action = {
     closed: null,
+    missing: null,
     check: [checkUrl, "checkButton"],
     pages: [`/human-check?next=${next}`, "checkButton"],
     documents: [`/sign-in?next=${next}`, "signIn"],
@@ -46,10 +48,12 @@ export function DocumentNotice({
   return (
     <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto px-4 py-6">
       <div role="alert" className="w-full max-w-md rounded-xl border border-border bg-background p-6 text-foreground">
-        <h2 className="text-2xl font-semibold leading-9 text-primary">{t(`documentPreview.${key}Title`, { n })}</h2>
-        <p className="mt-2 text-base leading-7">
-          {why === "signed-in" ? t(`documentPreview.stop${unit}`, { count: Number(amount), n: digits(Number(amount)) }) : t(`documentPreview.${key}`)}
-        </p>
+        <h2 className="text-2xl font-semibold leading-9 text-primary">{why === "missing" ? missingText("file") : t(`documentPreview.${key}Title`, { n })}</h2>
+        {why === "missing" ? null : (
+          <p className="mt-2 text-base leading-7">
+            {why === "signed-in" ? t(`documentPreview.stop${unit}`, { count: Number(amount), n: digits(Number(amount)) }) : t(`documentPreview.${key}`)}
+          </p>
+        )}
         {action ? (
           <a href={action[0]} rel={ORIGINAL_DOCUMENT_REL} className={cn(BUTTON, "w-full justify-center bg-primary-surface text-white")}>
             {t(`documentPreview.${action[1]}`)}
@@ -66,7 +70,7 @@ export function DocumentNotice({
             </a>
           </p>
         ) : null}
-        {why === "closed" ? (
+        {why === "closed" || why === "missing" ? (
           sourceUrl ? (
             <a
               href={sourceUrl}

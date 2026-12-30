@@ -13,7 +13,7 @@ import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import { TranscriptReader } from "@/components/materials/TranscriptReader";
 import { ORIGINAL_DOCUMENT_REL } from "@/lib/original-document";
-import { getDocumentLinkUrl, getDocumentProxyUrl, isOurDocument, refusalOf, type Refusal } from "@/utils/document-preview-url";
+import { getDocumentLinkUrl, getDocumentProxyUrl, isMissingFile, isOurDocument, refusalOf, type Refusal } from "@/utils/document-preview-url";
 
 /**
  * A count from the query string, or undefined.
@@ -36,9 +36,12 @@ function OpenFile({ url }: Readonly<{ url: string }>) {
   const { t } = useTranslation();
   // Through our own door, as a download: the file host itself is closed.
   const file = getDocumentProxyUrl(url, true);
-  const [state, setState] = useState<"asking" | "open" | Refusal>("asking");
+  const missing = isMissingFile(url);
+  const [answer, setState] = useState<"asking" | "open" | Refusal>("asking");
+  const state: typeof answer = missing ? { why: "missing" } : answer;
 
   useEffect(() => {
+    if (missing) return;
     let current = true;
     setState("asking");
     fetch(file, { method: "HEAD" })
@@ -51,7 +54,7 @@ function OpenFile({ url }: Readonly<{ url: string }>) {
     return () => {
       current = false;
     };
-  }, [file]);
+  }, [file, missing]);
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -125,7 +128,7 @@ export default function DocumentPreviewPage() {
 
   // The address bar is anyone's to edit, so only our own files are followed.
   const fileUrl = searchParams.get("type") === "file" ? searchParams.get("url") : null;
-  if (fileUrl && isOurDocument(fileUrl)) return <OpenFile url={fileUrl} />;
+  if (fileUrl && (isOurDocument(fileUrl) || isMissingFile(fileUrl))) return <OpenFile url={fileUrl} />;
 
   if (!document) {
     return (
