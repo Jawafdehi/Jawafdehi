@@ -19,7 +19,7 @@
 import { http as client, API_BASE_URL, extractErrorMessage } from "./http";
 
 import type { ArchiveSearchResponse, ArchiveSearchResult } from "@/types/search";
-import type { CaseImage } from "@/types/jds";
+import type { CaseImage, ImageCredit } from "@/types/jds";
 
 // Note: axios lowercases response header keys, so `res.headers.etag` is the
 // ETag the backend sends as `ETag`. CORS must expose it — the dev proxy is
@@ -757,6 +757,17 @@ export async function uploadCaseImage(
     "/api/case-images/",
     form,
   );
+  return data;
+}
+
+/** Stored on the library image, so it follows the photo to every case using it.
+ *  Blank text removes the credit. */
+export async function saveCaseImageCredit(id: number, credit: ImageCredit): Promise<ImageCredit | null> {
+  if (!credit.text.trim()) {
+    await client.delete(`/api/case-images/${id}/credit/`);
+    return null;
+  }
+  const { data } = await client.put<ImageCredit>(`/api/case-images/${id}/credit/`, credit);
   return data;
 }
 

@@ -289,3 +289,36 @@ describe("EntityImageField", () => {
     expect(input.disabled).toBe(true);
   });
 });
+
+describe("EntityImageField credit", () => {
+  const value = { "@type": "ImageObject", contentUrl: "https://x.org/a.jpg", caption: "c", creditText: "Photo: X" };
+
+  it("edits the credit without touching the rest of the picture", () => {
+    const { onChange } = renderField({ value });
+    fireEvent.change(screen.getByLabelText("Page the photo came from"), { target: { value: "https://x.org/p" } });
+    expect(onChange).toHaveBeenCalledWith({ ...value, isBasedOn: "https://x.org/p" });
+  });
+
+  it("keeps the credit when the picture is replaced", async () => {
+    uploadCaseImage.mockResolvedValue(RESULT);
+    const { input, onChange } = renderField({ value });
+    pick(input);
+    await waitFor(() =>
+      expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ contentUrl: THUMB.src, creditText: "Photo: X" })),
+    );
+  });
+
+  it("keeps a stored value the form cannot show, and drops an emptied one", () => {
+    const license = { "@type": "CreativeWork", url: "https://x.org/l" };
+    const { onChange } = renderField({ value: { ...value, license } });
+    fireEvent.change(screen.getByLabelText("Photo credit"), { target: { value: "" } });
+    const next = onChange.mock.calls[0][0];
+    expect(next.license).toEqual(license);
+    expect(next).not.toHaveProperty("creditText");
+  });
+
+  it.each([[[value, value]], [{ "@type": "ImageObject", caption: "no url" }]])("offers no credit without one usable picture", (stored) => {
+    renderField({ value: stored });
+    expect(screen.queryByLabelText("Photo credit")).toBeNull();
+  });
+});

@@ -8,12 +8,14 @@ import { AlertTriangle, ArrowUpRight } from "@/components/icons";
 
 import { http, API_BASE_URL } from "@/services/http";
 import { entityPath, isEntityRecordTail } from "@/lib/entity-links";
+import { entityImageCredit } from "@/lib/entity-image-credit";
 import { entityImageUrl } from "@/lib/entity-jsonld";
 import { Seo } from "@/components/Seo";
 import { previewImageUrl, SITE_URL } from "@/utils/seo";
 import { ViewJsonButton } from "@/components/ViewJsonButton";
 import { ShareButton } from "@/components/ShareButton";
 import { EntityAvatar } from "@/components/EntityAvatar";
+import { ImageCredit } from "@/components/ImageCredit";
 import { EntityRelatedCases } from "@/components/EntityRelatedCases";
 import { entityRelatedCasesQuery } from "@/queries/related-cases";
 import { entityCasesPage, entityCasesPagePath } from "@/lib/entity-cases-page";
@@ -466,6 +468,7 @@ export default function EntityRecordProfile() {
                     {aliases.length > 0 ? (
                       <p className="mt-1 text-[15px] text-muted-foreground">Also known as {aliases.join(", ")}</p>
                     ) : null}
+                    <ImageCredit credit={entityImageCredit(data as Record<string, unknown>)} className="mt-2" />
                   </div>
                 </header>
 

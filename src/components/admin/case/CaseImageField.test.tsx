@@ -15,8 +15,10 @@ vi.mock("react-i18next", () => ({
 vi.mock("@/hooks/use-toast", () => ({ toast: vi.fn() }));
 
 const uploadCaseImage = vi.fn();
+const saveCaseImageCredit = vi.fn();
 vi.mock("@/services/admin-api", () => ({
   uploadCaseImage: (...args: unknown[]) => uploadCaseImage(...args),
+  saveCaseImageCredit: (...args: unknown[]) => saveCaseImageCredit(...args),
   adminErrorMessage: (_err: unknown, fallback: string) => fallback,
 }));
 
@@ -113,5 +115,41 @@ describe("CaseImageField upload pending state", () => {
     const buttons = screen.getAllByRole("button") as HTMLButtonElement[];
     expect(buttons.length).toBeGreaterThan(1); // Replace + Remove
     expect(buttons.every((b) => b.disabled)).toBe(true);
+  });
+});
+
+describe("CaseImageField credit", () => {
+  it("saves the credit to the image and hands it back in the preview", async () => {
+    const saved = { text: "Photo: X", url: "", license: "" };
+    saveCaseImageCredit.mockResolvedValue(saved);
+    const { onChange } = renderField({ imageId: 9, preview: LADDER });
+
+    expect(screen.queryByText(/Credit not saved yet/)).toBeNull();
+    fireEvent.change(screen.getByLabelText("Photo credit"), { target: { value: "Photo: X" } });
+    expect(screen.getByText(/Credit not saved yet/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Save credit/ }));
+
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith(9, { ...LADDER, credit: saved }));
+    expect(saveCaseImageCredit).toHaveBeenCalledWith(9, saved);
+  });
+
+  it("asks for the credit text, and stops warning when the draft is emptied again", () => {
+    renderField({ imageId: 9, preview: LADDER });
+    const source = screen.getByLabelText("Page the photo came from");
+    fireEvent.change(source, { target: { value: "https://x.org/p" } });
+    expect(screen.getByText(/Fill in the photo credit first/)).toBeTruthy();
+    fireEvent.change(source, { target: { value: "" } });
+    expect(screen.queryByText(/Credit not saved yet/)).toBeNull();
+  });
+
+  it("removes a wrong credit when its text is emptied", async () => {
+    saveCaseImageCredit.mockResolvedValue(null);
+    const credit = { text: "Photo: wrong", url: "", license: "" };
+    const { onChange } = renderField({ imageId: 9, preview: { ...LADDER, credit } });
+
+    fireEvent.change(screen.getByLabelText("Photo credit"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: /Remove credit/ }));
+
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith(9, { ...LADDER, credit: null }));
   });
 });

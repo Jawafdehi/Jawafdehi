@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Loader2, Trash2, Upload } from "@/components/icons";
 import { uploadCaseImage, adminErrorMessage } from "@/services/admin-api";
+import ImageCreditFields from "@/components/admin/ImageCreditFields";
 import { FieldError } from "@/components/admin/FormError";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -10,6 +11,7 @@ import {
   entityImageUrl,
   ENTITY_IMAGE_KEY,
 } from "@/lib/entity-jsonld";
+import { entityImageCredit, withEntityImageCredit } from "@/lib/entity-image-credit";
 
 // The backend's own cap (WAGTAILIMAGES_MAX_UPLOAD_SIZE). Checked here too so an
 // oversize file is refused before it is streamed, rather than after.
@@ -80,6 +82,15 @@ export default function EntityImageField({
   // logo — the honest reading of a field that only speaks for `image`.
   const previewUrl = entityImageUrl({ [ENTITY_IMAGE_KEY]: value });
 
+  const credit = entityImageCredit({ [ENTITY_IMAGE_KEY]: value });
+  // The one picture this field can author a credit on; an array stays opaque.
+  const creditable =
+    !previewUrl || Array.isArray(value)
+      ? null
+      : value && typeof value === "object"
+        ? value
+        : entityImageObject(previewUrl);
+
   // One setter for both the local spinner and the parent's save gate, so the
   // two can never disagree about whether an upload is still in flight.
   const setPending = (pending: boolean) => {
@@ -119,7 +130,9 @@ export default function EntityImageField({
       // nowhere to put a srcset, so the choice is one url for every consumer.
       // The oversize-for-an-avatar tradeoff is noted rather than hidden.
       const r = result.thumbnail;
-      onChange(entityImageObject(r.src, r.width, r.height));
+      // The library's credit for these bytes, else the one already typed here:
+      // it stays visible below for the editor to correct.
+      onChange(withEntityImageCredit(entityImageObject(r.src, r.width, r.height), r.credit ?? credit));
       toast({ title: "Picture uploaded", description: file.name });
     } catch (err) {
       setError(adminErrorMessage(err, "Upload failed"));
@@ -217,6 +230,14 @@ export default function EntityImageField({
           )}
         </div>
       </div>
+
+      {creditable && (
+        <ImageCreditFields
+          credit={credit}
+          onChange={(next) => onChange(withEntityImageCredit(creditable, next))}
+          disabled={uploading || disabled}
+        />
+      )}
 
       {/* An `image` this field cannot author is left exactly as stored; say so,
           rather than letting a Replace look like it edited one of several.

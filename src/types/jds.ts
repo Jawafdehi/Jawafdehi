@@ -104,6 +104,13 @@ export type EntityOutcome =
   | "abated"
   | "remanded";
 
+/** Who made a photo. `url` is the page it came from; both extras may be "". */
+export interface ImageCredit {
+  text: string;
+  url: string;
+  license: string;
+}
+
 /** A case image, pre-rendered by the backend into a responsive width ladder.
  *
  * Everything an `<img>` needs except `sizes`, which is per-layout and so belongs
@@ -121,6 +128,7 @@ export interface CaseImage {
   width: number;
   height: number;
   alt: string;
+  credit?: ImageCredit | null;
 }
 
 export interface JawafEntity {
