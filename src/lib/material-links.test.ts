@@ -124,7 +124,7 @@ describe("getMaterialSourceLinks never renders a private-bucket link", () => {
 });
 
 describe("an original we hold that is not public", () => {
-  const CLOSED = "https://files.jawafdehi.org/a.pdf";
+  const CLOSED = "https://closed-test.jawafdehi.org/a.pdf";
   const PAGE = "https://ciaa.gov.np/pressrelease/1";
   const TEXT = "https://s3.jawafdehi.org/case_uploads/a.md";
   const material = (pdf?: unknown): Material =>

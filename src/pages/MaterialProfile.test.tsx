@@ -815,7 +815,7 @@ describe("MaterialProfile — a file withheld pending redaction (JAW-167)", () =
 });
 
 describe("MaterialProfile: an original we hold that is not public", () => {
-  const CLOSED = "https://files.jawafdehi.org/a.pdf";
+  const CLOSED = "https://closed-test.jawafdehi.org/a.pdf";
   const PAGE = "https://ciaa.gov.np/pressrelease/1";
   const open = async (pdf: Record<string, unknown> | undefined, extra: Record<string, unknown> = {}) => {
     getMaterial.mockResolvedValue(
@@ -861,7 +861,7 @@ describe("MaterialProfile: an original we hold that is not public", () => {
     expect(note()).toBeTruthy();
     expect(screen.queryByRole("link", { name: /Original source/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "PDF" })).toBeNull();
-    expect(container.querySelector('a[href*="files.jawafdehi.org"]')).toBeNull();
+    expect(container.querySelector('a[href*="closed-test.jawafdehi.org"]')).toBeNull();
   });
 
   it("keeps the publisher's own address as the original source", async () => {
