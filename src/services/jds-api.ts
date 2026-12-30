@@ -107,6 +107,7 @@ export interface ApiErrorResponse {
   detail?: string;
   details?: ValidationError;
   retryAfter?: number;
+  code?: string;
 }
 
 // ============================================================================
@@ -119,6 +120,7 @@ export class JDSApiError extends Error {
   originalError?: unknown;
   validationErrors?: ValidationError;
   retryAfter?: number;
+  code?: string;
 
   constructor(
     message: string,
@@ -126,7 +128,8 @@ export class JDSApiError extends Error {
     endpoint?: string,
     originalError?: unknown,
     validationErrors?: ValidationError,
-    retryAfter?: number
+    retryAfter?: number,
+    code?: string
   ) {
     super(message);
     this.name = 'JDSApiError';
@@ -135,6 +138,7 @@ export class JDSApiError extends Error {
     this.originalError = originalError;
     this.validationErrors = validationErrors;
     this.retryAfter = retryAfter;
+    this.code = code;
   }
 }
 
@@ -153,6 +157,7 @@ function handleApiError(error: unknown, endpoint: string): never {
     error,
     response?.data?.details,
     response?.data?.retryAfter,
+    response?.data?.code,
   );
 }
 
