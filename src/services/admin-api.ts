@@ -407,13 +407,17 @@ export async function getMaterialByPath<T = Record<string, unknown>>(
 // --- Material write surface (data-lake role) ------------------------------
 // A material is a schema.org JSON-LD doc keyed by its @id IRI. Create upserts by
 // @id; update replaces the doc at <source>/<ident> (the body @id must match).
+// The policy also applies to a material that already exists at that @id.
 export async function createMaterial<T = Record<string, unknown>>(
   jsonld: Record<string, unknown>,
-  materialType?: string,
+  materialType: string,
+  visibilityPolicy: "PUBLIC" | "CASE_GATED",
 ): Promise<T> {
-  const body = materialType
-    ? { material: jsonld, material_type: materialType }
-    : jsonld;
+  const body = {
+    material: jsonld,
+    material_type: materialType,
+    visibility_policy: visibilityPolicy,
+  };
   const { data } = await client.post<T>("/api/materials/", body);
   return data;
 }

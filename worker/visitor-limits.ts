@@ -24,6 +24,7 @@
 
 import { hasAdminAccess } from '../src/lib/roles';
 import { isAdminPath, safeNext } from '../src/lib/safe-next';
+import { SIGNED_IN_COOKIE } from '../src/lib/signed-in';
 import { limitPage, type Notice } from './limit-page';
 
 export interface VisitorLimitsEnv {
@@ -755,6 +756,10 @@ function rolesIn(claims: Record<string, unknown>, project: string): string[] {
 const staffSignIn = (next: string, account = '', choose = false) =>
   `/admin/login#${new URLSearchParams({ start: account, next, ...(choose && { choose: '1' }) })}`;
 
+/** For the page's "Sign out" button. The one cookie here that scripts may read. */
+const signedInCookie = (on: boolean) =>
+  `${SIGNED_IN_COOKIE}=${on ? `1; Max-Age=${PASS_SECONDS.member}` : '; Max-Age=0'}; Path=/; Secure; SameSite=Lax`;
+
 /** POST /sign-out: forget the reader pass and sign-in. The staff session is ended by the admin pages. */
 export function handleSignOut(request: Request): Response {
   if (request.method !== 'POST') {
@@ -765,6 +770,7 @@ export function handleSignOut(request: Request): Response {
   }
   const headers = new Headers(NO_STORE);
   for (const name of [PASS_COOKIE, TOKEN_COOKIE]) headers.append('Set-Cookie', `${name}=; Max-Age=0; ${COOKIE_ATTRIBUTES}`);
+  headers.append('Set-Cookie', signedInCookie(false));
   return new Response(null, { status: 204, headers });
 }
 
@@ -857,7 +863,10 @@ export async function handleSignInCallback(request: Request, env: VisitorLimitsE
     const keep = env.READER_SIGN_IN === 'on' && !staffClient && typeof bearer === 'string' && Number(lifetime) > 0;
     const own = keep ? await tokenCookie(secret, id, bearer as string, Math.floor(Number(lifetime))) : null;
     // Without one, an earlier account's must not stay behind.
-    return goTo(target, pass, own ?? `${TOKEN_COOKIE}=; Max-Age=0`, forget);
+    const res = goTo(target, pass, own ?? `${TOKEN_COOKIE}=; Max-Age=0`, forget);
+    // Not for staff: they get a session of their own, which only the admin pages can end.
+    res.headers.append('Set-Cookie', signedInCookie(!staffClient));
+    return res;
   } catch (err) {
     console.warn('[visitor-limits] sign-in failed', String((err as Error)?.message ?? err));
     const back = tryAgain('sign-in', next || '/');

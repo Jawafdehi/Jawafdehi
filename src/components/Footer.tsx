@@ -12,6 +12,7 @@ import { API_BASE_URL } from "@/services/http";
 import { cn } from "@/lib/utils";
 import { ShaderBackdrop } from "@/components/brand-shaders/shader-backdrop";
 import { NewsletterForm } from "@/components/home/newsletter-form";
+import { ReaderSignOut } from "@/components/ReaderSignOut";
 import { currentSiteVariant } from "@/lib/site-host";
 
 type FooterLink = {
@@ -253,7 +254,8 @@ export const Footer = () => {
           <p>
             {t("footer.allDataPublicDomain")}
           </p>
-          <div className="flex gap-4">
+          <div className="flex flex-wrap gap-x-4 gap-y-2">
+            <ReaderSignOut />
             <Link to="/privacy/" className="transition-colors hover:text-[var(--footer-fg)]">
               {t("footer.privacy")}
             </Link>
