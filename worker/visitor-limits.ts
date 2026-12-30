@@ -58,6 +58,8 @@ export interface VisitorLimitsEnv {
   /** Secret. Also signs the pass cookie, so without it there is neither a check
    *  nor a sign-in level, and rotating it ends every pass. */
   TURNSTILE_SECRET_KEY?: string;
+  /** "on" keeps a reader's sign-in, encrypted, to read documents with. Anything else is off. */
+  READER_SIGN_IN?: string;
   VISITOR_COUNTER?: {
     idFromName(name: string): unknown;
     get(id: unknown): {
@@ -245,8 +247,8 @@ async function hmac(secret: string, message: string): Promise<string> {
 const unhex = (text: string) => Uint8Array.from(text.match(/../g) ?? [], (pair) => Number.parseInt(pair, 16));
 
 /** AES-GCM under a key of its own. `boundTo` is checked too: the text opens in no other pass. */
-async function accountCipher(secret: string, iv: Uint8Array, boundTo: string) {
-  const key = await crypto.subtle.importKey('raw', unhex(await hmac(secret, 'visitor-account-key:v1')), 'AES-GCM', false, [
+async function accountCipher(secret: string, iv: Uint8Array, boundTo: string, purpose = 'visitor-account-key:v1') {
+  const key = await crypto.subtle.importKey('raw', unhex(await hmac(secret, purpose)), 'AES-GCM', false, [
     'encrypt',
     'decrypt',
   ]);
@@ -282,6 +284,49 @@ export async function readPass(secret: string, cookies: string | null, now: numb
     const cipher = await accountCipher(secret, unhex(sealed.slice(0, 24)), `${level}.${id}.${expires}`);
     const account = new TextDecoder().decode(await crypto.subtle.decrypt(...cipher, unhex(sealed.slice(24))));
     return { level: 'member', id, account };
+  } catch {
+    return null;
+  }
+}
+
+// --- The reader's own sign-in, for the API ------------------------------------
+//
+// What the sign-in service gave us, encrypted, in a cookie no script can read. Only
+// worker/reader-api.ts opens it, to read one document as this reader. It opens only
+// next to the pass of the same account, and signing out clears both.
+
+const TOKEN_COOKIE = '__Host-reader-token';
+const TOKEN_KEY = 'reader-token-key:v1';
+/** Browsers drop a cookie over 4096 bytes, name and attributes included. */
+const TOKEN_COOKIE_MAX = 3900;
+
+const toBase64Url = (bytes: Uint8Array) =>
+  btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const fromBase64Url = (text: string) =>
+  Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), (char) => char.charCodeAt(0));
+
+/** Null when it would not fit: the reader is then signed in, but reads what everyone reads. */
+async function tokenCookie(secret: string, memberId: string, token: string, seconds: number): Promise<string | null> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const cipher = await accountCipher(secret, iv, memberId, TOKEN_KEY);
+  const sealed = new Uint8Array(await crypto.subtle.encrypt(...cipher, new TextEncoder().encode(token)));
+  const cookie = `${TOKEN_COOKIE}=${toBase64Url(iv)}.${toBase64Url(sealed)}; Max-Age=${Math.min(seconds, PASS_SECONDS.member)}`;
+  if (cookie.length <= TOKEN_COOKIE_MAX) return cookie;
+  console.warn('[visitor-limits] the sign-in does not fit in a cookie', cookie.length);
+  return null;
+}
+
+/** The signed-in reader's token for the API, or null. Never put it in an answer or a log. */
+export async function readerToken(request: Request, env: VisitorLimitsEnv): Promise<string | null> {
+  if (env.READER_SIGN_IN !== 'on') return null;
+  const secret = env.TURNSTILE_SECRET_KEY?.trim();
+  const cookies = request.headers.get('Cookie');
+  const pass = secret ? await readPass(secret, cookies, Date.now()) : null;
+  const sealed = new RegExp(`(?:^|;\\s*)${TOKEN_COOKIE}=([\\w-]{16})\\.([\\w-]{20,4000})(?:;|$)`).exec(cookies ?? '');
+  if (!secret || pass?.level !== 'member' || !sealed) return null;
+  try {
+    const cipher = await accountCipher(secret, fromBase64Url(sealed[1]), pass.id, TOKEN_KEY);
+    return new TextDecoder().decode(await crypto.subtle.decrypt(...cipher, fromBase64Url(sealed[2])));
   } catch {
     return null;
   }
@@ -688,11 +733,13 @@ const SCOPE = [
   'openid',
   // The org whose login page has Google.
   'urn:zitadel:iam:org:id:377588697018728812',
-  // Both projects' roles in userinfo. They make the access token stronger, so it
-  // never leaves handleSignInCallback: not to the browser, a log or an error.
+  // Both projects' roles in userinfo. They make the access token stronger, so no
+  // script, log or error ever gets it: only tokenCookie, encrypted.
   'urn:zitadel:iam:org:projects:roles',
   `urn:zitadel:iam:org:project:id:${INTERNAL_PROJECT}:aud`,
 ].join(' ');
+/** With this the API accepts the token (as in src/services/public-oidc.ts). */
+const API_SCOPE = `urn:zitadel:iam:org:project:id:${PUBLIC_PROJECT}:aud`;
 export const SIGN_IN_CALLBACK_PATH = '/consultations/callback';
 const SIGN_IN_COOKIE = '__Host-sign-in';
 
@@ -713,7 +760,7 @@ const staffSignIn = (next: string, account = '', choose = false) =>
 const signedInCookie = (on: boolean) =>
   `${SIGNED_IN_COOKIE}=${on ? `1; Max-Age=${PASS_SECONDS.member}` : '; Max-Age=0'}; Path=/; Secure; SameSite=Lax`;
 
-/** POST /sign-out: forget the reader pass. The staff session is ended by the admin pages. */
+/** POST /sign-out: forget the reader pass and sign-in. The staff session is ended by the admin pages. */
 export function handleSignOut(request: Request): Response {
   if (request.method !== 'POST') {
     return new Response('Method Not Allowed', { status: 405, headers: { ...NO_STORE, Allow: 'POST' } });
@@ -721,7 +768,8 @@ export function handleSignOut(request: Request): Response {
   if (request.headers.get('Origin') !== new URL(request.url).origin) {
     return new Response('Forbidden', { status: 403, headers: NO_STORE });
   }
-  const headers = new Headers({ ...NO_STORE, 'Set-Cookie': `${PASS_COOKIE}=; Max-Age=0; ${COOKIE_ATTRIBUTES}` });
+  const headers = new Headers(NO_STORE);
+  for (const name of [PASS_COOKIE, TOKEN_COOKIE]) headers.append('Set-Cookie', `${name}=; Max-Age=0; ${COOKIE_ATTRIBUTES}`);
   headers.append('Set-Cookie', signedInCookie(false));
   return new Response(null, { status: 204, headers });
 }
@@ -752,7 +800,7 @@ export async function handleSignIn(request: Request, env: VisitorLimitsEnv): Pro
     client_id: CLIENT_ID,
     response_type: 'code',
     redirect_uri: origin + SIGN_IN_CALLBACK_PATH,
-    scope: SCOPE,
+    scope: env.READER_SIGN_IN === 'on' ? `${SCOPE} ${API_SCOPE}` : SCOPE,
     state,
     code_challenge: challenge,
     code_challenge_method: 'S256',
@@ -788,9 +836,9 @@ export async function handleSignInCallback(request: Request, env: VisitorLimitsE
     });
     if (!token.ok) throw new Error(`token endpoint answered ${token.status}`);
     // A parse error quotes the text it could not read, here a token: never log it.
-    const { access_token: bearer } = (await token.json().catch(() => {
+    const { access_token: bearer, expires_in: lifetime } = (await token.json().catch(() => {
       throw new Error('token endpoint sent no JSON');
-    })) as { access_token?: unknown };
+    })) as { access_token?: unknown; expires_in?: unknown };
     const user = await fetch(`${AUTH}/oidc/v1/userinfo`, {
       signal: AbortSignal.timeout(8000),
       headers: { Authorization: `Bearer ${bearer}` },
@@ -811,7 +859,11 @@ export async function handleSignInCallback(request: Request, env: VisitorLimitsE
     if (staffClient) target = staffSignIn(next, sub);
     // Sending them on would loop (/admin asks to sign in again) or strand them on Zitadel's account list.
     else if (isAdminPath(next)) target = `${SIGN_IN_PATH}?${new URLSearchParams({ 'no-access': '1', next })}`;
-    const res = goTo(target, pass, forget);
+    // Not for people the staff client lets in: they get a token of their own there.
+    const keep = env.READER_SIGN_IN === 'on' && !staffClient && typeof bearer === 'string' && Number(lifetime) > 0;
+    const own = keep ? await tokenCookie(secret, id, bearer as string, Math.floor(Number(lifetime))) : null;
+    // Without one, an earlier account's must not stay behind.
+    const res = goTo(target, pass, own ?? `${TOKEN_COOKIE}=; Max-Age=0`, forget);
     // Not for staff: they get a session of their own, which only the admin pages can end.
     res.headers.append('Set-Cookie', signedInCookie(!staffClient));
     return res;

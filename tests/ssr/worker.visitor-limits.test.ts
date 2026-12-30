@@ -1059,13 +1059,14 @@ describe('one sign-in page for readers and staff', () => {
     expect(JSON.stringify(warn.mock.calls)).not.toContain('bearer-that');
   });
 
-  it('signs out only for our own pages, and clears both cookies', async () => {
+  it('signs out only for our own pages, and clears every cookie of the sign-in', async () => {
     const { env } = makeEnv(KEYS);
     const post = (headers: Record<string, string>) => send(env, '/sign-out', { method: 'POST', headers });
     const res = await post({ Origin: 'https://jawafdehi.org' });
     expect(res.status).toBe(204);
     expect(res.headers.getSetCookie()).toEqual([
       '__Host-visitor-pass=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax',
+      '__Host-reader-token=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax',
       'signed-in=; Max-Age=0; Path=/; Secure; SameSite=Lax',
     ]);
     for (const headers of [{}, { Origin: 'https://evil.example' }, { Origin: 'null' }] as Record<string, string>[]) {

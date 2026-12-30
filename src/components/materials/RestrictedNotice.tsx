@@ -29,7 +29,7 @@ const COPY = {
 };
 
 /** Why a document is closed or shortened, and the way on when there is one. */
-export function RestrictedNotice({ restriction }: Readonly<{ restriction: Restriction }>) {
+export function RestrictedNotice({ restriction, signedIn }: Readonly<{ restriction: Restriction; signedIn: boolean }>) {
   const { i18n } = useTranslation();
   const { pathname, search } = useLocation();
   const copy = COPY[i18n.language?.startsWith("ne") ? "ne" : "en"];
@@ -44,7 +44,7 @@ export function RestrictedNotice({ restriction }: Readonly<{ restriction: Restri
           {copy[access]}
           {why ? ` ${why}` : null}
         </p>
-        {!why ? null : (
+        {signedIn || !why ? null : (
           // A full page load, not a router link: the Worker answers /sign-in.
           <a
             href={`/sign-in?next=${encodeURIComponent(pathname + search)}`}
