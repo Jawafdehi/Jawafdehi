@@ -12,9 +12,8 @@
 import type { TFunction } from "i18next";
 
 import type { Case } from "@/types/jds";
-import { accusedAppeal, appealWithForumLabel } from "@/utils/appeal-verdict";
+import { accusedAppeal, appealWithForumLabel, outcomeForum } from "@/utils/appeal-verdict";
 import { outcomeWithForumLabel, shouldShowOutcome } from "@/utils/case-outcome";
-import { caseVerdictForum } from "@/utils/case-stages";
 
 // Relationship role -> i18n label key. Mirrors the case-side relation labels so
 // the reverse view reads the same as the forward (case detail) view.
@@ -93,11 +92,11 @@ export function caseInvolvement(
   const accused = isAccusedTier(role);
   const roleLabel = t(ROLE_LABEL_KEY[role] ?? "entityDetail.relationTypeUnknown");
   const showOutcome = accused && shouldShowOutcome(outcome);
-  const outcomeText = showOutcome
+  const shown = (caseItem.entities ?? []).find((e) => e.nes_id === entityIri && e.type === role);
+  const outcomeText = showOutcome && shown
     ? outcomeWithForumLabel(
         outcome,
-        // `remanded` comes from the appeal court's order.
-        outcome === "remanded" ? null : caseVerdictForum(caseItem.dates, language),
+        outcomeForum(shown, caseItem.dates, caseItem.appeal_verdicts, language),
         language,
       )
     : null;

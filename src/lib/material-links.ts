@@ -1,6 +1,6 @@
 import type { PreviewDocument } from "@/components/DocumentPreviewDialog";
 import { materialTail, type Material } from "@/services/datalake-api";
-import { canPreviewDocument, isOurDocument } from "@/utils/document-preview-url";
+import { canPreviewDocument, isOurDocument, publisherUrl } from "@/utils/document-preview-url";
 
 interface MediaLink {
   "jawafdehi:withheld"?: string;
@@ -126,6 +126,26 @@ export function isWithheldPendingRedaction(data: Material | undefined): boolean 
   );
 }
 
+/** Whether we hold the original file but it is not public. Only an explicit `true` counts. */
+export function isOriginalClosed(data: Material | undefined): boolean {
+  const summary = data?.["jawafdehi:artifacts"] as { pdf?: { closed?: unknown } | null } | null | undefined;
+  return summary?.pdf?.closed === true;
+}
+
+/**
+ * Whether `href` leads to such a file, which nobody can open: an address of ours outside
+ * the storage we publish from. Answers for staff can still name it.
+ */
+export function isClosedFileLink(data: Material | undefined, href: string | undefined): boolean {
+  return Boolean(href) && isOriginalClosed(data) && isClosedAddress(href!);
+}
+
+/** The address part of that rule, shared with the case page's source list. */
+export function isClosedAddress(href: string): boolean {
+  const address = href.trim();
+  return !isOurCopy(address) && !publisherUrl(address);
+}
+
 function mediaEntries(data: Material): MediaLink[] {
   const media = data.associatedMedia;
   return Array.isArray(media) ? media : media ? [media as MediaLink] : [];
@@ -149,7 +169,9 @@ export function getMaterialSourceLinks(data: Material | undefined): MaterialSour
   // A link flagged as withheld pending redaction is never rendered, whatever
   // else the payload holds: the API already omits it, this is the site's guard.
   const entries = mediaEntries(data).filter(
-    (e) => e["jawafdehi:withheld"] !== WITHHELD_PENDING_REDACTION,
+    (e) =>
+      e["jawafdehi:withheld"] !== WITHHELD_PENDING_REDACTION &&
+      !isClosedFileLink(data, e.contentUrl || e.url),
   );
 
   const visible = withholdUnredacted(entries, (e) => e.contentUrl || e.url, mediaRoleOf);

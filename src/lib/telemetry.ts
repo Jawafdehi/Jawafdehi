@@ -13,6 +13,9 @@
  *     throwaway host — build mode can't tell them apart from the real site.
  */
 
+/** Built for a server with no internet (Dockerfile): nothing may call an outside service. */
+export const CLOSED_SITE = import.meta.env.VITE_CLOSED_SITE === "true";
+
 const BLOCKED_HOSTS = new Set([
   "localhost",
   "127.0.0.1",
@@ -38,6 +41,8 @@ export function isCloudflarePreviewHost(): boolean {
 }
 
 export function telemetryAllowedHere(): boolean {
+  if (CLOSED_SITE) return false;
+
   // No window (SSR / worker render): never load client telemetry.
   if (typeof window === "undefined") return false;
 

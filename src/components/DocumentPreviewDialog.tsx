@@ -23,7 +23,7 @@ import {
 import { ClientOnly } from "@/components/ClientOnly";
 import { DocumentNotice } from "@/components/DocumentNotice";
 import { DocumentsLeftBar } from "@/components/DocumentsLeft";
-import { getDocumentCheckUrl, getDocumentProxyUrl, getDocumentViewerUrl, documentsLeftOf, refusalOf, type DocumentsLeft, type Refusal } from "@/utils/document-preview-url";
+import { getDocumentCheckUrl, getDocumentProxyUrl, getDocumentViewerUrl, documentsLeftOf, isMissingFile, NO_FILES, refusalOf, type DocumentsLeft, type Refusal } from "@/utils/document-preview-url";
 import { lazyChunk } from "@/lib/chunk-reload";
 import { ORIGINAL_DOCUMENT_REL } from "@/lib/original-document";
 
@@ -75,7 +75,9 @@ export function DocumentPreviewViewer({
   const [markdown, setMarkdown] = useState("");
   const [markdownError, setMarkdownError] = useState(false);
   // The file was refused, not broken: closed, behind a check, or over a limit.
-  const [refused, setRefused] = useState<Refusal | null>(null);
+  const [refusal, setRefused] = useState<Refusal | null>(null);
+  const missing = isMissingFile(document.url) || (NO_FILES && Boolean(document.material));
+  const refused: Refusal | null = missing ? { why: "missing" } : refusal;
   const [left, setLeft] = useState<DocumentsLeft | null>(null);
   // The PDF is fetched here, once, for the pages and the thumbnails both.
   const [pdfFile, setPdfFile] = useState<Blob | null>(null);
@@ -104,6 +106,7 @@ export function DocumentPreviewViewer({
   }, [currentPage]);
 
   useEffect(() => {
+    if (missing) return;
     const controller = new AbortController();
     const isText = document.type === "markdown";
 
@@ -140,7 +143,7 @@ export function DocumentPreviewViewer({
       });
 
     return () => controller.abort();
-  }, [document.type, previewUrl]);
+  }, [document.type, missing, previewUrl]);
 
   useEffect(() => {
     pdfLoadIdRef.current += 1;

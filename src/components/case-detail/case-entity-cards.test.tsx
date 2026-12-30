@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 import { CaseEntityCards } from "@/components/case-detail/case-entity-cards";
+import { outcomeForum } from "@/utils/appeal-verdict";
 import type { JawafEntity } from "@/types/jds";
 import type { Entity } from "@/types/entity";
 
@@ -37,7 +38,7 @@ function renderCards(
         resolvedEntities={{}}
         language="en"
         initialLimit={initialLimit}
-        forum={forum}
+        forumFor={() => forum}
       />
     </MemoryRouter>,
   );
@@ -276,6 +277,10 @@ describe("CaseEntityCards — the verdict names its forum", () => {
   });
 });
 
+const FIRST_COURT = {
+  stages: [{ stage: "initial" as const, courtcase_iri: "https://jawafdehi.org/courtcase/special/081-cr-0060" }],
+};
+
 describe("CaseEntityCards — the appeal line", () => {
   const renderWithAppeal = (entity: JawafEntity, appeal: { result: "upheld" | "overturned" | "partly_overturned"; forum: string } | null) =>
     render(
@@ -285,7 +290,7 @@ describe("CaseEntityCards — the appeal line", () => {
           resolvedEntities={{}}
           language="en"
           initialLimit={9}
-          forum="Special Court"
+          forumFor={(e) => outcomeForum(e, FIRST_COURT, null, "en")}
           appealFor={() => appeal}
         />
       </MemoryRouter>,
@@ -301,7 +306,7 @@ describe("CaseEntityCards — the appeal line", () => {
           resolvedEntities={{}}
           language="en"
           initialLimit={9}
-          forum="Special Court"
+          forumFor={(e) => outcomeForum(e, FIRST_COURT, null, "en")}
           appealFor={(e) => (e.nes_id === onAppeal.nes_id ? { result: "upheld", forum: "Supreme Court" } : null)}
         />
       </MemoryRouter>,

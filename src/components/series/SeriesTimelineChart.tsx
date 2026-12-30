@@ -48,6 +48,9 @@ const COLOUR = {
   mutedText: "hsl(var(--muted-foreground))",
 } as const;
 
+const rowColour = (row: ChartRow) =>
+  row.statusUnknown ? COLOUR.mutedText : row.decided ? COLOUR.done : COLOUR.open;
+
 const ROW_HEIGHT = 34;
 const TOP = 34;
 const RIGHT = 24;
@@ -68,7 +71,8 @@ export interface SeriesTimelineChartProps {
 /**
  * The series' court cases on one time axis: one row per court case, a bar
  * from registration to the verdict (end tick) or to today (arrow) while it is
- * pending, grouped by court (district → High → Supreme → outside court) or by
+ * pending, or only a hollow circle at the registration when no status is
+ * recorded, grouped by court (district → High → Supreme → outside court) or by
  * member case, with the group named in a shaded left column. Clicking a bar
  * opens an in-page popup with the case's details and which member it belongs
  * to. Narrow screens scroll the chart sideways.
@@ -92,6 +96,7 @@ export function SeriesTimelineChart({ courtCases, members, today: todayProp }: R
     [courtCases, members, groupBy, today],
   );
   const rows = useMemo(() => groups.flatMap((group) => group.rows), [groups]);
+  const anyUnknown = rows.some((row) => row.statusUnknown);
 
   useLayoutEffect(() => {
     const element = scrollRef.current;
@@ -207,6 +212,12 @@ export function SeriesTimelineChart({ courtCases, members, today: todayProp }: R
             <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ background: COLOUR.done }} />
             {t("series.chart.decidedLegend")}
           </span>
+          {anyUnknown && (
+            <span className="inline-flex items-center gap-1.5">
+              <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full border-2" style={{ borderColor: COLOUR.mutedText }} />
+              {t("series.chart.statusUnknown")}
+            </span>
+          )}
         </p>
       </div>
 
@@ -251,7 +262,7 @@ export function SeriesTimelineChart({ courtCases, members, today: todayProp }: R
                   const y = TOP + index * ROW_HEIGHT + ROW_HEIGHT / 2 + 3;
                   const x1 = x(row.start);
                   const x2 = Math.max(x(row.end), x1 + 4);
-                  const colour = row.decided ? COLOUR.done : COLOUR.open;
+                  const colour = rowColour(row);
                   const number = rowNumber(row.courtCase);
                   const about = aboutLead(row.courtCase.about);
                   const { anchorEnd, room } = barLabelLayout({
@@ -280,7 +291,7 @@ export function SeriesTimelineChart({ courtCases, members, today: todayProp }: R
                       )}
                       <g
                         aria-haspopup="dialog"
-                        aria-label={`${number}, ${court}`}
+                        aria-label={[number, court, row.statusUnknown && t("series.chart.statusUnknown")].filter(Boolean).join(", ")}
                         className="group/row cursor-pointer outline-none [&:focus-visible_.row-hit]:stroke-ring"
                         data-chart-row=""
                         onClick={onRowClick(row)}
@@ -298,9 +309,15 @@ export function SeriesTimelineChart({ courtCases, members, today: todayProp }: R
                           x={Math.min(x1, x2) - 8}
                           y={y - 13}
                         />
-                        <rect fill={colour} height={8} opacity={row.decided ? 0.9 : 0.6} rx={4} width={x2 - x1} x={x1} y={y + 1} />
-                        <circle cx={x1} cy={y + 5} fill={colour} r={5} stroke="hsl(var(--surface))" strokeWidth={1.5} />
-                        {row.decided && !row.verdictDateKnown ? null : row.decided ? (
+                        {row.statusUnknown ? (
+                          <circle cx={x1} cy={y + 5} fill="hsl(var(--surface))" r={4} stroke={colour} strokeWidth={2} />
+                        ) : (
+                          <>
+                            <rect fill={colour} height={8} opacity={row.decided ? 0.9 : 0.6} rx={4} width={x2 - x1} x={x1} y={y + 1} />
+                            <circle cx={x1} cy={y + 5} fill={colour} r={5} stroke="hsl(var(--surface))" strokeWidth={1.5} />
+                          </>
+                        )}
+                        {row.statusUnknown || (row.decided && !row.verdictDateKnown) ? null : row.decided ? (
                           <rect fill={colour} height={14} width={4} x={x2 - 2} y={y - 2} />
                         ) : (
                           <path d={`M${x2},${y - 1} L${x2 + 9},${y + 5} L${x2},${y + 11} Z`} fill={colour} />
@@ -352,7 +369,9 @@ export function SeriesTimelineChart({ courtCases, members, today: todayProp }: R
           />
         )}
       </div>
-      <p className="mt-2 text-sm text-muted-foreground">{t("series.chart.howToRead")}</p>
+      <p className="mt-2 text-sm text-muted-foreground">{t("series.chart.howToRead")}
+        {anyUnknown && ` ${t("series.chart.unknownHint")}`}
+      </p>
     </div>
   );
 }
@@ -382,8 +401,8 @@ function ChartPopup({
   const verdictDate = displayBsDate(c.verdict_date_bs, c.verdict_date_ad, language);
   const verdictKey = verdictLabelKey(c.verdict_type);
   const status =
-    [c.case_status, verdictKey ? t(verdictKey) : null].filter(Boolean).join(" · ") ||
-    (row.decided ? t("series.chart.decided") : t("series.chart.pending"));
+    [c.case_status?.trim(), verdictKey ? t(verdictKey) : null].filter(Boolean).join(" · ") ||
+    t(row.decided ? "series.chart.decided" : "series.chart.statusUnknown");
   const href = c.iri ? courtCasePath(c.iri) : null;
   const member = row.member;
 
@@ -409,7 +428,7 @@ function ChartPopup({
         {registered
           ? `${outOfCourt ? t("series.chart.started", { date: registered }) : t("series.chart.registered", { date: registered })} · `
           : ""}
-        <b style={{ color: row.decided ? COLOUR.done : COLOUR.open }}>{status}</b>
+        <b style={{ color: rowColour(row) }}>{status}</b>
         {verdictDate ? ` (${verdictDate})` : ""}
       </p>
       {c.about ? <p className="my-2">{c.about}</p> : null}

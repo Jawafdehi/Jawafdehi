@@ -32,6 +32,8 @@ const NUMBERS = {
   VISITOR_DOCUMENTS: '5',
   VISITOR_DOCUMENTS_SIGNED_IN: '20',
   VISITOR_DOCUMENTS_ADDRESS: '100',
+  VISITOR_READER_PASSES: '100',
+  VISITOR_READER_PASSES_UNCHECKED: '20',
 };
 const START = Date.parse('2026-12-27T00:00:00Z');
 
@@ -998,6 +1000,13 @@ describe('one sign-in page for readers and staff', () => {
     expect(staffTarget(await signIn(admin, `?next=${encodeURIComponent(next)}`)).next).toBe(next);
   });
 
+  it('lets the page know that a reader is signed in, but not staff, and says no more', async () => {
+    const sign = (res: Response) => res.headers.getSetCookie().filter((cookie) => cookie.startsWith('signed-in='));
+    expect(sign(await signIn({ sub: 'p2' }))).toEqual(['signed-in=1; Max-Age=86400; Path=/; Secure; SameSite=Lax']);
+    // Clears a reader's, left from before.
+    expect(sign(await signIn(admin))).toEqual(['signed-in=; Max-Age=0; Path=/; Secure; SameSite=Lax']);
+  });
+
   it('sends a reader back to the page, or home', async () => {
     expect(to(await signIn({ sub: 'p2' }, '?next=%2Fcase%2Fram-case%2F'))).toBe('/case/ram-case/');
     expect(to(await signIn({ sub: 'p2' }))).toBe('/');
@@ -1072,17 +1081,62 @@ describe('one sign-in page for readers and staff', () => {
     expect(JSON.stringify(warn.mock.calls)).not.toContain('bearer-that');
   });
 
-  it('signs out only for our own pages, and clears only the reader pass', async () => {
+  it('signs out only for our own pages, and clears every cookie of the sign-in', async () => {
     const { env } = makeEnv(KEYS);
     const post = (headers: Record<string, string>) => send(env, '/sign-out', { method: 'POST', headers });
     const res = await post({ Origin: 'https://jawafdehi.org' });
     expect(res.status).toBe(204);
-    expect(res.headers.getSetCookie()).toEqual(['__Host-visitor-pass=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax']);
+    expect(res.headers.getSetCookie()).toEqual([
+      '__Host-visitor-pass=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax',
+      '__Host-reader-token=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax',
+      'signed-in=; Max-Age=0; Path=/; Secure; SameSite=Lax',
+    ]);
     for (const headers of [{}, { Origin: 'https://evil.example' }, { Origin: 'null' }] as Record<string, string>[]) {
       const refused = await post(headers);
       expect([refused.status, refused.headers.get('Set-Cookie')]).toEqual([403, null]);
     }
     expect((await send(env, '/sign-out')).status).toBe(405);
+  });
+});
+
+describe('the pass for the API', () => {
+  const ON = { ...KEYS, READER_PASS_SECRET: 'shared', VISITOR_READER_PASSES: '2', VISITOR_READER_PASSES_UNCHECKED: '1' };
+  const ask = async (env: unknown, level?: Pass['level'], id = 'a') =>
+    send(env, '/reader-pass', {
+      headers: level ? { Cookie: await signPass(SECRET, { level, id: id.repeat(32), account: 'person-1' }, START) } : {},
+    });
+
+  it('is signed as the API expects, and names no account', async () => {
+    const { env } = makeEnv(ON);
+    const res = await ask(env, 'checked');
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+    const body = `checked.${'a'.repeat(32)}.${START / 1000 + 1800}`;
+    expect(await res.text()).toBe(`${body}.${createHmac('sha256', 'shared').update(`reader-pass:v1:${body}`).digest('hex')}`);
+    expect(await (await ask(env, 'member', 'e')).text()).toMatch(/^member\.e{32}\.\d+\.[0-9a-f]{64}$/);
+  });
+
+  it('gives a browser without the check one too, and the cookie it is counted by', async () => {
+    const { env } = makeEnv(ON);
+    const res = await ask(env);
+    const id = (await readPass(SECRET, cookieOf(res), START))!.id;
+    expect(await res.text()).toContain(`checked.${id}.`);
+    const again = await send(env, '/reader-pass', { headers: { Cookie: cookieOf(res) } });
+    expect([again.status, again.headers.get('Set-Cookie')]).toEqual([200, null]);
+    // The next one on this address does the check first.
+    expect([(await ask(env)).status, (await ask(env, 'new', 'b')).status, (await ask(env, 'few', 'd')).status]).toEqual([403, 403, 403]);
+  });
+
+  it('stops an address that keeps solving checks, but not a renewal or an account', async () => {
+    const { env } = makeEnv(ON);
+    const seen: number[] = [];
+    for (const id of ['a', 'b', 'a', 'd']) seen.push((await ask(env, 'checked', id)).status);
+    expect(seen).toEqual([200, 200, 200, 429]);
+    expect((await ask(env, 'member', 'e')).status).toBe(200);
+  });
+
+  it('is off without the shared secret, and closed when the counter is broken', async () => {
+    expect((await ask(makeEnv(KEYS).env, 'checked')).status).toBe(404);
+    expect((await ask(makeEnv({ ...ON, VISITOR_COUNTER: undefined }).env, 'checked')).status).toBe(503);
   });
 });
 
@@ -1113,7 +1167,7 @@ it('wrangler.toml sets every number, or the limits would be off', () => {
   const toml = readFileSync(join(__dirname, '../../wrangler.toml'), 'utf8');
   for (const name of Object.keys(NUMBERS)) {
     const value = new RegExp(`^${name} = "(.+)"$`, 'm').exec(toml)?.[1];
-    expect([name, value]).toEqual([name, expect.stringMatching(name.includes('DOCUMENTS') ? /^\d+$/ : /^\d+\/\d+\/\d+$/)]);
+    expect([name, value]).toEqual([name, expect.stringMatching(/DOCUMENTS|PASSES/.test(name) ? /^\d+$/ : /^\d+\/\d+\/\d+$/)]);
   }
 });
 

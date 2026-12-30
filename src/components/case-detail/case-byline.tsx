@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { CaseAuthorCredit, CaseEditHistoryEntry } from "@/types/jds";
 import { formatDateForLanguage } from "@/utils/date";
 import { AuthorCard } from "@/components/author-card";
+import { noFilesPlugins } from "@/lib/no-files";
 
 interface CaseBylineProps {
   authors?: CaseAuthorCredit[] | null;
@@ -44,7 +45,7 @@ export function CaseByline({
         className="case-byline text-sm text-muted-foreground [&_a]:text-primary [&_a]:hover:underline [&_p]:m-0 [&_p+p]:mt-1"
         data-testid="case-byline"
       >
-        <Markdown remarkPlugins={[remarkGfm]}>{text}</Markdown>
+        <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={noFilesPlugins()}>{text}</Markdown>
       </div>
     );
   }

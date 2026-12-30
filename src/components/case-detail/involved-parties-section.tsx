@@ -66,9 +66,8 @@ interface InvolvedPartiesSectionProps {
   resolvedEntities: Record<string, Entity>;
   title: string;
   translateRelation: (relationType: string) => string;
-  /** Localized court the verdicts are attributed to; null when there is no
-   * single first instance to name. */
-  forum?: string | null;
+  /** Localized court to name before one party's verdict, or null for a bare one. */
+  forumFor?: (jawafEntity: JawafEntity) => string | null;
   /** The decided appeal to draw on one party's card, or null. */
   appealFor?: (jawafEntity: JawafEntity) => DecidedAppeal | null;
 }
@@ -80,7 +79,7 @@ export function InvolvedPartiesSection({
   resolvedEntities,
   title,
   translateRelation,
-  forum,
+  forumFor,
   appealFor,
 }: Readonly<InvolvedPartiesSectionProps>) {
   return (
@@ -121,7 +120,7 @@ export function InvolvedPartiesSection({
                 resolvedEntities={resolvedEntities}
                 language={language}
                 initialLimit={INITIAL_PARTY_LIMIT}
-                forum={forum}
+                forumFor={forumFor}
                 appealFor={type === "accused" ? appealFor : undefined}
               />
               <p className="hidden print:block">

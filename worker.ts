@@ -64,6 +64,7 @@ import {
   routeTail,
   verifyPurgeSignature,
 } from './worker/edge-cache';
+import { aiCrawlerRefusal, isAiCrawler, openToAiCrawlers } from './worker/ai-crawlers';
 import type { CaseLinksSearch } from './src/lib/case-related';
 import { configureApi, renderEdgeHome, renderEdgeHub, renderEdgeListing, renderEdgePage } from './worker/edge-render';
 import { hubPath, parseBrowsePath } from './src/lib/browse-hubs';
@@ -90,11 +91,14 @@ import {
   DOCUMENTS_LEFT_PATH,
   finishVisit,
   handleDocumentsLeft,
+  handleReaderPass,
+  READER_PASS_PATH,
   documentsClosed,
   limitVisitor,
   readPass,
   type VisitorLimitsEnv,
 } from './worker/visitor-limits';
+import { handleReaderApi, READER_API_PREFIX } from './worker/reader-api';
 
 interface Env extends VisitorLimitsEnv {
   ASSETS: {
@@ -1652,6 +1656,8 @@ const site = {
     // SPA shell, which answered 200 with HTML where the caller expected JSON.
     const endpoint = normalizePath(path);
 
+    if (isAiCrawler(env, request.headers.get('User-Agent')) && !openToAiCrawlers(path)) return aiCrawlerRefusal();
+
     // A sign-in started at the visitor limit comes back here. Ahead of the
     // redirect below, which owns this path for everyone else.
     if (endpoint === SIGN_IN_CALLBACK_PATH) {
@@ -1698,6 +1704,10 @@ const site = {
     if (endpoint === SIGN_OUT_PATH) {
       return handleSignOut(request);
     }
+    // One document, read with the reader's own sign-in. Never cached.
+    if (path.startsWith(READER_API_PREFIX)) {
+      return handleReaderApi(request, env, JDS_API_BASE);
+    }
 
     // Original files: a number a day for each visitor.
     if (endpoint === '/document-preview') {
@@ -1724,6 +1734,9 @@ const site = {
       const material = url.searchParams.get('material');
       if (!material) return documentsClosed();
       return (await limitVisitor(request, env, 'document')) ?? handleDocumentPreview(request, env, material, ctx);
+    }
+    if (endpoint === READER_PASS_PATH) {
+      return handleReaderPass(request, env);
     }
     if (endpoint === DOCUMENTS_LEFT_PATH) {
       return handleDocumentsLeft(request, env);
@@ -2022,7 +2035,7 @@ const site = {
     // ahead of EdgePages, so a cached page counts like a fresh one.
     const recordType = edgeKindForRoute(matched?.path);
     if (recordType) {
-      const limited = await limitVisitor(request, env, recordType);
+      const limited = await limitVisitor(request, env, recordType, routeTail(recordType, matched!.params));
       if (limited) return limited;
     }
 

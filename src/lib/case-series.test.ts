@@ -171,6 +171,28 @@ describe("chart rows", () => {
     expect(group.rows[0]).toMatchObject({ decided: true, verdictDateKnown: false, end: group.rows[0].start });
   });
 
+  describe("a case without a recorded outcome", () => {
+    const empty = { ...DEEPAK.court_cases[0], case_status: null, verdict_type: null, verdict_date_ad: null, verdict_date_bs: null };
+    const rowOf = (fields: Partial<SeriesCourtCase>) =>
+      buildChartGroups([{ ...empty, ...fields }], DEEPAK.members, "court", TODAY)[0].rows[0];
+
+    it.each([null, "", "  "])("ends at its start when nothing is recorded (%j)", (case_status) => {
+      const row = rowOf({ case_status });
+      expect(row).toMatchObject({ statusUnknown: true, decided: false, end: row.start });
+    });
+
+    it("still runs to today when the register gives a status", () => {
+      expect(rowOf({ case_status: "चालु" })).toMatchObject({ statusUnknown: false, decided: false, end: TODAY });
+    });
+
+    it("is decided with a verdict type only, or a Nepali verdict date only", () => {
+      expect(rowOf({ verdict_type: "CLAIM_DENIED" })).toMatchObject({ statusUnknown: false, decided: true });
+      expect(rowOf({ verdict_date_bs: "2082-01-05" })).toMatchObject({ statusUnknown: false, decided: true, verdictDateKnown: false });
+      // The register's own status comes first, as before.
+      expect(rowOf({ case_status: "चालु", verdict_date_bs: "2082-01-05" }).decided).toBe(false);
+    });
+  });
+
   it("leaves out rows it cannot place on the time axis", () => {
     const undated = { ...DEEPAK.court_cases[0], registration_date_ad: null };
     expect(buildChartGroups([undated], DEEPAK.members, "court", TODAY)).toEqual([]);

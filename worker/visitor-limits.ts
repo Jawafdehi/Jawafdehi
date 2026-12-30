@@ -24,7 +24,10 @@
 
 import { hasAdminAccess } from '../src/lib/roles';
 import { isAdminPath, safeNext } from '../src/lib/safe-next';
+import { SIGNED_IN_COOKIE } from '../src/lib/signed-in';
+import { isAiCrawler } from './ai-crawlers';
 import { limitPage, type Notice } from './limit-page';
+import { publishedRecords } from './published-records';
 
 export interface VisitorLimitsEnv {
   /** "on" turns the limits on; anything else is off. */
@@ -52,11 +55,29 @@ export interface VisitorLimitsEnv {
   VISITOR_CHECK_NETWORKS?: string;
   /** Lower caps an hour for single page types, e.g. "courtcase=50". */
   VISITOR_HOURLY_CAPS?: string;
+  /** "on" counts records, each kind by itself, with the numbers below. */
+  VISITOR_KIND_LIMITS?: string;
+  /** Records an hour/a day for each kind, e.g. "case=100/500,material=0/5"; 0 = no limit an hour. */
+  VISITOR_KINDS?: string;
+  VISITOR_KINDS_SIGNED_IN?: string;
+  VISITOR_KINDS_STAFF?: string;
+  VISITOR_KINDS_ADMIN?: string;
+  /** "on" shows AI crawlers published cases only (worker/ai-crawlers.ts). */
+  VISITOR_AI_CRAWLERS?: string;
+  /** Shared with the API, which accepts the passes it signs. Unset = no passes. */
+  READER_PASS_SECRET?: string;
+  /** Browsers on one address that may get an API pass in a day: after the check, and without it. */
+  VISITOR_READER_PASSES?: string;
+  VISITOR_READER_PASSES_UNCHECKED?: string;
+  /** Also proves to the API who is asking for the list of published records. */
+  EDGE_SSR_API_SECRET?: string;
   /** Public Turnstile site key. */
   TURNSTILE_SITE_KEY?: string;
   /** Secret. Also signs the pass cookie, so without it there is neither a check
    *  nor a sign-in level, and rotating it ends every pass. */
   TURNSTILE_SECRET_KEY?: string;
+  /** "on" keeps a reader's sign-in, encrypted, to read documents with. Anything else is off. */
+  READER_SIGN_IN?: string;
   VISITOR_COUNTER?: {
     idFromName(name: string): unknown;
     get(id: unknown): {
@@ -64,6 +85,8 @@ export interface VisitorLimitsEnv {
       hit(limits: Limits, record: boolean): Promise<Verdict>;
       open(code: string, limit: number, record: boolean): Promise<FileVerdict>;
       giveBack(code: string): Promise<void>;
+      read(code: string, limits: { hour: number; day: number }, record: boolean): Promise<Verdict & { fresh: boolean }>;
+      unread(code: string): Promise<void>;
     };
   };
 }
@@ -94,6 +117,8 @@ export const HUMAN_CHECK_PATH = '/human-check';
 export const SIGN_IN_PATH = '/sign-in';
 export const SIGN_OUT_PATH = '/sign-out';
 export const DOCUMENTS_LEFT_PATH = '/documents-left';
+export const READER_PASS_PATH = '/reader-pass';
+const READER_PASS_SECONDS = 1800;
 
 /**
  * Is one more page allowed, given the times (ms, oldest first) of the pages
@@ -225,6 +250,8 @@ export interface Pass {
   id: string;
   /** Members only: the account id at the sign-in service. */
   account?: string;
+  /** Members only: whose limits apply. It opens nothing. */
+  role?: 'staff' | 'admin';
 }
 const PASS_COOKIE = '__Host-visitor-pass';
 const PASS_SECONDS: Record<Level, number> = { new: 7 * 86_400, checked: 86_400, member: 86_400, few: 3600 };
@@ -244,8 +271,8 @@ async function hmac(secret: string, message: string): Promise<string> {
 const unhex = (text: string) => Uint8Array.from(text.match(/../g) ?? [], (pair) => Number.parseInt(pair, 16));
 
 /** AES-GCM under a key of its own. `boundTo` is checked too: the text opens in no other pass. */
-async function accountCipher(secret: string, iv: Uint8Array, boundTo: string) {
-  const key = await crypto.subtle.importKey('raw', unhex(await hmac(secret, 'visitor-account-key:v1')), 'AES-GCM', false, [
+async function accountCipher(secret: string, iv: Uint8Array, boundTo: string, purpose = 'visitor-account-key:v1') {
+  const key = await crypto.subtle.importKey('raw', unhex(await hmac(secret, purpose)), 'AES-GCM', false, [
     'encrypt',
     'decrypt',
   ]);
@@ -253,12 +280,12 @@ async function accountCipher(secret: string, iv: Uint8Array, boundTo: string) {
 }
 
 /** The `name=value` of the pass cookie: `<level>.<id>.<expires>[.<encrypted account>].<signature>`. */
-export async function signPass(secret: string, { level, id, account }: Pass, now: number): Promise<string> {
+export async function signPass(secret: string, { level, id, account, role }: Pass, now: number): Promise<string> {
   let body = `${level}.${id}.${Math.floor(now / 1000) + PASS_SECONDS[level]}`;
   if (level === 'member') {
     if (!account) throw new Error('a member pass needs its account');
     const iv = crypto.getRandomValues(new Uint8Array(12));
-    const sealed = await crypto.subtle.encrypt(...(await accountCipher(secret, iv, body)), new TextEncoder().encode(account));
+    const sealed = await crypto.subtle.encrypt(...(await accountCipher(secret, iv, body)), new TextEncoder().encode(role ? `${account} ${role}` : account));
     body += `.${hex(iv)}${hex(sealed)}`;
   }
   return `${PASS_COOKIE}=${body}.${await hmac(secret, `visitor-pass:v1:${body}`)}`;
@@ -279,8 +306,51 @@ export async function readPass(secret: string, cookies: string | null, now: numb
   if (!sealed) return { level: level as Level, id };
   try {
     const cipher = await accountCipher(secret, unhex(sealed.slice(0, 24)), `${level}.${id}.${expires}`);
-    const account = new TextDecoder().decode(await crypto.subtle.decrypt(...cipher, unhex(sealed.slice(24))));
-    return { level: 'member', id, account };
+    const [account, role] = new TextDecoder().decode(await crypto.subtle.decrypt(...cipher, unhex(sealed.slice(24)))).split(' ');
+    return { level: 'member', id, account, ...(role === 'staff' || role === 'admin' ? { role } : {}) };
+  } catch {
+    return null;
+  }
+}
+
+// --- The reader's own sign-in, for the API ------------------------------------
+//
+// What the sign-in service gave us, encrypted, in a cookie no script can read. Only
+// worker/reader-api.ts opens it, to read one document as this reader. It opens only
+// next to the pass of the same account, and signing out clears both.
+
+const TOKEN_COOKIE = '__Host-reader-token';
+const TOKEN_KEY = 'reader-token-key:v1';
+/** Browsers drop a cookie over 4096 bytes, name and attributes included. */
+const TOKEN_COOKIE_MAX = 3900;
+
+const toBase64Url = (bytes: Uint8Array) =>
+  btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const fromBase64Url = (text: string) =>
+  Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), (char) => char.charCodeAt(0));
+
+/** Null when it would not fit: the reader is then signed in, but reads what everyone reads. */
+async function tokenCookie(secret: string, memberId: string, token: string, seconds: number): Promise<string | null> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const cipher = await accountCipher(secret, iv, memberId, TOKEN_KEY);
+  const sealed = new Uint8Array(await crypto.subtle.encrypt(...cipher, new TextEncoder().encode(token)));
+  const cookie = `${TOKEN_COOKIE}=${toBase64Url(iv)}.${toBase64Url(sealed)}; Max-Age=${Math.min(seconds, PASS_SECONDS.member)}`;
+  if (cookie.length <= TOKEN_COOKIE_MAX) return cookie;
+  console.warn('[visitor-limits] the sign-in does not fit in a cookie', cookie.length);
+  return null;
+}
+
+/** The signed-in reader's token for the API, or null. Never put it in an answer or a log. */
+export async function readerToken(request: Request, env: VisitorLimitsEnv): Promise<string | null> {
+  if (env.READER_SIGN_IN !== 'on') return null;
+  const secret = env.TURNSTILE_SECRET_KEY?.trim();
+  const cookies = request.headers.get('Cookie');
+  const pass = secret ? await readPass(secret, cookies, Date.now()) : null;
+  const sealed = new RegExp(`(?:^|;\\s*)${TOKEN_COOKIE}=([\\w-]{16})\\.([\\w-]{20,4000})(?:;|$)`).exec(cookies ?? '');
+  if (!secret || pass?.level !== 'member' || !sealed) return null;
+  try {
+    const cipher = await accountCipher(secret, fromBase64Url(sealed[1]), pass.id, TOKEN_KEY);
+    return new TextDecoder().decode(await crypto.subtle.decrypt(...cipher, fromBase64Url(sealed[2])));
   } catch {
     return null;
   }
@@ -313,6 +383,57 @@ function hourlyCap(env: VisitorLimitsEnv, type: PageType): number | null {
   return Number.isInteger(cap) && cap > 0 ? cap : null;
 }
 
+type Kind = 'case' | 'material' | 'courtcase' | 'entity';
+/** A record to count by its kind. */
+interface Read {
+  kind: Kind;
+  /** One-way: the counter must not know which record it was. */
+  code: string;
+  /** Named in a published case. */
+  free: boolean;
+}
+
+function kindLimits(env: VisitorLimitsEnv, pass: Pass | null, kind: Kind): { hour: number; day: number } {
+  const setting =
+    pass?.level !== 'member'
+      ? env.VISITOR_KINDS
+      : { admin: env.VISITOR_KINDS_ADMIN, staff: env.VISITOR_KINDS_STAFF, reader: env.VISITOR_KINDS_SIGNED_IN }[pass.role ?? 'reader'];
+  const entry = (setting ?? '').split(',').find((item) => item.split('=')[0].trim() === kind);
+  const [hour, day] = (entry?.split('=')[1] ?? '').split('/').map((n) => (n.trim() ? Number(n) : NaN));
+  if (!Number.isInteger(hour) || hour < 0 || !Number.isInteger(day) || day <= 0) throw new Error(`bad limit setting for ${kind}`);
+  return { hour, day };
+}
+
+/**
+ * One spelling for a record's address, as the API stores it. A court case also opens
+ * with capitals, Nepali digits or without the leading zeros (the API's
+ * courts/normalize.py); other shapes of number are left alone there too.
+ */
+function recordTail(type: PageType, tail: string): string {
+  const lower = tail.toLowerCase();
+  if (type !== 'courtcase') return lower;
+  const digits = lower.replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x966));
+  const parts = /^([^/]+)\/(\d+)-([a-z][a-z0-9]*)-(\d+)$/.exec(digits);
+  return parts ? `${parts[1]}/${parts[2].padStart(3, '0')}-${parts[3]}-${parts[4].padStart(4, '0')}` : lower;
+}
+
+/**
+ * Null, so that the page limits apply, while this is off and until the list of
+ * published records has loaded: readers of those must not meet the lower limits.
+ */
+async function readOf(env: VisitorLimitsEnv, type: PageType, tail: string | undefined, secret: string): Promise<Read | null> {
+  if (env.VISITOR_KIND_LIMITS !== 'on' || type === 'document' || !tail) return null;
+  const published = await publishedRecords(env);
+  if (!published) return null;
+  const record = recordTail(type, tail);
+  return {
+    kind: type === 'series' ? 'case' : type,
+    code: (await hmac(secret, `visitor-record:v1:${type}/${record}`)).slice(0, 16),
+    // Also as typed: a case may cite a number that was stored without its zeros.
+    free: (await published.has(type, record)) || (await published.has(type, tail.toLowerCase())),
+  };
+}
+
 interface Counted extends Verdict {
   /** Documents are used up, not pages: the visitor's own, or the address's. */
   documents?: 'documents' | 'address';
@@ -336,6 +457,8 @@ async function count(
   type: PageType,
   /** The document's code. */
   file: string | null,
+  read: Read | null,
+  aiCrawler: boolean,
 ): Promise<Counted> {
   const counter = (name: string) => env.VISITOR_COUNTER!.get(env.VISITOR_COUNTER!.idFromName(name));
   const member = pass?.level === 'member';
@@ -371,17 +494,24 @@ async function count(
 
   // Every counter this page goes through, the most useful refusal first.
   const checks: Array<{ name: string; limits: Limits; signInHelps?: boolean; checkHelps?: (over: Window) => boolean }> = [];
-  if (id && !pass) {
+  // Kinds have hour and day limits of their own: of the browser's, only the pace is left.
+  const paceOnly = (limits: Limits): Limits => (read ? { minute: limits.minute, hour: Infinity, day: Infinity } : limits);
+  // In a counter of its own: when the list of published records is missing for a moment
+  // and the page limits apply, these views must not already have used them up.
+  const pages = read ? `${own}:pace` : own;
+  if (aiCrawler) {
+    checks.push({ name: `ai-crawler:${visitor}`, limits: limitsFrom(env.VISITOR_LIMIT_CHECKED_ADDRESS), checkHelps: () => false });
+  } else if (id && !pass) {
     // Only this one: a page view without the cookie creates no counter of its own.
     checks.push({ name: `no-cookie:${visitor}`, limits: limitsFrom(env.VISITOR_LIMIT_NO_COOKIE) });
   } else {
-    const cap = hourlyCap(env, type);
+    const cap = read ? null : hourlyCap(env, type);
     if (cap) {
       const limits = { minute: Infinity, hour: cap, day: Infinity };
       checks.push({ name: `${own}:${type}`, limits, checkHelps: () => false });
     }
     if (member) {
-      checks.push({ name: own, limits: limitsFrom(env.VISITOR_LIMIT_SIGNED_IN) });
+      checks.push({ name: pages, limits: paceOnly(limitsFrom(env.VISITOR_LIMIT_SIGNED_IN)) });
     } else if (pass?.level === 'few') {
       checks.push({ name: `few:${visitor}`, limits: limitsFrom(env.VISITOR_LIMIT_WITHOUT_CHECK) });
     } else {
@@ -390,10 +520,10 @@ async function count(
       // address then get its whole ceiling, not one browser's share.
       const unchecked = id ? env.VISITOR_LIMIT_NEW : env.VISITOR_LIMIT_NEW_ADDRESS;
       const afterCheck = limitsFrom(env.VISITOR_LIMIT_CHECKED);
-      const limits = checked ? afterCheck : limitsFrom(unchecked);
+      const limits = paceOnly(checked ? afterCheck : limitsFrom(unchecked));
       // The check keeps the browser's count, so it helps only where its limit is
       // higher. An account has a count of its own.
-      checks.push({ name: own, limits, signInHelps: true, checkHelps: (over) => afterCheck[over] > limits[over] });
+      checks.push({ name: pages, limits, signInHelps: true, checkHelps: (over) => afterCheck[over] > limits[over] });
       if (pass) {
         checks.push({
           name: `${pass.level}-address:${visitor}`,
@@ -404,18 +534,42 @@ async function count(
     }
   }
 
+  // The record, against its kind's limit. Without a cookie, or with a pass that is free
+  // to renew, by address: used up there, it leads to the check, because neighbours may
+  // have read those.
+  // ponytail: so a browser's very first record is not in its own count.
+  const unproven = !pass || pass.level === 'few';
+  const reads = read && !read.free && !aiCrawler ? counter(`${unproven ? `unproven:${visitor}` : own}:kind:${read.kind}`) : null;
+  const perKind = reads && kindLimits(env, pass, read!.kind);
+  let giveBackRead: (() => Promise<void>) | undefined;
+
   // Ask all of them, then count: a refused page must cost nothing anywhere, or
   // reloading would use up the visitor's own or their neighbours' allowance.
   for (const record of [false, true]) {
+    if (reads && perKind) {
+      const verdict = await reads.read(read!.code, perKind, record);
+      if (verdict.over) {
+        const spent = read!.kind === 'material' && verdict.over === 'day' && !unproven && !member;
+        return {
+          ...verdict,
+          limit: perKind.day,
+          documents: spent ? 'documents' : undefined,
+          signInHelps: !member,
+          checkHelps: unproven,
+        };
+      }
+      if (record && verdict.fresh) giveBackRead = () => reads.unread(read!.code);
+    }
     const verdicts = await Promise.all(checks.map(({ name, limits }) => counter(name).hit(limits, record)));
     const refused = verdicts.findIndex(({ over }) => over);
     if (refused >= 0) {
+      await giveBackRead?.();
       const verdict = verdicts[refused];
       const { signInHelps, checkHelps } = checks[refused];
       return { ...verdict, signInHelps, checkHelps: checkHelps?.(verdict.over!) };
     }
   }
-  if (!files.length) return { over: null, retryAfter: 0 };
+  if (!files.length) return { over: null, retryAfter: 0, giveBack: giveBackRead };
   const verdicts = await openAll(true);
   const giveBack = async () => {
     await Promise.all(files.map(({ counter: each }, i) => verdicts[i].fresh && each.giveBack(file!)));
@@ -451,11 +605,12 @@ export async function finishVisit(request: Request, response: Response): Promise
   const visit = visits.get(request);
   if (!visit) return response;
   const failed = response.status >= 400;
-  if (failed) {
+  // A redirect too: the reader's next request is for the same record.
+  if (response.status >= 300) {
     try {
       await visit.giveBack?.();
     } catch (err) {
-      console.warn('[visitor-limits] could not uncount a document', String((err as Error)?.message ?? err));
+      console.warn('[visitor-limits] could not uncount a record', String((err as Error)?.message ?? err));
     }
   }
   const res = new Response(response.body, response);
@@ -466,6 +621,53 @@ export async function finishVisit(request: Request, response: Response): Promise
     res.headers.set('Cache-Control', 'private, no-store');
   }
   return res;
+}
+
+/**
+ * GET /reader-pass: what the page sends to the API (X-Reader-Pass), which counts the
+ * browser by it: `<level>.<id>.<expires>.<signature>`. The API knows two levels:
+ * `member`, and `checked` for everyone who is not signed in.
+ *
+ * A browser that has not done the check gets one too, or it could only be counted by
+ * its address. An address gets fewer of those. 403 = the check would help.
+ */
+export async function handleReaderPass(request: Request, env: VisitorLimitsEnv): Promise<Response> {
+  const shared = env.READER_PASS_SECRET?.trim();
+  if (!shared || !siteKey(env) || !isOn(env) || request.method !== 'GET') return notFound();
+  const refuse = (status: number) => new Response(null, { status, headers: NO_STORE });
+  const secret = env.TURNSTILE_SECRET_KEY!.trim();
+  const pass = await readPass(secret, request.headers.get('Cookie'), Date.now());
+  const { level, id }: Pass = pass ?? { level: 'new', id: randomHex(16) };
+  if (level !== 'member') {
+    const checked = level === 'checked';
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const visitor = visitorKey(request.headers.get('CF-Connecting-IP'));
+      if (!visitor) throw new Error('no visitor address');
+      const counter = env.VISITOR_COUNTER!.get(env.VISITOR_COUNTER!.idFromName(`passes:${checked ? 'checked' : 'unchecked'}:${visitor}`));
+      const limit = documentLimit(checked ? env.VISITOR_READER_PASSES : env.VISITOR_READER_PASSES_UNCHECKED);
+      const { over } = await Promise.race([
+        counter.open(id, limit, true),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('counter timed out')), COUNTER_TIMEOUT_MS);
+        }),
+      ]);
+      if (over) {
+        // Many real readers can share an address: this line shows when the number is too low.
+        console.warn('[visitor-limits] no reader pass: too many browsers on one address today', level);
+        return refuse(checked ? 429 : 403);
+      }
+    } catch (err) {
+      console.warn('[visitor-limits] no reader pass', String((err as Error)?.message ?? err));
+      return refuse(503);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  const body = `${level === 'member' ? 'member' : 'checked'}.${id}.${Math.floor(Date.now() / 1000) + READER_PASS_SECONDS}`;
+  const headers = new Headers({ ...NO_STORE, 'Content-Type': 'text/plain' });
+  if (!pass) headers.append('Set-Cookie', `${await passCookie(secret, { level, id })}; ${COOKIE_ATTRIBUTES}`);
+  return new Response(`${body}.${await hmac(shared, `reader-pass:v1:${body}`)}`, { headers });
 }
 
 /** GET /documents-left: how many documents this visitor can still open today. Uses none up. */
@@ -506,7 +708,13 @@ export function documentsClosed(): Response {
 }
 
 /** Count this page view. Returns the page to send instead, or null to serve it. */
-export async function limitVisitor(request: Request, env: VisitorLimitsEnv, type: PageType): Promise<Response | null> {
+export async function limitVisitor(
+  request: Request,
+  env: VisitorLimitsEnv,
+  type: PageType,
+  /** The record's address after its type, decoded; none for a file. */
+  tail?: string,
+): Promise<Response | null> {
   if (type === 'document' && !(isOn(env) && siteKey(env))) {
     return documentsClosed(); // Nobody could be counted.
   }
@@ -517,6 +725,7 @@ export async function limitVisitor(request: Request, env: VisitorLimitsEnv, type
   // Nobody skips the limit on original files.
   const crawlers = type !== 'document';
   if (crawlers && isKnownFetcher(userAgent, cf)) return null;
+  const aiCrawler = crawlers && isAiCrawler(env, userAgent);
 
   const address = request.headers.get('CF-Connecting-IP');
   const secret = env.TURNSTILE_SECRET_KEY?.trim();
@@ -541,8 +750,9 @@ export async function limitVisitor(request: Request, env: VisitorLimitsEnv, type
     const target = type === 'document' ? url.searchParams.get('material') : null;
     // A one-way code: the counter must not know which document it was.
     const file = target && (await hmac(secret || 'no key yet', `visitor-file:v1:${target}`)).slice(0, 16);
+    const read = id && secret ? await readOf(env, type, tail, secret) : null;
     const { over, retryAfter, documents, signInHelps, checkHelps, left, limit, giveBack } = await Promise.race([
-      count(env, visitor, pass, id, type, file || null),
+      count(env, visitor, pass, id, type, file || null, read, aiCrawler),
       new Promise<never>((_, reject) => {
         // A file is refused when this fails, so it gets longer.
         const patience = type === 'document' ? 5 * COUNTER_TIMEOUT_MS : COUNTER_TIMEOUT_MS;
@@ -555,7 +765,7 @@ export async function limitVisitor(request: Request, env: VisitorLimitsEnv, type
         giveBack,
         headers:
           type === 'document' && left !== undefined && limit !== undefined ? documentHeaders(left, limit, member) : undefined,
-        cookie: secret && id && !pass ? await passCookie(secret, { level: 'new', id }) : undefined,
+        cookie: secret && id && !pass && !aiCrawler ? await passCookie(secret, { level: 'new', id }) : undefined,
       });
       return null;
     }
@@ -571,7 +781,7 @@ export async function limitVisitor(request: Request, env: VisitorLimitsEnv, type
       signIn: page.signIn && !member && (screen !== 'stop' || Boolean(signInHelps)),
       screen,
       retryAfter,
-      documents: Number(env.VISITOR_DOCUMENTS),
+      documents: read ? limit : Number(env.VISITOR_DOCUMENTS),
     });
     return forViewer(res, env, type, member ? 'signed-in' : (documents ?? 'pages'));
   } catch (err) {
@@ -685,11 +895,13 @@ const SCOPE = [
   'openid',
   // The org whose login page has Google.
   'urn:zitadel:iam:org:id:377588697018728812',
-  // Both projects' roles in userinfo. They make the access token stronger, so it
-  // never leaves handleSignInCallback: not to the browser, a log or an error.
+  // Both projects' roles in userinfo. They make the access token stronger, so no
+  // script, log or error ever gets it: only tokenCookie, encrypted.
   'urn:zitadel:iam:org:projects:roles',
   `urn:zitadel:iam:org:project:id:${INTERNAL_PROJECT}:aud`,
 ].join(' ');
+/** With this the API accepts the token (as in src/services/public-oidc.ts). */
+const API_SCOPE = `urn:zitadel:iam:org:project:id:${PUBLIC_PROJECT}:aud`;
 export const SIGN_IN_CALLBACK_PATH = '/consultations/callback';
 const SIGN_IN_COOKIE = '__Host-sign-in';
 
@@ -706,7 +918,11 @@ function rolesIn(claims: Record<string, unknown>, project: string): string[] {
 const staffSignIn = (next: string, account = '', choose = false) =>
   `/admin/login#${new URLSearchParams({ start: account, next, ...(choose && { choose: '1' }) })}`;
 
-/** POST /sign-out: forget the reader pass. The staff session is ended by the admin pages. */
+/** For the page's "Sign out" button. The one cookie here that scripts may read. */
+const signedInCookie = (on: boolean) =>
+  `${SIGNED_IN_COOKIE}=${on ? `1; Max-Age=${PASS_SECONDS.member}` : '; Max-Age=0'}; Path=/; Secure; SameSite=Lax`;
+
+/** POST /sign-out: forget the reader pass and sign-in. The staff session is ended by the admin pages. */
 export function handleSignOut(request: Request): Response {
   if (request.method !== 'POST') {
     return new Response('Method Not Allowed', { status: 405, headers: { ...NO_STORE, Allow: 'POST' } });
@@ -714,7 +930,9 @@ export function handleSignOut(request: Request): Response {
   if (request.headers.get('Origin') !== new URL(request.url).origin) {
     return new Response('Forbidden', { status: 403, headers: NO_STORE });
   }
-  const headers = { ...NO_STORE, 'Set-Cookie': `${PASS_COOKIE}=; Max-Age=0; ${COOKIE_ATTRIBUTES}` };
+  const headers = new Headers(NO_STORE);
+  for (const name of [PASS_COOKIE, TOKEN_COOKIE]) headers.append('Set-Cookie', `${name}=; Max-Age=0; ${COOKIE_ATTRIBUTES}`);
+  headers.append('Set-Cookie', signedInCookie(false));
   return new Response(null, { status: 204, headers });
 }
 
@@ -744,7 +962,7 @@ export async function handleSignIn(request: Request, env: VisitorLimitsEnv): Pro
     client_id: CLIENT_ID,
     response_type: 'code',
     redirect_uri: origin + SIGN_IN_CALLBACK_PATH,
-    scope: SCOPE,
+    scope: env.READER_SIGN_IN === 'on' ? `${SCOPE} ${API_SCOPE}` : SCOPE,
     state,
     code_challenge: challenge,
     code_challenge_method: 'S256',
@@ -780,9 +998,9 @@ export async function handleSignInCallback(request: Request, env: VisitorLimitsE
     });
     if (!token.ok) throw new Error(`token endpoint answered ${token.status}`);
     // A parse error quotes the text it could not read, here a token: never log it.
-    const { access_token: bearer } = (await token.json().catch(() => {
+    const { access_token: bearer, expires_in: lifetime } = (await token.json().catch(() => {
       throw new Error('token endpoint sent no JSON');
-    })) as { access_token?: unknown };
+    })) as { access_token?: unknown; expires_in?: unknown };
     const user = await fetch(`${AUTH}/oidc/v1/userinfo`, {
       signal: AbortSignal.timeout(8000),
       headers: { Authorization: `Bearer ${bearer}` },
@@ -794,15 +1012,25 @@ export async function handleSignInCallback(request: Request, env: VisitorLimitsE
     const { sub } = claims;
     if (typeof sub !== 'string' || !sub) throw new Error('userinfo named no account');
     const id = (await hmac(secret, `visitor-member:v1:${sub}`)).slice(0, 32);
-    const pass = await passCookie(secret, { level: 'member', id, account: sub });
-    // Roles only choose the page. The staff client, /admin and the API each check for themselves.
+    // Roles only choose the page and the limits. The staff client, /admin and the API each check for themselves.
     const roles = rolesIn(claims, PUBLIC_PROJECT);
-    const staff = hasAdminAccess(roles, roles.includes('admin'));
+    const admin = roles.includes('admin');
+    const staff = hasAdminAccess(roles, admin);
+    const role = env.VISITOR_KIND_LIMITS !== 'on' ? undefined : admin ? 'admin' : staff ? 'staff' : undefined;
+    const pass = await passCookie(secret, { level: 'member', id, account: sub, role });
+    const staffClient = staff && rolesIn(claims, INTERNAL_PROJECT).length > 0;
     let target = next || '/';
-    if (staff && rolesIn(claims, INTERNAL_PROJECT).length) target = staffSignIn(next, sub);
+    if (staffClient) target = staffSignIn(next, sub);
     // Sending them on would loop (/admin asks to sign in again) or strand them on Zitadel's account list.
     else if (isAdminPath(next)) target = `${SIGN_IN_PATH}?${new URLSearchParams({ 'no-access': '1', next })}`;
-    return goTo(target, pass, forget);
+    // Not for people the staff client lets in: they get a token of their own there.
+    const keep = env.READER_SIGN_IN === 'on' && !staffClient && typeof bearer === 'string' && Number(lifetime) > 0;
+    const own = keep ? await tokenCookie(secret, id, bearer as string, Math.floor(Number(lifetime))) : null;
+    // Without one, an earlier account's must not stay behind.
+    const res = goTo(target, pass, own ?? `${TOKEN_COOKIE}=; Max-Age=0`, forget);
+    // Not for staff: they get a session of their own, which only the admin pages can end.
+    res.headers.append('Set-Cookie', signedInCookie(!staffClient));
+    return res;
   } catch (err) {
     console.warn('[visitor-limits] sign-in failed', String((err as Error)?.message ?? err));
     const back = tryAgain('sign-in', next || '/');

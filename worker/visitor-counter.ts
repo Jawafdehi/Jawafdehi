@@ -10,6 +10,7 @@ import { DAY_MS, decide, type FileVerdict, type Limits, type Verdict } from './v
 
 /** Nepal is UTC+5:45. */
 const NEPAL_OFFSET_MS = 20_700_000;
+const HOUR_MS = 3_600_000;
 
 export class VisitorCounter extends DurableObject {
   /** Synchronous from read to write, so two requests can never both take the last page. `record` false only asks. */
@@ -49,6 +50,39 @@ export class VisitorCounter extends DurableObject {
     const { kv } = this.ctx.storage;
     const saved = kv.get<{ day: number; codes: string[] }>('files');
     if (saved) kv.put('files', { ...saved, codes: saved.codes.filter((other) => other !== code) });
+  }
+
+  /**
+   * One record. The same one is free for the rest of the Nepali day. `hour` is any 60
+   * minutes; 0 = no limit an hour.
+   */
+  read(code: string, limits: { hour: number; day: number }, record: boolean): Verdict & { fresh: boolean } {
+    const now = Date.now();
+    const midnight = (Math.floor((now + NEPAL_OFFSET_MS) / DAY_MS) + 1) * DAY_MS - NEPAL_OFFSET_MS;
+    const isToday = (time: number) => time >= midnight - DAY_MS;
+    const kept = this.reads().filter(([, time]) => isToday(time) || time > now - HOUR_MS);
+    const today = kept.filter(([, time]) => isToday(time));
+    if (today.some(([other]) => other === code)) return { over: null, retryAfter: 0, fresh: false };
+    if (today.length >= limits.day) return { over: 'day', retryAfter: Math.ceil((midnight - now) / 1000), fresh: false };
+    const nth = limits.hour ? kept[kept.length - limits.hour]?.[1] : undefined;
+    if (nth !== undefined && nth > now - HOUR_MS) {
+      return { over: 'hour', retryAfter: Math.ceil((nth + HOUR_MS - now) / 1000), fresh: false };
+    }
+    if (record) {
+      // ponytail: one row, rewritten each time; about 1 MB at 30,000 records a day.
+      this.ctx.storage.kv.put('reads', [...kept, [code, now]]);
+      this.ctx.storage.setAlarm(midnight + HOUR_MS);
+    }
+    return { over: null, retryAfter: 0, fresh: true };
+  }
+
+  /** The page could not be shown after all. */
+  unread(code: string): void {
+    this.ctx.storage.kv.put('reads', this.reads().filter(([other]) => other !== code));
+  }
+
+  private reads(): Array<[code: string, time: number]> {
+    return this.ctx.storage.kv.get<Array<[string, number]>>('reads') ?? [];
   }
 
   /** Forget the visitor a day after its last page, and files at midnight. */

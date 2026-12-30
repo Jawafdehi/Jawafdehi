@@ -12,6 +12,7 @@ import {
   MATERIAL_TYPES,
   MATERIAL_SOURCE_TYPES,
   MATERIAL_LINK_ROLES,
+  isPublisherUrl,
   isValidMaterialIri,
   parseMaterialIri,
 } from "@/lib/datalake-forms";
@@ -112,6 +113,19 @@ function mediaEntry(row: MediaRow): Doc {
   };
 }
 
+// Whether a live material already has this @id.
+async function materialExists(iri: string): Promise<boolean> {
+  const parts = parseMaterialIri(iri);
+  if (!parts) return false;
+  try {
+    await getMaterialByPath(parts.source, parts.ident);
+    return true;
+  } catch (err) {
+    if ((err as { response?: { status?: number } })?.response?.status === 404) return false;
+    throw err;
+  }
+}
+
 // Create or edit a data-lake material (a schema.org JSON-LD document) through
 // field editors bound to the doc's well-known keys; unknown keys ride along
 // untouched, and a collapsible raw JSON-LD editor remains for the long tail.
@@ -129,6 +143,10 @@ export default function MaterialForm() {
   const editing = refPath !== "";
 
   const [materialType, setMaterialType] = useState<string>("document");
+  // Create mode: is the document for a case (closed until the case is
+  // published), or already public at its source (needs the address)?
+  const [alreadyPublic, setAlreadyPublic] = useState(false);
+  const [sourceUrl, setSourceUrl] = useState("");
   const [doc, setDoc] = useState<Doc>(NEW_DOC);
   // Raw JSON-LD editor state. Text is regenerated from `doc` after field
   // edits; typing in the raw editor parses back into `doc` when valid.
@@ -224,8 +242,15 @@ export default function MaterialForm() {
       ? (doc["jawafdehi:sourceType"] as string)
       : "";
   const rows = mediaRows(doc);
+  const sourceUrlMissing = !editing && alreadyPublic && !isPublisherUrl(sourceUrl);
   const canSave =
-    !saving && !loading && !uploadPending && !rawError && iriValid && hasName;
+    !saving &&
+    !loading &&
+    !uploadPending &&
+    !rawError &&
+    iriValid &&
+    hasName &&
+    !sourceUrlMissing;
   // Caseworker visibility policy + its derived visibility, surfaced only on an
   // authed read (jawafdehi:visibility[Policy]). Presence gates the out-of-band
   // control below; the values seed it.
@@ -257,7 +282,28 @@ export default function MaterialForm() {
         await replaceMaterial(parts.source, parts.ident, doc);
         toast({ title: "Material updated", description: iri });
       } else {
-        const created = await createMaterial(doc, materialType);
+        // Creating upserts by @id, so without this check the answer above would
+        // open or close a material that already exists.
+        if (await materialExists(iri)) {
+          setError("A material with this IRI already exists. Edit it from the materials list.");
+          return;
+        }
+        const url = sourceUrl.trim();
+        const newDoc =
+          alreadyPublic && !rows.some((r) => r.contentUrl.trim() === url)
+            ? {
+                ...doc,
+                associatedMedia: [
+                  ...rows,
+                  { contentUrl: url, role: "SOURCE_PAGE", original: null },
+                ].map(mediaEntry),
+              }
+            : doc;
+        const created = await createMaterial(
+          newDoc,
+          materialType,
+          alreadyPublic ? "PUBLIC" : "CASE_GATED",
+        );
         const createdDoc = (created ?? {}) as Doc;
         // Fall back on EMPTINESS, not just type: a response carrying "@id": ""
         // would otherwise defeat the fallback and lose the staged file, even
@@ -341,7 +387,7 @@ export default function MaterialForm() {
           A schema.org JSON-LD document keyed by its <code>@id</code> IRI.{" "}
           {editing
             ? "Saving replaces the stored document."
-            : "Saving upserts by @id."}
+            : "Saving creates it."}
         </>
       }
     >
@@ -365,6 +411,51 @@ export default function MaterialForm() {
             }
           />
         </div>
+
+        {!editing && (
+          <fieldset className="space-y-2 rounded-md border bg-white p-4">
+            <legend className="px-1 text-sm font-semibold">Is this document public yet?</legend>
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="radio"
+                name="audience"
+                className="mt-1"
+                checked={!alreadyPublic}
+                onChange={() => setAlreadyPublic(false)}
+              />
+              For a case, not public yet: closed until the case is published
+            </label>
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="radio"
+                name="audience"
+                className="mt-1"
+                checked={alreadyPublic}
+                onChange={() => setAlreadyPublic(true)}
+              />
+              Already public at its source: public as soon as you save
+            </label>
+            {alreadyPublic && (
+              <div className="space-y-1 pl-6">
+                <Label htmlFor="source-url">Web address at the source</Label>
+                <Input
+                  id="source-url"
+                  type="url"
+                  value={sourceUrl}
+                  onChange={(e) => setSourceUrl(e.target.value)}
+                  placeholder="https://…"
+                  aria-describedby="source-url-error"
+                />
+                <FieldError
+                  id="source-url-error"
+                  message={
+                    sourceUrlMissing && "Enter the document's address on the publisher's website."
+                  }
+                />
+              </div>
+            )}
+          </fieldset>
+        )}
 
         {/* material_type only drives the create upsert's @type derivation; a
             PUT replace stores the @type in the doc verbatim, so hide it then. */}

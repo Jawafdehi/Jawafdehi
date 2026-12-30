@@ -27,8 +27,8 @@ import { MissingDetailsSection } from "@/components/case-detail/missing-details-
 import { NotesSection } from "@/components/case-detail/notes-section";
 import { CaseByline } from "@/components/case-detail/case-byline";
 import { CaseStageDates } from "@/components/case-detail/case-stage-dates";
-import { caseStages, caseVerdictForum } from "@/utils/case-stages";
-import { accusedAppeal } from "@/utils/appeal-verdict";
+import { caseStages } from "@/utils/case-stages";
+import { accusedAppeal, outcomeForum } from "@/utils/appeal-verdict";
 import { useIsLoggedIn } from "@/hooks/use-is-logged-in";
 import { CaseTimelineSection } from "@/components/case-detail/case-timeline-section";
 import { MobileShareExpander } from "@/components/case-detail/mobile-share-expander";
@@ -49,6 +49,7 @@ import { caseJsonLd } from "@/utils/case-jsonld";
 import { getSubjectEntities } from "@/utils/case-entities";
 import { ReportCaseDialog } from "@/components/ReportCaseDialog";
 import { DisqusComments } from "@/components/DisqusComments";
+import { CLOSED_SITE } from "@/lib/telemetry";
 import { JAWAFDEHI_WHATSAPP_NUMBER, JAWAFDEHI_EMAIL } from "@/config/constants";
 import { translateDynamicText } from "@/lib/translate-dynamic-content";
 import { trackEvent } from "@/utils/analytics";
@@ -770,7 +771,9 @@ const CaseDetail = () => {
                           language={currentLang}
                           resolvedEntities={resolvedEntities}
                           title={t("caseDetail.partiesInvolved")}
-                          forum={caseVerdictForum(caseData.dates, currentLang)}
+                          forumFor={(entity) =>
+                            outcomeForum(entity, caseData.dates, caseData.appeal_verdicts, currentLang)
+                          }
                           appealFor={appealFor}
                           translateRelation={(relationType) =>
                             t(`caseDetail.relationTypes.${relationType}`, {
@@ -861,7 +864,7 @@ const CaseDetail = () => {
                   />
                 </Reveal>
 
-                <DisqusComments caseId={id || ""} caseTitle={caseData.title} caseUrl={canonicalUrl} />
+                {!CLOSED_SITE && <DisqusComments caseId={id || ""} caseTitle={caseData.title} caseUrl={canonicalUrl} />}
               </div>
             </div>
           </div>

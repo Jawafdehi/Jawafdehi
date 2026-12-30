@@ -1,5 +1,7 @@
 import React, { useMemo } from 'react';
 
+import { withoutMissingFiles } from '@/lib/no-files';
+
 interface ResponsiveTableProps {
   html: string;
 }
@@ -196,7 +198,7 @@ function prepareHtml(content: string): string {
 const PROSE_BASE = 'font-paragraph content-prose max-w-none';
 
 export const ResponsiveTable: React.FC<ResponsiveTableProps> = ({ html }) => {
-  const processedHtml = useMemo(() => prepareHtml(html), [html]);
+  const processedHtml = useMemo(() => withoutMissingFiles(prepareHtml(html)), [html]);
 
   const { before, table, after } = useMemo(
     () => parseHtmlContent(processedHtml),

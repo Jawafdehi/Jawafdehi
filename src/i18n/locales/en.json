@@ -929,6 +929,7 @@
   },
   "documentSource": {
     "fallbackTitle": "Source {{id}}",
+    "originalClosed": "We hold the original file, but it is not public.",
     "more": "More",
     "viewSource": "View Source",
     "viewSourceN": "View Source {{n}}",
@@ -1266,8 +1267,8 @@
       "rateLimitWaitTime": "{{value}}",
       "rateLimitWaitTimeSeconds": "{{value}}",
       "rateLimitCountdown": "Time remaining: {{time}}",
-      "server": "Server error. Please try again later.",
-      "network": "Network error. Please check your connection and try again."
+      "fileNotSaved": "We could not save your file, so nothing was sent. Your text is still here. Try again, or remove the file and send without it.",
+      "tryAgain": "Something went wrong. Your text is still here. Please try again."
     },
     "attachment": "Attachment",
     "attachmentOptional": "optional",
@@ -3436,8 +3437,9 @@
       "today": "Today",
       "outOfCourt": "Proceedings outside court",
       "outOfCourtShort": "Outside court",
-      "pending": "Pending",
       "decided": "Decided",
+      "statusUnknown": "Status not recorded",
+      "unknownHint": "A hollow circle: only the start is known, the status is not recorded.",
       "registered": "Registered {{date}}",
       "started": "Started {{date}}",
       "inSeries": "In this series:",

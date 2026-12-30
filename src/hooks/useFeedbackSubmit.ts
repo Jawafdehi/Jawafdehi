@@ -87,6 +87,13 @@ export function useFeedbackSubmit() {
                         setGeneralError(describeRateLimit(error.retryAfter));
                     } else if (error.statusCode === 400 && error.validationErrors) {
                         setValidationErrors(error.validationErrors);
+                    } else if (error.statusCode === 503 && error.code === "attachment_not_stored") {
+                        // Nothing was sent. The caller keeps what was typed.
+                        setGeneralError(t("feedback.error.fileNotSaved"));
+                    } else if (error.statusCode === 503) {
+                        // Perhaps not from the API: its text may be a proxy's HTML,
+                        // and we can't know whether the message arrived.
+                        setGeneralError(t("feedback.error.tryAgain"));
                     } else {
                         setGeneralError(error.message);
                     }
@@ -98,7 +105,7 @@ export function useFeedbackSubmit() {
                 setIsSubmitting(false);
             }
         },
-        [describeRateLimit],
+        [describeRateLimit, t],
     );
 
     const getFieldError = useCallback(

@@ -813,3 +813,65 @@ describe("MaterialProfile — a file withheld pending redaction (JAW-167)", () =
     expect(screen.queryByTestId("withheld-pending-redaction")).toBeNull();
   });
 });
+
+describe("MaterialProfile: an original we hold that is not public", () => {
+  const CLOSED = "https://closed-test.jawafdehi.org/a.pdf";
+  const PAGE = "https://ciaa.gov.np/pressrelease/1";
+  const open = async (pdf: Record<string, unknown> | undefined, extra: Record<string, unknown> = {}) => {
+    getMaterial.mockResolvedValue(
+      material({
+        "jawafdehi:recordId": "116707",
+        associatedMedia: [],
+        ...(pdf ? { "jawafdehi:artifacts": { pdf } } : {}),
+        ...extra,
+      }),
+    );
+    const view = renderPage();
+    await screen.findByText("116707");
+    return view;
+  };
+  const note = () => screen.queryByTestId("original-closed");
+
+  it("says so instead of claiming there is no file", async () => {
+    await open({ original: true, closed: true });
+    expect(note()?.textContent).toBe("documentSource.originalClosed");
+    expect(screen.queryByText(/No downloadable files/)).toBeNull();
+  });
+
+  it.each([[{ original: true, closed: false }], [undefined]])("is as before for %o", async (pdf) => {
+    await open(pdf);
+    expect(note()).toBeNull();
+    expect(screen.getByText(/No downloadable files/)).toBeTruthy();
+  });
+
+  it("keeps the source page link", async () => {
+    const { container } = await open(
+      { original: true, closed: true },
+      { associatedMedia: [{ contentUrl: PAGE, "jawafdehi:linkRole": "SOURCE_PAGE" }] },
+    );
+    expect(note()).toBeTruthy();
+    expect(container.querySelector(`a[href="${PAGE}"]`)).toBeTruthy();
+  });
+
+  it("offers no button to the closed file when the answer still names it", async () => {
+    const { container } = await open(
+      { original: true, closed: true },
+      { url: CLOSED, associatedMedia: [{ contentUrl: CLOSED, "jawafdehi:linkRole": "RAW" }] },
+    );
+    expect(note()).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Original source/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "PDF" })).toBeNull();
+    expect(container.querySelector('a[href*="closed-test.jawafdehi.org"]')).toBeNull();
+  });
+
+  it("keeps the publisher's own address as the original source", async () => {
+    await open({ original: true, closed: true }, { url: PAGE });
+    expect(screen.getByRole("link", { name: /Original source/ }).getAttribute("href")).toBe(PAGE);
+  });
+
+  it("does not promise the file when it is also marked as waiting for redaction", async () => {
+    await open({ original: true, closed: true, withheld_pending_redaction: true });
+    expect(note()).toBeTruthy();
+    expect(screen.queryByTestId("withheld-pending-redaction")).toBeNull();
+  });
+});

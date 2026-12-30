@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  isClosedFileLink,
   getMaterialSourceLinks,
+  isOriginalClosed,
   isWithheldPendingRedaction,
 } from "./material-links";
 
@@ -118,6 +120,45 @@ describe("getMaterialSourceLinks never renders a private-bucket link", () => {
     } as Material;
     const hrefs = getMaterialSourceLinks(material).map((l) => l.href);
     expect(hrefs).toEqual(["https://ciaa.gov.np/charge-sheet.pdf"]);
+  });
+});
+
+describe("an original we hold that is not public", () => {
+  const CLOSED = "https://closed-test.jawafdehi.org/a.pdf";
+  const PAGE = "https://ciaa.gov.np/pressrelease/1";
+  const TEXT = "https://s3.jawafdehi.org/case_uploads/a.md";
+  const material = (pdf?: unknown): Material =>
+    ({
+      "@id": "https://jawafdehi.org/material/ag/1",
+      associatedMedia: [
+        { contentUrl: CLOSED, "jawafdehi:linkRole": "RAW" },
+        { contentUrl: TEXT, "jawafdehi:linkRole": "REDACTED_MARKDOWN" },
+        { contentUrl: PAGE, "jawafdehi:linkRole": "SOURCE_PAGE" },
+      ],
+      ...(pdf === undefined ? {} : { "jawafdehi:artifacts": { pdf } }),
+    }) as Material;
+  const hrefs = (data: Material) => getMaterialSourceLinks(data).map((l) => l.href);
+
+  it("drops only the closed file, and keeps the source page and our text", () => {
+    expect(isOriginalClosed(material({ closed: true }))).toBe(true);
+    expect(hrefs(material({ closed: true }))).toEqual([TEXT, PAGE]);
+  });
+
+  it.each([
+    ["the publisher's address", PAGE, false],
+    ["the storage we publish from", TEXT, false],
+    ["an address of ours that is neither", CLOSED, true],
+    ["no address", undefined, false],
+  ])("isClosedFileLink, %s: %s is %s", (_, href, expected) => {
+    expect(isClosedFileLink(material({ closed: true }), href)).toBe(expected);
+    // Never without the API's word that the original is closed.
+    expect(isClosedFileLink(material({ closed: false }), href)).toBe(false);
+    expect(isClosedFileLink(material(), href)).toBe(false);
+  });
+
+  it.each([[undefined], [null], [{}], [{ closed: false }], [{ closed: "true" }]])("changes nothing for %o", (pdf) => {
+    expect(isOriginalClosed(material(pdf))).toBe(false);
+    expect(hrefs(material(pdf))).toEqual([CLOSED, TEXT, PAGE]);
   });
 });
 

@@ -13,7 +13,7 @@ import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import { TranscriptReader } from "@/components/materials/TranscriptReader";
 import { ORIGINAL_DOCUMENT_REL } from "@/lib/original-document";
-import { getDocumentLinkUrl, getDocumentProxyUrl, isOurDocument, refusalOf, type Refusal } from "@/utils/document-preview-url";
+import { getDocumentLinkUrl, getDocumentProxyUrl, isMissingFile, isOurDocument, NO_FILES, refusalOf, type Refusal } from "@/utils/document-preview-url";
 
 /**
  * A count from the query string, or undefined.
@@ -36,9 +36,12 @@ function OpenFile({ url, material }: Readonly<{ url: string; material?: string }
   const { t } = useTranslation();
   // Through our own door, as a download: the file host itself is closed.
   const file = getDocumentProxyUrl(url, true, material);
-  const [state, setState] = useState<"asking" | "open" | Refusal>("asking");
+  const missing = isMissingFile(url) || (NO_FILES && Boolean(material));
+  const [answer, setState] = useState<"asking" | "open" | Refusal>("asking");
+  const state: typeof answer = missing ? { why: "missing" } : answer;
 
   useEffect(() => {
+    if (missing) return;
     let current = true;
     setState("asking");
     fetch(file, { method: "HEAD" })
@@ -51,7 +54,7 @@ function OpenFile({ url, material }: Readonly<{ url: string; material?: string }
     return () => {
       current = false;
     };
-  }, [file]);
+  }, [file, missing]);
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -128,7 +131,7 @@ export default function DocumentPreviewPage() {
   if (searchParams.get("type") === "file") {
     const url = searchParams.get("url") ?? "";
     const material = searchParams.get("material") ?? undefined;
-    if (material || isOurDocument(url)) return <OpenFile url={url} material={material} />;
+    if (material || isOurDocument(url) || isMissingFile(url)) return <OpenFile url={url} material={material} />;
   }
 
   if (!document) {

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { ArrowUpRight, Share2 } from "@/components/icons";
 import { CaseTagBadge, CaseTypeBadge } from "@/components/CaseBadge";
+import { MissingPhotoNote } from "@/components/MissingPhotoNote";
 import { Button } from "@/components/ui/button";
 import { useCaseImage } from "@/lib/use-case-image";
 import { cn } from "@/lib/utils";
@@ -200,6 +201,9 @@ export function CaseDetailBanner({
             { label: breadcrumbCase },
           ]}
         />
+        {isPlaceholder ? (
+          <MissingPhotoNote className="mt-4" urls={[caseData.banner?.src, caseData.banner_url, caseData.thumbnail_url]} />
+        ) : null}
         {/* As wide as the banner above it; only the deck keeps a measure. */}
         <div className="mt-6">
             <div className="flex flex-wrap items-center gap-2">

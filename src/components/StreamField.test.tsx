@@ -1,5 +1,7 @@
+import { existsSync } from "node:fs";
+
 import { describe, it, expect, vi, beforeAll } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 import { StreamField } from "@/components/StreamField";
@@ -86,6 +88,29 @@ describe("StreamField document blocks", () => {
     const link = screen.getByRole("link", { name: /Vacancy announcement/ });
     expect(link.getAttribute("href")).toBe(url);
     expect(screen.queryByRole("button", { name: /Vacancy announcement/ })).toBeNull();
+  });
+
+  it("opens our two publications from the site's own copies, and no other CMS document", async () => {
+    const cms = (path: string) => `https://api.jawafdehi.org/documents/${path}.pdf`;
+    const fetched = vi.fn(async (_url: string) => new Response("%PDF"));
+    vi.stubGlobal("fetch", fetched);
+    for (const [path, copy] of [
+      ["36/cf90693fab42ba35951254aff2280a6395920590ea2fc140fbc62e3478359842", "/documents/jawafdehi-legal-researcher-flyer.pdf"],
+      ["70/d56ac47825d7b32ccac727998a6b68cc343e4ab14ade34e5e0437a72974b9033", "/documents/jawafdehi-supreme-court-fire-docket.pdf"],
+    ]) {
+      const { unmount } = renderBlocks([documentBlock("x.pdf", cms(path))]);
+      fireEvent.click(screen.getByRole("button", { name: /Vacancy announcement/ }));
+      await waitFor(() => expect(fetched.mock.lastCall?.[0]).toBe(copy));
+      expect(existsSync(`public${copy}`)).toBe(true);
+      unmount();
+    }
+    vi.unstubAllGlobals();
+
+    for (const path of ["37/other", "36/replaced"]) {
+      const { unmount } = renderBlocks([documentBlock("x.pdf", cms(path))]);
+      expect(screen.getByRole("link", { name: /Vacancy announcement/ }).getAttribute("href")).toBe(cms(path));
+      unmount();
+    }
   });
 
   it("falls back to the URL when the filename carries no extension", () => {
