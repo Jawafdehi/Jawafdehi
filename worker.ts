@@ -98,6 +98,7 @@ import {
   readPass,
   type VisitorLimitsEnv,
 } from './worker/visitor-limits';
+import { handleReaderApi, READER_API_PREFIX } from './worker/reader-api';
 
 interface Env extends VisitorLimitsEnv {
   ASSETS: {
@@ -1676,6 +1677,10 @@ const site = {
     }
     if (endpoint === SIGN_OUT_PATH) {
       return handleSignOut(request);
+    }
+    // One document, read with the reader's own sign-in. Never cached.
+    if (path.startsWith(READER_API_PREFIX)) {
+      return handleReaderApi(request, env, JDS_API_BASE);
     }
 
     // Original files: a number a day for each visitor.

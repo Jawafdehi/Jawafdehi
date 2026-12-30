@@ -70,6 +70,10 @@ EDGE_SSR_DEADLINE_MS = "12000"
 # Original files through /document-preview: only "open" sends them. Any other
 # value, or none, answers "Documents are closed for the moment".
 DOCUMENTS = "closed"
+# "on" keeps a reader's sign-in for the API in an encrypted cookie, so that a document
+# closed or shortened for visitors can be read by the signed-in reader
+# (worker/reader-api.ts). The privacy page must describe it first.
+READER_SIGN_IN = "off"
 # Record pages and original files a visitor may open (worker/visitor-limits.ts).
 # This is the only place with the numbers. Pages are a minute/hour/day.
 # VISITOR_LIMITS = "off" stops counting and limiting pages. Original files are

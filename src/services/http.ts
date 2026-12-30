@@ -29,6 +29,13 @@ export const API_BASE_URL: string = (() => {
   return "";
 })();
 
+declare module "axios" {
+  interface AxiosRequestConfig {
+    /** Send no sign-in: the answer is the one everybody gets. */
+    signedOut?: boolean;
+  }
+}
+
 const UNSAFE_METHODS = new Set(["post", "put", "patch", "delete"]);
 
 // Default request timeout (ms). Bounds every call — most importantly the SSR
@@ -52,10 +59,10 @@ http.interceptors.request.use(async (config) => {
   if (edgeSecret) {
     config.headers["X-Jawafdehi-Edge-Secret"] = edgeSecret;
   }
-  const token = await getAccessToken();
+  const token = config.signedOut ? null : await getAccessToken();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
-  } else if (DEV_AUTH_ENABLED && typeof window !== "undefined") {
+  } else if (!config.signedOut && DEV_AUTH_ENABLED && typeof window !== "undefined") {
     // DEV_AUTH session: no bearer — ride the session cookie + CSRF on writes.
     config.withCredentials = true;
     const method = (config.method || "get").toLowerCase();

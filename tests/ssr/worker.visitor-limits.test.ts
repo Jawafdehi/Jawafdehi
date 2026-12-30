@@ -980,6 +980,13 @@ describe('one sign-in page for readers and staff', () => {
     expect(staffTarget(await signIn(admin, `?next=${encodeURIComponent(next)}`)).next).toBe(next);
   });
 
+  it('lets the page know that a reader is signed in, but not staff, and says no more', async () => {
+    const sign = (res: Response) => res.headers.getSetCookie().filter((cookie) => cookie.startsWith('signed-in='));
+    expect(sign(await signIn({ sub: 'p2' }))).toEqual(['signed-in=1; Max-Age=86400; Path=/; Secure; SameSite=Lax']);
+    // Clears a reader's, left from before.
+    expect(sign(await signIn(admin))).toEqual(['signed-in=; Max-Age=0; Path=/; Secure; SameSite=Lax']);
+  });
+
   it('sends a reader back to the page, or home', async () => {
     expect(to(await signIn({ sub: 'p2' }, '?next=%2Fcase%2Fram-case%2F'))).toBe('/case/ram-case/');
     expect(to(await signIn({ sub: 'p2' }))).toBe('/');
@@ -1054,12 +1061,16 @@ describe('one sign-in page for readers and staff', () => {
     expect(JSON.stringify(warn.mock.calls)).not.toContain('bearer-that');
   });
 
-  it('signs out only for our own pages, and clears only the reader pass', async () => {
+  it('signs out only for our own pages, and clears every cookie of the sign-in', async () => {
     const { env } = makeEnv(KEYS);
     const post = (headers: Record<string, string>) => send(env, '/sign-out', { method: 'POST', headers });
     const res = await post({ Origin: 'https://jawafdehi.org' });
     expect(res.status).toBe(204);
-    expect(res.headers.getSetCookie()).toEqual(['__Host-visitor-pass=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax']);
+    expect(res.headers.getSetCookie()).toEqual([
+      '__Host-visitor-pass=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax',
+      '__Host-reader-token=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax',
+      'signed-in=; Max-Age=0; Path=/; Secure; SameSite=Lax',
+    ]);
     for (const headers of [{}, { Origin: 'https://evil.example' }, { Origin: 'null' }] as Record<string, string>[]) {
       const refused = await post(headers);
       expect([refused.status, refused.headers.get('Set-Cookie')]).toEqual([403, null]);

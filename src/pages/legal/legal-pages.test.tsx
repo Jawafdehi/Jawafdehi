@@ -101,6 +101,14 @@ describe("the record of opened documents", () => {
   });
 });
 
+it.each([
+  ["en", 'a small cookie tells the page that you are signed in, so that it can show "Sign out"'],
+  ["ne", 'एउटा सानो कुकीले तपाईं साइन इन हुनुहुन्छ भन्ने कुरा पृष्ठलाई बताउँछ, ताकि "साइन आउट" देखाउन सकियोस्'],
+] as const)("the policy names the cookie behind the sign-out button (%s)", (language, sentence) => {
+  state.language = language;
+  expect(textOf("privacy")).toContain(sentence);
+});
+
 describe("the ChatGPT plugin publisher", () => {
   // OpenAI's directory lists the US Inc as publisher; the pages must say so
   // while keeping the Nepal company as operator and controller.
