@@ -266,7 +266,8 @@ export function CourtCaseProfileView({
     if (!a.hearing_date_ad && !b.hearing_date_ad) return 0;
     if (!a.hearing_date_ad) return 1;
     if (!b.hearing_date_ad) return -1;
-    return b.hearing_date_ad.localeCompare(a.hearing_date_ad);
+    // The API sends the newest id first, so same-day entries need the id too.
+    return a.hearing_date_ad.localeCompare(b.hearing_date_ad) || a.id - b.id;
   });
 
   const sourceUrl = courtCase?.material_id
