@@ -64,6 +64,7 @@ function makeEnv(extra: Record<string, unknown> = {}) {
   const env = {
     ASSETS: { fetch: async () => new Response('not found', { status: 404 }) },
     DOCUMENTS: 'open',
+    EDGE_SSR_API_SECRET: 'edge',
     VISITOR_LIMITS: 'on',
     ...NUMBERS,
     VISITOR_COUNTER: counters.binding,
@@ -361,10 +362,23 @@ describe('counting by browser', () => {
   });
 });
 
+/** The API opens every record; the file host answers `file`. */
+function stubFiles(file: () => Response) {
+  const stub = vi.fn(async (url: string) => {
+    if (url.endsWith('/internal/open-file/')) return Response.json({ url: 'https://s3.jawafdehi.org/1.pdf', etag: 'tag-1' });
+    if (url.endsWith('/internal/document-opened/')) return new Response(null, { status: 204 });
+    const res = file();
+    res.headers.set('ETag', '"tag-1"');
+    return res;
+  });
+  vi.stubGlobal('fetch', stub);
+  return stub;
+}
+
 describe('original files', () => {
   const doc = (name: string) =>
-    `https://jawafdehi.org/document-preview?url=${encodeURIComponent(`https://s3.jawafdehi.org/${name}`)}`;
-  beforeEach(() => void vi.stubGlobal('fetch', vi.fn(async () => new Response('%PDF'))));
+    `https://jawafdehi.org/document-preview?material=${encodeURIComponent(`laws/${name}`)}`;
+  beforeEach(() => void stubFiles(() => new Response('%PDF')));
 
   it('opens 5 different files a day without sign-in; the same file again is free', async () => {
     const { env, counters } = makeEnv(KEYS);
@@ -394,9 +408,9 @@ describe('original files', () => {
 
   it('leads a visitor that drops the cookie to the check after 5 files, not to a stop', async () => {
     const { env } = makeEnv({ ...KEYS, VISITOR_LIMIT_NO_COOKIE: '50/50/50' });
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('down', { status: 502 })));
+    stubFiles(() => new Response('down', { status: 502 }));
     await visit(env, { url: doc('broken.pdf') });
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('%PDF')));
+    stubFiles(() => new Response('%PDF'));
     for (const n of [1, 2, 3, 4, 5]) expect((await visit(env, { url: doc(`${n}.pdf`) })).status).toBe(200);
     const refused = await visit(env, { url: doc('6.pdf') });
     expect(refused.status).toBe(429);
@@ -405,7 +419,7 @@ describe('original files', () => {
     // A neighbour on the same address passes the check and has their own five.
     accept();
     const headers = { Cookie: cookieOf(await solve(env)) };
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('%PDF')));
+    stubFiles(() => new Response('%PDF'));
     expect((await visit(env, { url: doc('6.pdf'), headers })).status).toBe(200);
   });
 
@@ -444,9 +458,9 @@ describe('original files', () => {
     const open = async (id: string, name: string, level: Pass['level'] = 'checked') =>
       visit(env, { url: doc(name), headers: { Cookie: await signPass(SECRET, { level, id: id.repeat(32), account: 'person-1' }, START) } });
     // A file that could not be sent is given back to the address too.
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('gone', { status: 404 })));
+    stubFiles(() => new Response('gone', { status: 404 }));
     await open('a', '0.pdf');
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('%PDF')));
+    stubFiles(() => new Response('%PDF'));
     expect([(await open('a', '1.pdf')).status, (await open('b', '2.pdf')).status]).toEqual([200, 200]);
     const refused = await open('d', '3.pdf');
     expect([refused.status, refused.headers.get('X-Visitor-Limit')]).toEqual([429, 'address']);
@@ -489,8 +503,6 @@ describe('original files', () => {
 
     const member = { Cookie: await memberCookie() };
     expect(numbers(await visit(env, { url: doc('1.pdf'), headers: member }))).toEqual(['19', '20', '1']);
-    // A signed-in reader's text is not one of the 20.
-    expect(numbers(await visit(env, { url: doc('1.md'), headers: member }))).toEqual([null, null, null]);
     expect(await left(member)).toEqual(['19', '20', '1']);
     // Nothing is counted: no numbers.
     expect(numbers(await visit(makeEnv().env, { url: 'https://jawafdehi.org/documents-left' }))).toEqual([null, null, null]);
@@ -531,13 +543,16 @@ describe('original files', () => {
     const { env } = makeEnv({ ...KEYS, VISITOR_DOCUMENTS: '1' });
     const headers = { Cookie: await signPass(SECRET, { level: 'new', id: 'a'.repeat(32) }, START) };
     const get = async (url: string) => (await visit(env, { url, headers })).status;
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('gone', { status: 404 })));
+    stubFiles(() => new Response('gone', { status: 404 }));
     expect(await get(doc('missing.pdf'))).toBe(404);
+    // Nor for one the API refuses.
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 404 })));
+    expect(await get(doc('refused.pdf'))).toBe(403);
     expect(await get('https://jawafdehi.org/document-preview?url=https%3A%2F%2Fevil.example%2Fa.pdf')).toBe(403);
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('%PDF')));
+    stubFiles(() => new Response('%PDF'));
     expect([await get(doc('1.pdf')), await get(doc('2.pdf'))]).toEqual([200, 429]);
     // A later failure does not uncount a file already read.
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('down', { status: 502 })));
+    stubFiles(() => new Response('down', { status: 502 }));
     await get(doc('1.pdf'));
     expect(await get(doc('2.pdf'))).toBe(429);
   });
@@ -549,10 +564,10 @@ describe('original files', () => {
     expect([await get('1.pdf'), await get('2.pdf'), await get('2.pdf')]).toEqual([200, 429, 429]);
   });
 
-  it('counts only PDFs against a signed-in reader', async () => {
+  it('tells a signed-in reader when the next documents open', async () => {
     const { env } = makeEnv({ ...KEYS, VISITOR_DOCUMENTS_SIGNED_IN: '1' });
     const headers = { Cookie: await memberCookie() };
-    for (const name of ['1.pdf', '1.md', '2.md']) expect((await visit(env, { url: doc(name), headers })).status).toBe(200);
+    for (const name of ['1.pdf', '1.pdf']) expect((await visit(env, { url: doc(name), headers })).status).toBe(200);
     const refused = await visit(env, { url: doc('2.pdf'), headers });
     expect(refused.headers.get('X-Visitor-Limit')).toBe('signed-in');
     const html = await refused.text();
@@ -822,13 +837,17 @@ describe('the check before the first document', () => {
   const setting = /^VISITOR_CHECK_FIRST = "(.+)"$/m.exec(readFileSync(join(__dirname, '../../wrangler.toml'), 'utf8'))![1];
   const LIVE = { ...KEYS, VISITOR_CHECK_FIRST: setting };
   const FILE = 'https://s3.jawafdehi.org/1.pdf';
-  const DOCUMENT = `https://jawafdehi.org/document-preview?url=${encodeURIComponent(FILE)}`;
-  const VIEWER = `/document-viewer?${new URLSearchParams({ title: 'A', type: 'pdf', url: FILE })}`;
+  const DOCUMENT = 'https://jawafdehi.org/document-preview?material=laws%2F1';
+  const VIEWER = `/document-viewer?${new URLSearchParams({ title: 'A', type: 'pdf', material: 'laws/1' })}`;
   const pass = async (level: 'new' | 'few' | 'checked') => ({ Cookie: await signPass(SECRET, { level, id: 'a'.repeat(32) }, START) });
   let storage: ReturnType<typeof vi.fn>;
   beforeEach(() => {
     storage = vi.fn(async (url: string) =>
-      String(url).includes('siteverify') ? Response.json({ success: true }) : new Response('%PDF'),
+      url.includes('siteverify')
+        ? Response.json({ success: true })
+        : url.endsWith('/internal/open-file/')
+          ? Response.json({ url: FILE, etag: 'tag-1' })
+          : new Response('%PDF', { headers: { ETag: '"tag-1"' } }),
     );
     vi.stubGlobal('fetch', storage);
   });
@@ -863,7 +882,8 @@ describe('the check before the first document', () => {
         expect([403, 503]).toContain((await visit(env, { url: DOCUMENT, headers })).status);
       }
     }
-    expect(storage).not.toHaveBeenCalled();
+    // The report of the test before may still arrive here; it opens nothing.
+    expect(storage.mock.calls.filter(([url]) => !url.endsWith('/internal/document-opened/'))).toEqual([]);
   });
 
   it('says the right thing to a reader from the viewer, and leads back there', async () => {

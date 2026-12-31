@@ -13,7 +13,7 @@ import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import { TranscriptReader } from "@/components/materials/TranscriptReader";
 import { ORIGINAL_DOCUMENT_REL } from "@/lib/original-document";
-import { getDocumentLinkUrl, getDocumentProxyUrl, isMissingFile, isOurDocument, refusalOf, type Refusal } from "@/utils/document-preview-url";
+import { getDocumentLinkUrl, getDocumentProxyUrl, isMissingFile, isOurDocument, NO_FILES, refusalOf, type Refusal } from "@/utils/document-preview-url";
 
 /**
  * A count from the query string, or undefined.
@@ -32,11 +32,11 @@ function positiveParam(raw: string | null): number | undefined {
  * A link to a file with no viewer (Word, Excel, a saved web page): asks whether
  * the file is open, then goes to it, or says that documents are closed.
  */
-function OpenFile({ url }: Readonly<{ url: string }>) {
+function OpenFile({ url, material }: Readonly<{ url: string; material?: string }>) {
   const { t } = useTranslation();
   // Through our own door, as a download: the file host itself is closed.
-  const file = getDocumentProxyUrl(url, true);
-  const missing = isMissingFile(url);
+  const file = getDocumentProxyUrl(url, true, material);
+  const missing = isMissingFile(url) || (NO_FILES && Boolean(material));
   const [answer, setState] = useState<"asking" | "open" | Refusal>("asking");
   const state: typeof answer = missing ? { why: "missing" } : answer;
 
@@ -62,7 +62,7 @@ function OpenFile({ url }: Readonly<{ url: string }>) {
       <main id="main-content" className="layout-container flex flex-1 flex-col">
         {typeof state === "object" ? (
           // Cloudflare shows its check on the file's address, then the file.
-          <DocumentNotice refusal={state} checkUrl={file} returnUrl={getDocumentLinkUrl(url)} />
+          <DocumentNotice refusal={state} checkUrl={file} returnUrl={getDocumentLinkUrl(url, material)} />
         ) : state === "open" ? (
           // A download leaves this page where it is, so it can't go on saying "loading".
           <a href={file} rel={ORIGINAL_DOCUMENT_REL} className="m-auto inline-flex min-h-11 items-center py-16 text-primary underline underline-offset-4">
@@ -95,13 +95,14 @@ export default function DocumentPreviewPage() {
 
   const document = useMemo<PreviewDocument | null>(() => {
     const type = searchParams.get("type");
-    const url = searchParams.get("url");
+    const url = searchParams.get("url") ?? "";
+    const material = searchParams.get("material") ?? undefined;
 
-    if (!url || (type !== "pdf" && type !== "markdown")) {
+    if (!(url || material) || (type !== "pdf" && type !== "markdown")) {
       return null;
     }
 
-    return { title, type, url };
+    return { title, type, url, material };
   }, [searchParams, title]);
 
   if (transcriptTail) {
@@ -127,8 +128,11 @@ export default function DocumentPreviewPage() {
   }
 
   // The address bar is anyone's to edit, so only our own files are followed.
-  const fileUrl = searchParams.get("type") === "file" ? searchParams.get("url") : null;
-  if (fileUrl && (isOurDocument(fileUrl) || isMissingFile(fileUrl))) return <OpenFile url={fileUrl} />;
+  if (searchParams.get("type") === "file") {
+    const url = searchParams.get("url") ?? "";
+    const material = searchParams.get("material") ?? undefined;
+    if (material || isOurDocument(url) || isMissingFile(url)) return <OpenFile url={url} material={material} />;
+  }
 
   if (!document) {
     return (

@@ -455,7 +455,8 @@ async function count(
   pass: Pass | null,
   id: string | null,
   type: PageType,
-  file: { code: string; text: boolean } | null,
+  /** The document's code. */
+  file: string | null,
   read: Read | null,
   aiCrawler: boolean,
 ): Promise<Counted> {
@@ -463,11 +464,11 @@ async function count(
   const member = pass?.level === 'member';
   const own = member ? `member:${id}` : id ? `browser:${id}` : visitor;
 
-  // The counters a document goes through, the visitor's own first. A signed-in
-  // reader's texts count as pages only. So does every document page while the keys
-  // are missing: five for a whole shared address would lock people out.
+  // The counters a document goes through, the visitor's own first. While the keys
+  // are missing it counts as a page only: five for a whole shared address would
+  // lock people out.
   const files: Array<{ counter: ReturnType<typeof counter>; limit: number; documents?: Counted['documents'] }> = [];
-  if (file && id && !(member && file.text)) {
+  if (file && id) {
     const limit = documentLimit(member ? env.VISITOR_DOCUMENTS_SIGNED_IN : env.VISITOR_DOCUMENTS);
     files.push({ counter: counter(`${own}:documents`), limit, documents: 'documents' });
     // Without a cookie every request looks like a new browser, and a `few` pass is
@@ -481,7 +482,7 @@ async function count(
     }
   }
   const openAll = (record: boolean) =>
-    Promise.all(files.map(({ counter: each, limit }) => each.open(file!.code, limit, record)));
+    Promise.all(files.map(({ counter: each, limit }) => each.open(file!, limit, record)));
   if (files.length) {
     const verdicts = await openAll(false);
     const { limit } = files[0];
@@ -571,7 +572,7 @@ async function count(
   if (!files.length) return { over: null, retryAfter: 0, giveBack: giveBackRead };
   const verdicts = await openAll(true);
   const giveBack = async () => {
-    await Promise.all(files.map(({ counter: each }, i) => verdicts[i].fresh && each.giveBack(file!.code)));
+    await Promise.all(files.map(({ counter: each }, i) => verdicts[i].fresh && each.giveBack(file!)));
   };
   const refused = verdicts.findIndex(({ over }) => over);
   // Another request took the last one since we asked.
@@ -746,12 +747,9 @@ export async function limitVisitor(
     const visitor = visitorKey(address);
     if (!address || !visitor || !env.VISITOR_COUNTER) throw new Error('no visitor address or no counter binding');
     const id = pass?.id ?? (page.siteKey ? randomHex(16) : null);
-    const target = type === 'document' ? url.searchParams.get('url') : null;
-    const file = target && {
-      // A one-way code: the counter must not know which document it was.
-      code: (await hmac(secret || 'no key yet', `visitor-file:v1:${target}`)).slice(0, 16),
-      text: /\.(md|txt)$/i.test(target.split(/[?#]/)[0]),
-    };
+    const target = type === 'document' ? url.searchParams.get('material') : null;
+    // A one-way code: the counter must not know which document it was.
+    const file = target && (await hmac(secret || 'no key yet', `visitor-file:v1:${target}`)).slice(0, 16);
     const read = id && secret ? await readOf(env, type, tail, secret) : null;
     const { over, retryAfter, documents, signInHelps, checkHelps, left, limit, giveBack } = await Promise.race([
       count(env, visitor, pass, id, type, file || null, read, aiCrawler),

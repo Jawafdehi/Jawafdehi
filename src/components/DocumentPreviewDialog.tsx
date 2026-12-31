@@ -23,7 +23,7 @@ import {
 import { ClientOnly } from "@/components/ClientOnly";
 import { DocumentNotice } from "@/components/DocumentNotice";
 import { DocumentsLeftBar } from "@/components/DocumentsLeft";
-import { getDocumentCheckUrl, getDocumentProxyUrl, getDocumentViewerUrl, documentsLeftOf, isMissingFile, refusalOf, type DocumentsLeft, type Refusal } from "@/utils/document-preview-url";
+import { getDocumentCheckUrl, getDocumentProxyUrl, getDocumentViewerUrl, documentsLeftOf, isMissingFile, NO_FILES, refusalOf, type DocumentsLeft, type Refusal } from "@/utils/document-preview-url";
 import { lazyChunk } from "@/lib/chunk-reload";
 import { ORIGINAL_DOCUMENT_REL } from "@/lib/original-document";
 
@@ -33,6 +33,8 @@ export type PreviewDocument = {
   title: string;
   type: "markdown" | "pdf";
   url: string;
+  /** The record whose redacted PDF this is (`<source>/<id>`): it is loaded by record, not by address. */
+  material?: string;
   /** The publisher's own copy or page, offered when our file can't be opened. */
   sourceUrl?: string;
 };
@@ -74,7 +76,7 @@ export function DocumentPreviewViewer({
   const [markdownError, setMarkdownError] = useState(false);
   // The file was refused, not broken: closed, behind a check, or over a limit.
   const [refusal, setRefused] = useState<Refusal | null>(null);
-  const missing = isMissingFile(document.url);
+  const missing = isMissingFile(document.url) || (NO_FILES && Boolean(document.material));
   const refused: Refusal | null = missing ? { why: "missing" } : refusal;
   const [left, setLeft] = useState<DocumentsLeft | null>(null);
   // The PDF is fetched here, once, for the pages and the thumbnails both.
@@ -94,8 +96,8 @@ export function DocumentPreviewViewer({
   const jumpedToInitialPageRef = useRef(false);
 
   const isMarkdown = document.type === "markdown";
-  const previewUrl = useMemo(() => getDocumentProxyUrl(document.url), [document.url]);
-  const downloadUrl = useMemo(() => getDocumentProxyUrl(document.url, true), [document.url]);
+  const previewUrl = useMemo(() => getDocumentProxyUrl(document.url, false, document.material), [document.url, document.material]);
+  const downloadUrl = useMemo(() => getDocumentProxyUrl(document.url, true, document.material), [document.url, document.material]);
   const viewerUrl = useMemo(() => getDocumentViewerUrl(document), [document]);
   const renderedPageWidth = Math.round(previewWidth * zoom);
 
@@ -151,7 +153,7 @@ export function DocumentPreviewViewer({
     setPageSizes({});
     setZoom(1);
     jumpedToInitialPageRef.current = false;
-  }, [document.url]);
+  }, [previewUrl]);
 
   useEffect(() => {
     const node = previewContainerRef.current;

@@ -75,6 +75,14 @@ describe.each([true, false])("a build without files: %s", (on) => {
     expect(screen.queryByText("documentPreview.unavailableTitle") !== null).toBe(!on);
   });
 
+  it.each(["pdf", "file"])("a document opened by its record: %s", async (type) => {
+    const { default: Page } = await import("@/pages/DocumentPreviewPage");
+    render(<MemoryRouter initialEntries={[`/document-viewer?type=${type}&title=Report&material=laws%2F1`]}><Page /></MemoryRouter>);
+    expect(screen.queryByText(FILE_TEXT) !== null).toBe(on);
+    if (on) expect(fetch).not.toHaveBeenCalled();
+    else await vi.waitFor(() => expect(vi.mocked(fetch).mock.calls[0]?.[0]).toContain("/document-preview?material=laws%2F1"));
+  });
+
   it("a case's photo", async () => {
     const { caseImageSources, CASE_PLACEHOLDER_IMAGE } = await import("@/lib/case-images");
     const { MissingPhotoNote } = await import("@/components/MissingPhotoNote");

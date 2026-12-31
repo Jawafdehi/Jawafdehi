@@ -407,31 +407,57 @@ async function reportDocumentOpened(request: Request, env: WorkerEnv, file: { ur
   }
 }
 
-async function handleDocumentPreview(request: Request, env: WorkerEnv, ctx?: WorkerContext): Promise<Response> {
-  const url = new URL(request.url);
-  const target = url.searchParams.get('url');
+const OPEN_FILE_TIMEOUT_MS = 4000;
 
-  if (!target) {
-    return jsonResponse({ error: 'Missing document URL' }, 400);
-  }
-
-  let targetUrl: URL;
-
+/**
+ * The file this record may show to readers right now, or null. The API decides,
+ * for every opening anew: only a clear yes with an address on our own file hosts,
+ * and the ETag of the checked bytes, opens anything.
+ */
+async function openFileOf(material: string, env: WorkerEnv): Promise<{ url: URL; etag: string } | null> {
   try {
-    targetUrl = new URL(target);
-  } catch {
-    return jsonResponse({ error: 'Invalid document URL' }, 400);
+    const secret = env.EDGE_SSR_API_SECRET?.trim();
+    if (!secret) throw new Error('no secret configured');
+    const res = await fetch(`${JDS_API_BASE}/internal/open-file/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Jawafdehi-Edge-Secret': secret },
+      body: JSON.stringify({ material }),
+      signal: AbortSignal.timeout(OPEN_FILE_TIMEOUT_MS),
+    });
+    if (res.status === 404) return null;
+    if (res.status !== 200) throw new Error(`API answered ${res.status}`);
+    const { url, etag } = (await res.json()) as { url: string; etag?: unknown };
+    const file = new URL(url);
+    if (file.protocol !== 'https:' || !DOCUMENT_PREVIEW_ALLOWED_HOSTS.has(file.hostname)) throw new Error('not one of our file hosts');
+    if (typeof etag !== 'string' || !etag) throw new Error('no ETag');
+    return { url: file, etag };
+  } catch (err) {
+    console.error('[open-file] refused:', String((err as Error)?.message ?? err));
+    return null;
   }
+}
 
-  if (targetUrl.protocol !== 'https:' || !DOCUMENT_PREVIEW_ALLOWED_HOSTS.has(targetUrl.hostname)) {
-    return jsonResponse({ error: 'Document host is not allowed' }, 403);
-  }
+async function handleDocumentPreview(request: Request, env: WorkerEnv, material: string, ctx?: WorkerContext): Promise<Response> {
+  const url = new URL(request.url);
+  const file = await openFileOf(material, env);
+  if (!file) return documentsClosed();
+  const targetUrl = file.url;
 
   const upstream = await fetch(targetUrl.toString(), {
+    redirect: 'manual',
     headers: {
       'Accept': 'application/pdf,text/markdown,text/plain,*/*',
     },
   });
+
+  // Other bytes than the checked ones, or a redirect: nothing is sent. Compared
+  // here because the file host ignores If-Match.
+  const etag = upstream.headers.get('ETag')?.replace(/^W\//, '');
+  if (upstream.status < 400 && (upstream.status !== 200 || etag !== `"${file.etag}"`)) {
+    console.error('[open-file] refused: not the checked file', upstream.status);
+    await upstream.body?.cancel();
+    return documentsClosed();
+  }
 
   const headers = new Headers();
   const filename = getPreviewFilename(targetUrl);
@@ -1704,7 +1730,10 @@ const site = {
           headers: { Location: `/document-viewer?${url.searchParams}`, 'Cache-Control': 'no-store', 'X-Robots-Tag': ORIGINAL_DOCUMENT_ROBOTS },
         });
       }
-      return (await limitVisitor(request, env, 'document')) ?? handleDocumentPreview(request, env, ctx);
+      // By record only. A file's address, as in old links, opens nothing.
+      const material = url.searchParams.get('material');
+      if (!material) return documentsClosed();
+      return (await limitVisitor(request, env, 'document')) ?? handleDocumentPreview(request, env, material, ctx);
     }
     if (endpoint === READER_PASS_PATH) {
       return handleReaderPass(request, env);

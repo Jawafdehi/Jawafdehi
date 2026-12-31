@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Hippocratic-3.0
 import { describe, expect, it } from "vitest";
 
-import { canPreviewDocument, getDocumentLinkUrl, getDocumentProxyUrl, publisherUrl } from "./document-preview-url";
+import { canPreviewDocument, getDocumentCheckUrl, getDocumentLinkUrl, getDocumentProxyUrl, getDocumentViewerUrl, publisherUrl } from "./document-preview-url";
 
 // A real PPMO annual report: its only PDF lives on the publisher's CDN, which
 // the /document-preview proxy refuses (403), so the in-site viewer could only
@@ -62,5 +62,17 @@ describe("publisherUrl", () => {
   it("picks the first link that is not ours", () => {
     expect(publisherUrl(undefined, OUR_PDF, "https://jawafdehi.org/material/x/1", PUBLISHER_PDF)).toBe(PUBLISHER_PDF);
     expect(publisherUrl("javascript:alert(1)", OUR_PDF)).toBeUndefined();
+  });
+});
+
+describe("a redacted PDF of a record", () => {
+  it("is opened by its record, never by its address", () => {
+    const material = "laws/1";
+    expect(getDocumentProxyUrl(OUR_PDF, false, material)).toBe("/document-preview?material=laws%2F1");
+    expect(getDocumentProxyUrl(OUR_PDF, true, material)).toBe("/document-preview?material=laws%2F1&download=1");
+    expect(getDocumentLinkUrl(OUR_PDF, material)).toBe("/document-viewer?type=file&material=laws%2F1");
+    const document = { title: "A", type: "pdf" as const, url: OUR_PDF, material };
+    expect(getDocumentViewerUrl(document)).toBe("/document-viewer?title=A&type=pdf&material=laws%2F1");
+    expect(getDocumentCheckUrl(document)).toBe("/document-preview?view=1&title=A&type=pdf&material=laws%2F1");
   });
 });

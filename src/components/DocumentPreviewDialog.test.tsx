@@ -144,6 +144,22 @@ describe("how many documents are left", () => {
   });
 });
 
+describe("a document opened by its record", () => {
+  it.each([
+    ["type=pdf&title=Report&material=laws%2F1", "/document-preview?material=laws%2F1"],
+    ["type=file&material=laws%2F1", "/document-preview?material=laws%2F1&download=1"],
+  ])("asks for the record (%s)", async (query, asked) => {
+    answer(403);
+    render(
+      <MemoryRouter initialEntries={[`/document-viewer?${query}`]}>
+        <DocumentPreviewPage />
+      </MemoryRouter>,
+    );
+    expect((await screen.findByRole("alert")).textContent).toContain("documentPreview.closedTitle");
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toContain(asked);
+  });
+});
+
 describe("a plain file link", () => {
   const DOOR = `/document-preview?${new URLSearchParams({ url: `${FILE}.docx`, download: "1" })}`;
   const open = (url: string) => {

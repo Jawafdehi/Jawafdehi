@@ -1,6 +1,6 @@
 import type { PreviewDocument } from "@/components/DocumentPreviewDialog";
-import type { Material } from "@/services/datalake-api";
-import { canPreviewDocument, publisherUrl } from "@/utils/document-preview-url";
+import { materialTail, type Material } from "@/services/datalake-api";
+import { canPreviewDocument, isOurDocument, publisherUrl } from "@/utils/document-preview-url";
 
 interface MediaLink {
   "jawafdehi:withheld"?: string;
@@ -160,6 +160,8 @@ export interface MaterialSourceLink {
   extension: string | null;
   isExternal: boolean;
   previewType?: PreviewDocument["type"];
+  /** Set on our redacted PDF: the record to open it by (`<source>/<id>`). */
+  material?: string;
 }
 
 export function getMaterialSourceLinks(data: Material | undefined): MaterialSourceLink[] {
@@ -201,6 +203,8 @@ export function getMaterialSourceLinks(data: Material | undefined): MaterialSour
           : extension && extension.length <= 6
             ? `.${extension.toUpperCase()}`
             : ROLE_LABELS[role] || entry.name || ROLE_LABELS.RAW;
-    return [{ href, label, extension: extension || null, isExternal, previewType }];
+    const material =
+      role === "REDACTED_PDF" && isOurDocument(href) && data["@id"] ? materialTail(data["@id"]) : undefined;
+    return [{ href, label, extension: extension || null, isExternal, previewType, material }];
   });
 }
