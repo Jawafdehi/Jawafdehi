@@ -124,6 +124,7 @@ const ConsultationsPage = lazy(lazyChunk(() => import("./pages/ConsultationsPage
 // loading the library at all — see docs/testing/bundle-and-code-splitting.md.
 // Rendered at the edge, which waits for lazy chunks; keeps its data file out of the entry bundle.
 const WaterList = lazy(lazyChunk(() => import("./pages/lists/WaterList"), (m) => m.default));
+const EvidenceForLawmaking = lazy(lazyChunk(() => import("./pages/lists/EvidenceForLawmaking"), (m) => m.default));
 const AdminApp = lazy(lazyChunk(() => import("./AdminApp"), (m) => m.default));
 
 // What to render for each path in SITE_ROUTES.
@@ -174,6 +175,7 @@ export const ROUTE_ELEMENTS: Record<RoutePath, ReactElement> = {
   "/press-kit": <PressKit />,
   "/data-quality": <DataQuality />,
   "/lists/water": <WaterList />,
+  "/lists/evidence-for-lawmaking": <EvidenceForLawmaking />,
   "/our-process": <OurProcess />,
   "/team": <OurTeam />,
   "/volunteer": <Volunteer />,

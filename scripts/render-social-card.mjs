@@ -37,8 +37,9 @@ const TYPES = {
 const RED = "var(--red)";
 
 // Page cards, plus the consultation cards (kept in their own file so they stay
-// out of the entry bundle; see src/data/consultation-cards.json).
-const cards = ["src/data/page-cards.json", "src/data/consultation-cards.json"].flatMap(
+// out of the entry bundle; see src/data/consultation-cards.json), and the lazy
+// /lists/ pages' cards (src/data/list-cards.json), for the same reason.
+const cards = ["src/data/page-cards.json", "src/data/consultation-cards.json", "src/data/list-cards.json"].flatMap(
   (f) => JSON.parse(readFileSync(f, "utf8")).cards,
 );
 const only = process.argv.slice(2);

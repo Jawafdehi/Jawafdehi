@@ -1,0 +1,640 @@
+{
+ "updated": {
+  "ad": "2026-12-14",
+  "bs": "२०८३-०८-२८"
+ },
+ "pdf": "/lists/evidence-for-lawmaking/evidence-for-lawmaking-jawafdehi.pdf",
+ "totals": {
+  "documents": 385551,
+  "sources": 91,
+  "publishers": 66
+ },
+ "irregularity": {
+  "averagePct": 1.83,
+  "highlight": "Physical Infrastructure and Transport",
+  "rows": [
+   {
+    "ministry": "Forest and Environment",
+    "pct": 13.96
+   },
+   {
+    "ministry": "Communication and IT",
+    "pct": 6.73
+   },
+   {
+    "ministry": "Physical Infrastructure and Transport",
+    "pct": 5.73
+   },
+   {
+    "ministry": "Health and Population",
+    "pct": 4.38
+   },
+   {
+    "ministry": "Land, Cooperatives and Poverty",
+    "pct": 3.39
+   },
+   {
+    "ministry": "Foreign Affairs",
+    "pct": 3.32
+   },
+   {
+    "ministry": "Urban Development",
+    "pct": 1.84
+   },
+   {
+    "ministry": "Finance",
+    "pct": 1.68
+   },
+   {
+    "ministry": "Energy, Water and Irrigation",
+    "pct": 1.57
+   },
+   {
+    "ministry": "Home Affairs",
+    "pct": 0.45
+   }
+  ]
+ },
+ "records": [
+  {
+   "record": "Bill texts at each stage: registered, amended by committee, passed, authenticated",
+   "held": "Some final texts among 821 laws and bills; no stage history",
+   "serves": "Drafting, committee review"
+  },
+  {
+   "record": "Bill status and timeline",
+   "held": "None",
+   "serves": "Committee review, oversight"
+  },
+  {
+   "record": "Plenary proceedings of the House and the National Assembly",
+   "held": "None",
+   "serves": "Speeches, oversight"
+  },
+  {
+   "record": "Public committee reports, decisions and directives to government",
+   "held": "677 documents from 8 House committees, uneven",
+   "serves": "Oversight, committee review"
+  },
+  {
+   "record": "National Assembly committee documents",
+   "held": "None",
+   "serves": "All"
+  },
+  {
+   "record": "Questions to ministers and their answers",
+   "held": "None",
+   "serves": "Speeches, oversight"
+  },
+  {
+   "record": "Agenda and order papers for each sitting",
+   "held": "None",
+   "serves": "Speeches"
+  },
+  {
+   "record": "Committee membership and changes",
+   "held": "None",
+   "serves": "Hearings, constituency work"
+  },
+  {
+   "record": "Recorded votes, where a division is held",
+   "held": "None",
+   "serves": "Oversight"
+  },
+  {
+   "record": "Annual reports of the Secretariat and committees",
+   "held": "None found",
+   "serves": "Oversight"
+  }
+ ],
+ "sources": [
+  {
+   "group": "Laws",
+   "source": "Nepal Rajpatra (Gazette)",
+   "publisher": "Department of Printing",
+   "documents": 2236
+  },
+  {
+   "group": "Laws",
+   "source": "Laws and bills",
+   "publisher": "not recorded",
+   "documents": 821
+  },
+  {
+   "group": "Laws",
+   "source": "Legal templates and formats",
+   "publisher": "not recorded",
+   "documents": 243
+  },
+  {
+   "group": "Laws",
+   "source": "Koshi Province laws",
+   "publisher": "Government of Koshi Province",
+   "documents": 194
+  },
+  {
+   "group": "Laws",
+   "source": "Gandaki Province laws",
+   "publisher": "Government of Gandaki Province",
+   "documents": 157
+  },
+  {
+   "group": "Laws",
+   "source": "Madhesh Province laws",
+   "publisher": "Government of Madhesh Province",
+   "documents": 90
+  },
+  {
+   "group": "Laws",
+   "source": "Bagmati Province laws",
+   "publisher": "Government of Bagmati Province",
+   "documents": 80
+  },
+  {
+   "group": "Laws",
+   "source": "Sudurpashchim Province laws",
+   "publisher": "Government of Sudurpashchim Province",
+   "documents": 79
+  },
+  {
+   "group": "Laws",
+   "source": "Karnali Province laws",
+   "publisher": "Government of Karnali Province",
+   "documents": 55
+  },
+  {
+   "group": "Laws",
+   "source": "Lumbini Province laws",
+   "publisher": "Government of Lumbini Province",
+   "documents": 24
+  },
+  {
+   "group": "Judiciary",
+   "source": "Court orders",
+   "publisher": "not recorded",
+   "documents": 43389
+  },
+  {
+   "group": "Judiciary",
+   "source": "Supreme Court precedents",
+   "publisher": "Supreme Court of Nepal",
+   "documents": 10555
+  },
+  {
+   "group": "Judiciary",
+   "source": "Notices, circulars and guidelines",
+   "publisher": "Supreme Court of Nepal",
+   "documents": 290
+  },
+  {
+   "group": "Judiciary",
+   "source": "Kanun Patrika",
+   "publisher": "not recorded",
+   "documents": 225
+  },
+  {
+   "group": "Judiciary",
+   "source": "Publications",
+   "publisher": "National Judicial Academy",
+   "documents": 67
+  },
+  {
+   "group": "Judiciary",
+   "source": "Judiciary annual reports",
+   "publisher": "Supreme Court of Nepal",
+   "documents": 35
+  },
+  {
+   "group": "Judiciary",
+   "source": "Special Court judgements",
+   "publisher": "Special Court",
+   "documents": 4
+  },
+  {
+   "group": "Judiciary",
+   "source": "Court filings",
+   "publisher": "not recorded",
+   "documents": 3
+  },
+  {
+   "group": "Parliament",
+   "source": "State Affairs and Good Governance Committee",
+   "publisher": "House of Representatives",
+   "documents": 166
+  },
+  {
+   "group": "Parliament",
+   "source": "Education, Health and IT Committee",
+   "publisher": "House of Representatives",
+   "documents": 144
+  },
+  {
+   "group": "Parliament",
+   "source": "Public Accounts Committee",
+   "publisher": "House of Representatives",
+   "documents": 138
+  },
+  {
+   "group": "Parliament",
+   "source": "Law, Justice and Human Rights Committee",
+   "publisher": "House of Representatives",
+   "documents": 84
+  },
+  {
+   "group": "Parliament",
+   "source": "Development and Technology Committee",
+   "publisher": "House of Representatives",
+   "documents": 72
+  },
+  {
+   "group": "Parliament",
+   "source": "Finance Committee",
+   "publisher": "House of Representatives",
+   "documents": 69
+  },
+  {
+   "group": "Parliament",
+   "source": "Koshi Provincial Assembly",
+   "publisher": "Provincial Assembly Secretariat, Koshi",
+   "documents": 20
+  },
+  {
+   "group": "Parliament",
+   "source": "Infrastructure Development Committee",
+   "publisher": "House of Representatives",
+   "documents": 2
+  },
+  {
+   "group": "Parliament",
+   "source": "International Relations Committee",
+   "publisher": "House of Representatives",
+   "documents": 2
+  },
+  {
+   "group": "Government",
+   "source": "e-GP tender notices",
+   "publisher": "Public Procurement Monitoring Office",
+   "documents": 205826
+  },
+  {
+   "group": "Government",
+   "source": "Charge sheets",
+   "publisher": "Office of the Attorney General",
+   "documents": 100509
+  },
+  {
+   "group": "Government",
+   "source": "Press releases",
+   "publisher": "CIAA",
+   "documents": 3601
+  },
+  {
+   "group": "Government",
+   "source": "Development project financing records",
+   "publisher": "Ministry of Finance",
+   "documents": 2117
+  },
+  {
+   "group": "Government",
+   "source": "Local government documents",
+   "publisher": "Local governments (palikas)",
+   "documents": 2104
+  },
+  {
+   "group": "Government",
+   "source": "Press releases",
+   "publisher": "Nepal Police Headquarters",
+   "documents": 2048
+  },
+  {
+   "group": "Government",
+   "source": "Enforcement actions and reports",
+   "publisher": "Nepal Rastra Bank",
+   "documents": 1621
+  },
+  {
+   "group": "Government",
+   "source": "Publications",
+   "publisher": "Ministry of Agriculture, Forest and Environment",
+   "documents": 804
+  },
+  {
+   "group": "Government",
+   "source": "Reports and publications",
+   "publisher": "Office of the Auditor General",
+   "documents": 623
+  },
+  {
+   "group": "Government",
+   "source": "Province government publications",
+   "publisher": "Government of Koshi Province",
+   "documents": 563
+  },
+  {
+   "group": "Government",
+   "source": "Enforcement notices",
+   "publisher": "Nepal Insurance Authority",
+   "documents": 538
+  },
+  {
+   "group": "Government",
+   "source": "Documents",
+   "publisher": "Election Commission, Nepal",
+   "documents": 522
+  },
+  {
+   "group": "Government",
+   "source": "Reports and directives",
+   "publisher": "Nepal Telecommunications Authority",
+   "documents": 323
+  },
+  {
+   "group": "Government",
+   "source": "Publications",
+   "publisher": "Inland Revenue Department",
+   "documents": 299
+  },
+  {
+   "group": "Government",
+   "source": "Publications",
+   "publisher": "Office of the Prime Minister and Council of Ministers",
+   "documents": 296
+  },
+  {
+   "group": "Government",
+   "source": "Reports and releases",
+   "publisher": "National Human Rights Commission",
+   "documents": 254
+  },
+  {
+   "group": "Government",
+   "source": "Cabinet decisions",
+   "publisher": "Office of the Prime Minister and Council of Ministers",
+   "documents": 239
+  },
+  {
+   "group": "Government",
+   "source": "Enforcement orders",
+   "publisher": "SEBON",
+   "documents": 206
+  },
+  {
+   "group": "Government",
+   "source": "Publications",
+   "publisher": "National Natural Resources and Fiscal Commission",
+   "documents": 184
+  },
+  {
+   "group": "Government",
+   "source": "Reports, directives and press releases",
+   "publisher": "Ministry of Home Affairs",
+   "documents": 182
+  },
+  {
+   "group": "Government",
+   "source": "Publications",
+   "publisher": "Ministry of Information and Communication",
+   "documents": 167
+  },
+  {
+   "group": "Government",
+   "source": "Publications",
+   "publisher": "Nepal Law Commission",
+   "documents": 162
+  },
+  {
+   "group": "Government",
+   "source": "Releases and reports",
+   "publisher": "Department of Revenue Investigation",
+   "documents": 160
+  },
+  {
+   "group": "Government",
+   "source": "Publications",
+   "publisher": "Press Council Nepal",
+   "documents": 156
+  },
+  {
+   "group": "Government",
+   "source": "Publications",
+   "publisher": "National Planning Commission",
+   "documents": 154
+  },
+  {
+   "group": "Government",
+   "source": "Publications",
+   "publisher": "Public Procurement Monitoring Office",
+   "documents": 127
+  },
+  {
+   "group": "Government",
+   "source": "Reports and press releases",
+   "publisher": "Public Service Commission",
+   "documents": 106
+  },
+  {
+   "group": "Government",
+   "source": "Reports and publications",
+   "publisher": "Nepal Electricity Authority",
+   "documents": 106
+  },
+  {
+   "group": "Government",
+   "source": "Publications",
+   "publisher": "Office of the Attorney General",
+   "documents": 106
+  },
+  {
+   "group": "Government",
+   "source": "Publications",
+   "publisher": "CIAA",
+   "documents": 94
+  },
+  {
+   "group": "Government",
+   "source": "Press releases and reports",
+   "publisher": "DMLI",
+   "documents": 82
+  },
+  {
+   "group": "Government",
+   "source": "Publications",
+   "publisher": "Department of Information Technology",
+   "documents": 76
+  },
+  {
+   "group": "Government",
+   "source": "Publications",
+   "publisher": "National Vigilance Centre",
+   "documents": 75
+  },
+  {
+   "group": "Government",
+   "source": "Reports, decisions and directives",
+   "publisher": "Electricity Regulatory Commission",
+   "documents": 65
+  },
+  {
+   "group": "Government",
+   "source": "Publications",
+   "publisher": "National Statistics Office",
+   "documents": 58
+  },
+  {
+   "group": "Government",
+   "source": "Publications",
+   "publisher": "National Information Technology Centre",
+   "documents": 44
+  },
+  {
+   "group": "Government",
+   "source": "Annual reports",
+   "publisher": "CIAA",
+   "documents": 42
+  },
+  {
+   "group": "Government",
+   "source": "Publications",
+   "publisher": "National Dalit Commission",
+   "documents": 37
+  },
+  {
+   "group": "Government",
+   "source": "Publications",
+   "publisher": "National Information Commission",
+   "documents": 36
+  },
+  {
+   "group": "Government",
+   "source": "Notices and publications",
+   "publisher": "Department of Foreign Employment",
+   "documents": 31
+  },
+  {
+   "group": "Government",
+   "source": "Publications",
+   "publisher": "Commission of Investigation on Enforced Disappeared Persons",
+   "documents": 26
+  },
+  {
+   "group": "Government",
+   "source": "Reports and notices",
+   "publisher": "Truth and Reconciliation Commission",
+   "documents": 20
+  },
+  {
+   "group": "Government",
+   "source": "Budget documents, including the Red Book",
+   "publisher": "Ministry of Finance",
+   "documents": 18
+  },
+  {
+   "group": "Government",
+   "source": "Annual reports",
+   "publisher": "Office of the Attorney General",
+   "documents": 14
+  },
+  {
+   "group": "Government",
+   "source": "Publications",
+   "publisher": "Ministry of Health and Population",
+   "documents": 14
+  },
+  {
+   "group": "Government",
+   "source": "Notices, procedures and press releases",
+   "publisher": "Ministry of Labour, Employment and Social Security",
+   "documents": 12
+  },
+  {
+   "group": "Government",
+   "source": "Publications",
+   "publisher": "Ministry of Foreign Affairs",
+   "documents": 9
+  },
+  {
+   "group": "Government",
+   "source": "Publications",
+   "publisher": "Department of Customs",
+   "documents": 8
+  },
+  {
+   "group": "Government",
+   "source": "Documents",
+   "publisher": "Property Investigation Commission, 2083",
+   "documents": 6
+  },
+  {
+   "group": "Government",
+   "source": "Koshi Province budget lines",
+   "publisher": "not recorded",
+   "documents": 5
+  },
+  {
+   "group": "Government",
+   "source": "Blacklist",
+   "publisher": "Public Procurement Monitoring Office",
+   "documents": 5
+  },
+  {
+   "group": "Government",
+   "source": "Publications",
+   "publisher": "National Women Commission",
+   "documents": 1
+  },
+  {
+   "group": "International",
+   "source": "Treaties and agreements",
+   "publisher": "Government of Nepal and treaty depositaries",
+   "documents": 17
+  },
+  {
+   "group": "International",
+   "source": "Federal court records",
+   "publisher": "U.S. District Court, District of Columbia",
+   "documents": 5
+  },
+  {
+   "group": "International",
+   "source": "Enforcement orders",
+   "publisher": "U.S. Securities and Exchange Commission",
+   "documents": 2
+  },
+  {
+   "group": "International",
+   "source": "Enforcement agreements",
+   "publisher": "U.S. Department of Justice",
+   "documents": 1
+  },
+  {
+   "group": "News",
+   "source": "News articles",
+   "publisher": "various",
+   "documents": 1114
+  },
+  {
+   "group": "News",
+   "source": "Social media posts",
+   "publisher": "various",
+   "documents": 117
+  },
+  {
+   "group": "News",
+   "source": "Shilapatra, Ratopati, Setopati, OCCRP reporting",
+   "publisher": "each outlet",
+   "documents": 4
+  },
+  {
+   "group": "NRNA",
+   "source": "Association documents",
+   "publisher": "Non-Resident Nepali Association",
+   "documents": 105
+  },
+  {
+   "group": "Others",
+   "source": "Miscellaneous case documents",
+   "publisher": "not recorded",
+   "documents": 61
+  }
+ ]
+}

@@ -1,0 +1,16 @@
+{
+  "//": "Share cards for the public lists and papers under /lists/ that are lazy routes. Kept out of page-cards.json, which ships in the entry bundle: this file loads only with the list page's own chunk (src/utils/list-cards.ts). scripts/render-social-card.mjs draws these with the page cards; re-run it after editing one here. Same shape as page-cards.json.",
+  "cards": [
+    {
+      "slug": "lists-evidence-for-lawmaking",
+      "path": "lists/evidence-for-lawmaking",
+      "html": "scripts/social-cards/lists-evidence-for-lawmaking.html",
+      "title": [
+        "Evidence for ",
+        "lawmaking",
+        ": a white paper for Members of Parliament"
+      ],
+      "sub": "Seven ways MPs and their staff can use Jawafdehi's public archive, and a proposal to complete Parliament's public record."
+    }
+  ]
+}

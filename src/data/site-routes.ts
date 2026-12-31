@@ -416,9 +416,10 @@ export const SITE_ROUTES = [
     icon: "ShieldCheck",
     sitemapTitle: "Data Quality & Coverage — Jawafdehi",
   },
-  // Public lists (/lists/water/): static data, rendered at the edge like the
+  // Public lists (/lists/water/, /lists/evidence-for-lawmaking/): static data, rendered at the edge like the
   // homepage (worker.ts EDGE_STATIC_PAGES), so not pre-rendered here.
   { path: "/lists/water", chrome: "app" },
+  { path: "/lists/evidence-for-lawmaking", chrome: "app" },
   { path: "/newsletter/confirmed", chrome: "app" },
   { path: "/newsletter/unsubscribe/:token", chrome: "app" },
   // Public comment on draft laws. Client-rendered (data changes as comments are

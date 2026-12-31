@@ -26,6 +26,7 @@ Full guide for agents, with API notes: https://jawafdehi.org/llms-full.txt
 ## Lists
 
 - [Water-related bills, acts and treaties of Nepal](https://jawafdehi.org/lists/water/): every federal water bill and act with its status (passed, lapsed, pending, withdrawn, ordinance), rules and committee reports, ordinances and executive orders, provincial laws and treaties, each with dates and its Jawafdehi document URL; also as a [PDF](https://jawafdehi.org/lists/water/water-laws-jawafdehi.pdf)
+- [Evidence for lawmaking: a white paper for Members of Parliament](https://jawafdehi.org/lists/evidence-for-lawmaking/): how MPs and their staff can use Jawafdehi to draft and review bills, prepare speeches, debate the budget, oversee implementation, serve constituencies and prepare hearings, with seven worked examples on live data, the sources held, and a proposal for Parliament to share the records it already makes public; also as a [PDF](https://jawafdehi.org/lists/evidence-for-lawmaking/evidence-for-lawmaking-jawafdehi.pdf)
 
 ## About the data
 

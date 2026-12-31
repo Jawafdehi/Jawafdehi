@@ -57,13 +57,13 @@ describe('wrangler.toml routes / and /search through the Worker', () => {
     },
   );
 
-  it.each(['/lists/water', '/lists/water/'])('runs the Worker first for %s, rendered at the edge', (path) => {
+  it.each(['/lists/water', '/lists/water/', '/lists/evidence-for-lawmaking', '/lists/evidence-for-lawmaking/'])('runs the Worker first for %s, rendered at the edge', (path) => {
     expect(runWorkerFirst()).toContain(path);
   });
 
   it('keeps every other asset off the Worker', () => {
     const patterns = runWorkerFirst();
-    for (const path of ['/index.html', '/about/', '/assets/app.js', '/search-index.json', '/sitemap-site.xml', '/sitemap-news.xml', '/lists/water/water-laws-jawafdehi.pdf']) {
+    for (const path of ['/index.html', '/about/', '/assets/app.js', '/search-index.json', '/sitemap-site.xml', '/sitemap-news.xml', '/lists/water/water-laws-jawafdehi.pdf', '/lists/evidence-for-lawmaking/evidence-for-lawmaking-jawafdehi.pdf']) {
       expect(patterns.some((p) => matches(p, path)), path).toBe(false);
     }
   });
