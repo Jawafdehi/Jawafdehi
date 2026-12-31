@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import ResourceTable, { type Column } from "@/components/admin/ResourceTable";
 import {
   listMaterials,
+  searchMaterialTitles,
   getMaterialByIri,
   adminErrorMessage,
 } from "@/services/admin-api";
@@ -90,16 +91,13 @@ export default function Materials() {
   const [titleInput, setTitleInput] = useState("");
   const [title, setTitle] = useState("");
   // The list is cursor-paginated: page N opens with the cursor page N-1 gave.
-  // Keyed by search too: a slow answer to the last one must not page this one.
-  const cursors = useRef<Record<string, string | null>>({});
+  const cursors = useRef<Record<number, string | null>>({});
   const fetchPage = useCallback(
     async (page: number) => {
-      const cursor = page > 1 ? cursors.current[`${page}:${title}`] : null;
-      const res = await listMaterials<Row>({
-        ...(title ? { title } : {}),
-        ...(cursor ? { cursor } : {}),
-      });
-      cursors.current[`${page + 1}:${title}`] = cursorFromNextUrl(res.next ?? null);
+      if (title) return searchMaterialTitles<Row>(title);
+      const cursor = page > 1 ? cursors.current[page] : null;
+      const res = await listMaterials<Row>(cursor ? { cursor } : {});
+      cursors.current[page + 1] = cursorFromNextUrl(res.next ?? null);
       return res;
     },
     [title],
