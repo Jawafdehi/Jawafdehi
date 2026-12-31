@@ -317,6 +317,32 @@ describe("CourtCaseProfile — labels come from the court's own record", () => {
     expect(screen.queryByText("Decided")).toBeNull();
   });
 
+  it("lists the activity oldest first, same-day entries in the order recorded, undated last", async () => {
+    vi.mocked(getCourtCaseFull).mockResolvedValueOnce(
+      supremeCase({
+        // The API sends the newest id first.
+        hearings: [
+          supremeHearing(5, "", "", { remarks: "undated" }),
+          supremeHearing(4, "2083-04-15", "2026-07-31", { remarks: "same day, second" }),
+          supremeHearing(3, "2083-04-15", "2026-07-31", { remarks: "same day, first" }),
+          supremeHearing(2, "2083-06-08", "2026-09-24", { remarks: "newest" }),
+          supremeHearing(1, "2083-01-10", "2026-04-23", { remarks: "oldest" }),
+        ],
+      }),
+    );
+    renderPage("/courtcase/supreme/083-WH-0084");
+
+    const activity = (await screen.findByRole("heading", { name: "Case activity" })).closest("section")!;
+    await screen.findByText(/oldest/);
+    expect(activity.textContent!.match(/oldest|same day, first|same day, second|newest|undated/g)).toEqual([
+      "oldest",
+      "same day, first",
+      "same day, second",
+      "newest",
+      "undated",
+    ]);
+  });
+
   it("shows 'Not reached' where the court recorded हेर्न नभ्याइने", async () => {
     vi.mocked(getCourtCaseFull).mockResolvedValueOnce(
       supremeCase({
