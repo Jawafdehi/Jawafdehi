@@ -10,12 +10,13 @@ import { chipVariants } from "@/components/ui/chip";
 import { Notice, NoticeEmphasis } from "@/components/ui/notice";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CopyBlock, CopyPill } from "@/components/copy-snippet";
+import { API_ORIGIN } from "@/lib/api-origin";
 import { cn } from "@/lib/utils";
 
 // The canonical MCP endpoint, pinned rather than derived from API_BASE_URL:
 // that resolves to "" during pre-render and to the SPA's own origin in the
 // browser, and this is the string a reader copies off the page.
-const MCP_URL = "https://api.jawafdehi.org/mcp";
+const MCP_URL = `${API_ORIGIN}/mcp`;
 
 // The client id Claude Code registers with; the same one the team's own
 // setup notes use (docs/2026-08-11-mcp-canonical-url.md in the meta-repo).

@@ -2,22 +2,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
+import { renderToString } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const getMaterial = vi.fn();
-vi.mock("@/services/datalake-api", () => ({ getMaterial: (...a: unknown[]) => getMaterial(...a) }));
-const signedIn = vi.hoisted(() => ({ value: false }));
-// Like the real hook: false on first paint, then true from an effect.
-vi.mock("@/hooks/use-is-logged-in", async () => {
-  const { useEffect, useState } = await import("react");
-  return {
-    useIsLoggedIn: () => {
-      const [value, setValue] = useState(false);
-      useEffect(() => setValue(signedIn.value), []);
-      return value;
-    },
-  };
-});
+const getMaterialSignedIn = vi.fn();
+vi.mock("@/services/datalake-api", () => ({
+  getMaterial: (...a: unknown[]) => getMaterial(...a),
+  getMaterialSignedIn: (...a: unknown[]) => getMaterialSignedIn(...a),
+}));
 vi.mock("@/components/ViewJsonButton", () => ({ ViewJsonButton: () => null }));
 vi.mock("@/components/DocumentPreviewDialog", () => ({ DocumentPreviewDialog: () => null }));
 const share = vi.fn();
@@ -44,11 +37,10 @@ const STAFF = {
   "jawafdehi:staffOnly": true,
 };
 
-/** Rendered as the browser does it: the server's PUBLIC payload already cached. */
-function renderPage() {
+function page(shared?: object) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  client.setQueryData(["datalake-material", "ag/1"], PUBLIC);
-  render(
+  if (shared) client.setQueryData(["datalake-material", "ag/1"], shared);
+  const ui = (
     <HelmetProvider>
       <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={["/material/ag/1"]}>
@@ -57,49 +49,54 @@ function renderPage() {
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>
-    </HelmetProvider>,
+    </HelmetProvider>
   );
-  return client;
+  return { client, ui };
 }
+const everything = () => document.documentElement.outerHTML;
 
 describe("MaterialProfile, private document", () => {
   beforeEach(() => {
     getMaterial.mockReset();
+    getMaterialSignedIn.mockReset();
     share.mockReset();
     document.head.innerHTML = "";
   });
 
-  it("asks nothing more and shows the public view when signed out", async () => {
-    signedIn.value = false;
-    renderPage();
+  it("asks for nobody's own version while the server renders the page", () => {
+    getMaterialSignedIn.mockResolvedValue(STAFF);
+    const html = renderToString(page(PUBLIC).ui);
+    expect(html).toContain("Private document");
+    expect(html).not.toContain(SECRET);
+    expect(html).not.toContain("staff-only-note");
+    expect(getMaterialSignedIn).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["signed out", null],
+    ["signed in without the role", PUBLIC],
+  ])("shows only the public view: %s", async (_who, own) => {
+    getMaterialSignedIn.mockResolvedValue(own);
+    render(page(PUBLIC).ui);
+    await waitFor(() => expect(getMaterialSignedIn).toHaveBeenCalled());
     expect(await screen.findByRole("heading", { level: 1, name: "Private document" })).toBeTruthy();
     expect(screen.queryByTestId("staff-only-note")).toBeNull();
-    expect(getMaterial).not.toHaveBeenCalled();
+    expect(everything()).not.toContain(SECRET);
   });
 
-  it("looks the same to a signed-in reader the API does not treat as staff", async () => {
-    signedIn.value = true;
-    getMaterial.mockResolvedValue(PUBLIC);
-    renderPage();
-    await waitFor(() => expect(getMaterial).toHaveBeenCalled());
-    expect(screen.getByRole("heading", { level: 1, name: "Private document" })).toBeTruthy();
-    expect(screen.queryByTestId("staff-only-note")).toBeNull();
-  });
-
-  it("keeps the public view when the signed-in request fails", async () => {
-    signedIn.value = true;
-    getMaterial.mockRejectedValue(new Error("network"));
-    const client = renderPage();
-    await waitFor(() =>
-      expect(client.getQueryState(["datalake-material", "ag/1", "signed-in"])?.status).toBe("success"),
-    );
-    expect(screen.getByRole("heading", { level: 1, name: "Private document" })).toBeTruthy();
+  it("prints nothing of an error on the page", async () => {
+    const refused = Object.assign(new Error(`No access to ${SECRET}`), { statusCode: 403 });
+    getMaterial.mockRejectedValue(refused);
+    getMaterialSignedIn.mockRejectedValue(refused);
+    render(page().ui);
+    expect(await screen.findByText("This document didn't load")).toBeTruthy();
+    expect(everything()).not.toContain(SECRET);
   });
 
   it("shows staff the real document with the note, and keeps it out of the head and share sheet", async () => {
-    signedIn.value = true;
-    getMaterial.mockResolvedValue(STAFF);
-    const client = renderPage();
+    getMaterialSignedIn.mockResolvedValue(STAFF);
+    const { client, ui } = page(PUBLIC);
+    render(ui);
     expect(await screen.findByRole("heading", { level: 1, name: `Charge sheet, ${SECRET}` })).toBeTruthy();
     expect(screen.getByTestId("staff-only-note").textContent).toContain("the public cannot see this full version");
     expect(screen.queryByText("Staff Only")).toBeNull();
@@ -107,7 +104,7 @@ describe("MaterialProfile, private document", () => {
     await waitFor(() => expect(document.title).toContain("Private document"));
     expect(document.head.innerHTML).toContain("og:title");
     expect(document.head.innerHTML).not.toContain(SECRET);
-    expect(JSON.stringify(share.mock.calls.at(-1))).not.toContain(SECRET);
+    expect(JSON.stringify(share.mock.calls)).not.toContain(SECRET);
     // The public cache entry is never overwritten with what staff were sent.
     expect(client.getQueryData(["datalake-material", "ag/1"])).toEqual(PUBLIC);
   });

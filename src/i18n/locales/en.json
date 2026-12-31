@@ -929,6 +929,7 @@
   },
   "documentSource": {
     "fallbackTitle": "Source {{id}}",
+    "originalClosed": "We hold the original file, but it is not public.",
     "more": "More",
     "viewSource": "View Source",
     "viewSourceN": "View Source {{n}}",
@@ -961,27 +962,55 @@
     }
   },
   "documentPreview": {
+    "address": "This limit is shared by everyone on your internet connection.",
+    "addressTitle": "Daily document limit reached. Sign in to open more.",
     "backToJawafdehi": "Back to Jawafdehi",
+    "check": "Your document opens once the check is done.",
+    "checkButton": "Go to the check",
+    "checkTitle": "One quick check",
     "close": "Close preview",
+    "closed": "Original files cannot be opened or downloaded right now. This is temporary.",
+    "closedTitle": "Documents are closed for the moment",
     "currentPage": "Current page",
     "defaultTitle": "Document preview",
+    "documents": "Sign in to open more. A Google account is enough.",
+    "documentsTitle": "You've opened today's {{n}} documents",
+    "documentsTomorrow": "Without signing in, you can open {{n}} more tomorrow.",
     "download": "Download",
+    "leftLast": "Last document for today",
+    "leftNote": "You can open {{n}} documents a day without signing in. {{left}} left today.",
+    "leftPdfs_one": "{{n}} PDF left today",
+    "leftPdfs_other": "{{n}} PDFs left today",
+    "left_one": "{{n}} document left today",
+    "left_other": "{{n}} documents left today",
     "loading": "Loading preview...",
     "markdownDescription": "Previewing the extracted text version. Download is available below.",
     "markdownError": "We could not load this text preview. You can still open or download the file.",
     "nextPage": "Next page",
     "openInNewTab": "Open in new tab",
-    "preview": "Preview",
     "page": "Page",
-    "pdfFile": "PDF file",
     "pdfDescription": "Previewing this PDF. Download is available below.",
     "pdfError": "We could not load this PDF preview. You can still open or download the file.",
+    "pdfFile": "PDF file",
+    "preview": "Preview",
     "previewAria": "Preview {{title}}",
     "previousPage": "Previous page",
+    "publisher": "See it at the publisher: {{host}}",
+    "signIn": "Sign in",
+    "signInShort": "Sign in",
+    "stopHours_one": "Please retry in {{n}} hour.",
+    "stopHours_other": "Please retry in {{n}} hours.",
+    "stopMinutes_one": "Please retry in {{n}} minute.",
+    "stopMinutes_other": "Please retry in {{n}} minutes.",
+    "stopMore": "Need a lot of records for research or reporting? Write to us:",
+    "stopSeconds_one": "Please retry in {{n}} second.",
+    "stopSeconds_other": "Please retry in {{n}} seconds.",
+    "stopTitle": "You've reached the limit for now",
     "textVersion": "Text version",
     "thumbnails": "Page thumbnails",
     "unavailableDescription": "This preview link is missing a valid document URL.",
     "unavailableTitle": "Preview unavailable",
+    "why": "This limit is here to prevent the misuse of information.",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out"
   },
@@ -1238,8 +1267,8 @@
       "rateLimitWaitTime": "{{value}}",
       "rateLimitWaitTimeSeconds": "{{value}}",
       "rateLimitCountdown": "Time remaining: {{time}}",
-      "server": "Server error. Please try again later.",
-      "network": "Network error. Please check your connection and try again."
+      "fileNotSaved": "We could not save your file, so nothing was sent. Your text is still here. Try again, or remove the file and send without it.",
+      "tryAgain": "Something went wrong. Your text is still here. Please try again."
     },
     "attachment": "Attachment",
     "attachmentOptional": "optional",
@@ -1949,6 +1978,9 @@
     "login": {
       "title": "Jawafdehi Admin",
       "signingIn": "Signing in…",
+      "signedOut": "You are signed out.",
+      "signIn": "Sign in",
+      "failed": "Sign-in was not completed. Please try again.",
       "ssoButton": "Login with Jawafdehi Auth",
       "invalidCredentials": "Invalid username or password.",
       "loginFailed": "Login failed. Is the backend running with DEV_AUTH?",
@@ -1961,7 +1993,7 @@
     "shell": {
       "title": "Jawafdehi Admin",
       "openNav": "Open navigation menu",
-      "noAccessTitle": "No admin access",
+      "noAccessTitle": "Staff access only",
       "noAccessBody": "Your account ({{username}}) doesn't have a role that grants access to the admin panel. Ask an admin to grant you a role, then sign in again."
     },
     "nav": {
@@ -2712,7 +2744,7 @@
           {
             "id": "ai-accuracy",
             "question": "Can an AI assistant get our cases wrong?",
-            "answer": "Yes, it can. The MCP tools return the archive's own records together with links to the source documents, so every claim an assistant makes can be checked against the original. **Always check before you quote or publish.** The tools are read-only: an assistant can read the archive but cannot change it."
+            "answer": "Yes, it can. The MCP tools return the archive's own records together with links to the source documents, so every claim an assistant makes can be checked against the original. **Always check before you quote or publish.** With a public account, an assistant cannot edit the archive."
           },
           {
             "id": "reuse-information",
@@ -3193,7 +3225,7 @@
     },
     "tools": {
       "title": "What your AI can read",
-      "body": "Published accountability cases, the people and offices Jawafdehi tracks, court cases and their hearings, source documents, read-only queries over the court records, and a Bikram Sambat date converter. Every public tool only reads, except one: it sends your feedback to the Jawafdehi team when you ask it to, after showing you the message.",
+      "body": "Published accountability cases, the people and offices Jawafdehi tracks, court cases and their hearings, source documents, read-only queries over the court records, and a Bikram Sambat date converter. Every public tool only reads, except two: one sends your feedback to the Jawafdehi team, and one asks us to read a document we have not read yet. Your AI is told to ask you before using either.",
       "courtNames": "Court records: anyone can look up a single case by its number and see its parties, as on the court's own website. In lists, searches and queries, party names are shown for corruption-related cases; for other cases they are replaced with placeholders such as “plaintiff-1”. Searching every court party by name is for Jawafdehi staff only."
     },
     "support": {
@@ -3405,8 +3437,9 @@
       "today": "Today",
       "outOfCourt": "Proceedings outside court",
       "outOfCourtShort": "Outside court",
-      "pending": "Pending",
       "decided": "Decided",
+      "statusUnknown": "Status not recorded",
+      "unknownHint": "A hollow circle: only the start is known, the status is not recorded.",
       "registered": "Registered {{date}}",
       "started": "Started {{date}}",
       "inSeries": "In this series:",

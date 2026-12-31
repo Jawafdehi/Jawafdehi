@@ -35,6 +35,11 @@ export const WORKER_OWNED_PATHS: readonly string[] = [
   "/research/corruption-accountability",
   "/oembed",
   "/document-preview",
+  "/documents-left",
+  "/human-check",
+  "/reader-pass",
+  "/sign-in",
+  "/sign-out",
   "/api/latest-videos",
 ];
 

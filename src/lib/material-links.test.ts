@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  isClosedFileLink,
   getMaterialSourceLinks,
+  isOriginalClosed,
   isWithheldPendingRedaction,
 } from "./material-links";
 
@@ -121,6 +123,45 @@ describe("getMaterialSourceLinks never renders a private-bucket link", () => {
   });
 });
 
+describe("an original we hold that is not public", () => {
+  const CLOSED = "https://closed-test.jawafdehi.org/a.pdf";
+  const PAGE = "https://ciaa.gov.np/pressrelease/1";
+  const TEXT = "https://s3.jawafdehi.org/case_uploads/a.md";
+  const material = (pdf?: unknown): Material =>
+    ({
+      "@id": "https://jawafdehi.org/material/ag/1",
+      associatedMedia: [
+        { contentUrl: CLOSED, "jawafdehi:linkRole": "RAW" },
+        { contentUrl: TEXT, "jawafdehi:linkRole": "REDACTED_MARKDOWN" },
+        { contentUrl: PAGE, "jawafdehi:linkRole": "SOURCE_PAGE" },
+      ],
+      ...(pdf === undefined ? {} : { "jawafdehi:artifacts": { pdf } }),
+    }) as Material;
+  const hrefs = (data: Material) => getMaterialSourceLinks(data).map((l) => l.href);
+
+  it("drops only the closed file, and keeps the source page and our text", () => {
+    expect(isOriginalClosed(material({ closed: true }))).toBe(true);
+    expect(hrefs(material({ closed: true }))).toEqual([TEXT, PAGE]);
+  });
+
+  it.each([
+    ["the publisher's address", PAGE, false],
+    ["the storage we publish from", TEXT, false],
+    ["an address of ours that is neither", CLOSED, true],
+    ["no address", undefined, false],
+  ])("isClosedFileLink, %s: %s is %s", (_, href, expected) => {
+    expect(isClosedFileLink(material({ closed: true }), href)).toBe(expected);
+    // Never without the API's word that the original is closed.
+    expect(isClosedFileLink(material({ closed: false }), href)).toBe(false);
+    expect(isClosedFileLink(material(), href)).toBe(false);
+  });
+
+  it.each([[undefined], [null], [{}], [{ closed: false }], [{ closed: "true" }]])("changes nothing for %o", (pdf) => {
+    expect(isOriginalClosed(material(pdf))).toBe(false);
+    expect(hrefs(material(pdf))).toEqual([CLOSED, TEXT, PAGE]);
+  });
+});
+
 describe("documents withheld pending redaction (JAW-167)", () => {
   const OURS = "https://s3.jawafdehi.org/case_uploads/abc.pdf";
   const pending = {
@@ -158,5 +199,20 @@ describe("documents withheld pending redaction (JAW-167)", () => {
         material({ associatedMedia: [{ contentUrl: OURS, "jawafdehi:linkRole": "RAW" }] }),
       ),
     ).toBe(false);
+  });
+});
+
+describe("the record a file is opened by", () => {
+  const linkOf = (contentUrl: string, role: string) =>
+    getMaterialSourceLinks({
+      "@id": "https://jawafdehi.org/material/laws/1",
+      associatedMedia: [{ contentUrl, "jawafdehi:linkRole": role }],
+    } as unknown as Parameters<typeof getMaterialSourceLinks>[0])[0]?.material;
+
+  it("is set on our redacted PDF only", () => {
+    expect(linkOf("https://s3.jawafdehi.org/a.pdf", "REDACTED_PDF")).toBe("laws/1");
+    expect(linkOf("https://s3.jawafdehi.org/a.md", "REDACTED_MARKDOWN")).toBeUndefined();
+    expect(linkOf("https://s3.jawafdehi.org/a.pdf", "RAW")).toBeUndefined();
+    expect(linkOf("https://publisher.example/a.pdf", "REDACTED_PDF")).toBeUndefined();
   });
 });

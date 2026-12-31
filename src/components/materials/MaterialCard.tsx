@@ -11,6 +11,7 @@ import type { IconComponent } from "@/components/icons";
 import type { ReactNode } from "react";
 import type { MaterialSourceLink } from "@/lib/material-links";
 import { ORIGINAL_DOCUMENT_REL } from "@/lib/original-document";
+import { getDocumentLinkUrl } from "@/utils/document-preview-url";
 
 const ACTION_BUTTON_CLASS = "h-9 w-28 justify-center px-3";
 const ICON_ACTION_BUTTON_CLASS = "h-9 w-9 rounded-full p-0";
@@ -151,7 +152,7 @@ export function MaterialCard({
             className={link.isExternal ? ICON_ACTION_BUTTON_CLASS : ACTION_BUTTON_CLASS}
           >
             <a
-              href={link.href}
+              href={getDocumentLinkUrl(link.href, link.material)}
               target="_blank"
               rel={ORIGINAL_DOCUMENT_REL}
               aria-label={

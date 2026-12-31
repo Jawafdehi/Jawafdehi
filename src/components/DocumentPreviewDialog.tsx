@@ -21,7 +21,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ClientOnly } from "@/components/ClientOnly";
-import { getDocumentProxyUrl, getDocumentViewerUrl } from "@/utils/document-preview-url";
+import { DocumentNotice } from "@/components/DocumentNotice";
+import { DocumentsLeftBar } from "@/components/DocumentsLeft";
+import { getDocumentCheckUrl, getDocumentProxyUrl, getDocumentViewerUrl, documentsLeftOf, isMissingFile, NO_FILES, refusalOf, type DocumentsLeft, type Refusal } from "@/utils/document-preview-url";
 import { lazyChunk } from "@/lib/chunk-reload";
 import { ORIGINAL_DOCUMENT_REL } from "@/lib/original-document";
 
@@ -31,6 +33,10 @@ export type PreviewDocument = {
   title: string;
   type: "markdown" | "pdf";
   url: string;
+  /** The record whose redacted PDF this is (`<source>/<id>`): it is loaded by record, not by address. */
+  material?: string;
+  /** The publisher's own copy or page, offered when our file can't be opened. */
+  sourceUrl?: string;
 };
 
 interface DocumentPreviewDialogProps {
@@ -68,6 +74,13 @@ export function DocumentPreviewViewer({
   const { t } = useTranslation();
   const [markdown, setMarkdown] = useState("");
   const [markdownError, setMarkdownError] = useState(false);
+  // The file was refused, not broken: closed, behind a check, or over a limit.
+  const [refusal, setRefused] = useState<Refusal | null>(null);
+  const missing = isMissingFile(document.url) || (NO_FILES && Boolean(document.material));
+  const refused: Refusal | null = missing ? { why: "missing" } : refusal;
+  const [left, setLeft] = useState<DocumentsLeft | null>(null);
+  // The PDF is fetched here, once, for the pages and the thumbnails both.
+  const [pdfFile, setPdfFile] = useState<Blob | null>(null);
   const [isLoadingMarkdown, setIsLoadingMarkdown] = useState(false);
   const [pageCount, setPageCount] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
@@ -83,8 +96,8 @@ export function DocumentPreviewViewer({
   const jumpedToInitialPageRef = useRef(false);
 
   const isMarkdown = document.type === "markdown";
-  const previewUrl = useMemo(() => getDocumentProxyUrl(document.url), [document.url]);
-  const downloadUrl = useMemo(() => getDocumentProxyUrl(document.url, true), [document.url]);
+  const previewUrl = useMemo(() => getDocumentProxyUrl(document.url, false, document.material), [document.url, document.material]);
+  const downloadUrl = useMemo(() => getDocumentProxyUrl(document.url, true, document.material), [document.url, document.material]);
   const viewerUrl = useMemo(() => getDocumentViewerUrl(document), [document]);
   const renderedPageWidth = Math.round(previewWidth * zoom);
 
@@ -93,31 +106,35 @@ export function DocumentPreviewViewer({
   }, [currentPage]);
 
   useEffect(() => {
-    if (document.type !== "markdown") {
-      setMarkdown("");
-      setMarkdownError(false);
-      setIsLoadingMarkdown(false);
-      return;
-    }
-
+    if (missing) return;
     const controller = new AbortController();
+    const isText = document.type === "markdown";
 
+    setRefused(null);
+    setLeft(null);
+    setPdfFile(null);
     setMarkdown("");
     setMarkdownError(false);
-    setIsLoadingMarkdown(true);
+    setIsLoadingMarkdown(isText);
 
     fetch(previewUrl, { signal: controller.signal })
       .then((response) => {
+        const refusal = refusalOf(response);
+        if (refusal) {
+          setRefused(refusal);
+          return;
+        }
         if (!response.ok) {
-          throw new Error(`Failed to load markdown: ${response.status}`);
+          throw new Error(`Failed to load the document: ${response.status}`);
         }
 
-        return response.text();
+        setLeft(documentsLeftOf(response));
+        return isText ? response.text().then(setMarkdown) : response.blob().then(setPdfFile);
       })
-      .then((text) => setMarkdown(text))
       .catch((error: unknown) => {
         if (error instanceof DOMException && error.name === "AbortError") return;
-        setMarkdownError(true);
+        if (isText) setMarkdownError(true);
+        else setPdfError(true);
       })
       .finally(() => {
         if (!controller.signal.aborted) {
@@ -126,7 +143,7 @@ export function DocumentPreviewViewer({
       });
 
     return () => controller.abort();
-  }, [document.type, previewUrl]);
+  }, [document.type, missing, previewUrl]);
 
   useEffect(() => {
     pdfLoadIdRef.current += 1;
@@ -136,7 +153,7 @@ export function DocumentPreviewViewer({
     setPageSizes({});
     setZoom(1);
     jumpedToInitialPageRef.current = false;
-  }, [document.url]);
+  }, [previewUrl]);
 
   useEffect(() => {
     const node = previewContainerRef.current;
@@ -268,7 +285,7 @@ export function DocumentPreviewViewer({
           </p>
         </div>
 
-        {!fullPage && (
+        {!fullPage && !refused && (
           <Button asChild variant="ghost" size="sm" className="hidden rounded-full text-white hover:bg-white/10 hover:text-white sm:inline-flex">
             <a href={viewerUrl} target="_blank" rel={ORIGINAL_DOCUMENT_REL}>
               <ExternalLink className="h-4 w-4" aria-hidden="true" />
@@ -277,15 +294,21 @@ export function DocumentPreviewViewer({
           </Button>
         )}
 
-        <Button asChild variant="ghost" size="sm" className="rounded-full text-white hover:bg-white/10 hover:text-white">
-          <a href={downloadUrl} download target="_blank" rel={ORIGINAL_DOCUMENT_REL}>
-            <Download className="h-4 w-4" aria-hidden="true" />
-            <span className="hidden sm:inline">{t("documentPreview.download")}</span>
-          </a>
-        </Button>
+        {!refused && (
+          <Button asChild variant="ghost" size="sm" className="rounded-full text-white hover:bg-white/10 hover:text-white">
+            {/* No `download` on our own files: with it, the browser saves the human check
+                instead of showing it. The Worker names the file. */}
+            <a href={downloadUrl} download={downloadUrl === document.url || undefined} target="_blank" rel={ORIGINAL_DOCUMENT_REL}>
+              <Download className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">{t("documentPreview.download")}</span>
+            </a>
+          </Button>
+        )}
       </div>
 
-      {!isMarkdown && (
+      {left && !refused ? <DocumentsLeftBar value={left} returnUrl={viewerUrl} /> : null}
+
+      {!isMarkdown && !refused && (
         <div className="flex shrink-0 items-center gap-2 bg-code-surface px-3 py-2">
           <div className="flex min-w-0 flex-1 items-center gap-1 rounded-full bg-[#303134] px-3 py-2 text-sm text-white/85 shadow-sm">
             <span className="hidden text-white/70 sm:inline">{t("documentPreview.page")}</span>
@@ -375,7 +398,14 @@ export function DocumentPreviewViewer({
       )}
 
       <div ref={previewContainerRef} className="flex min-h-0 flex-1 overflow-hidden bg-[#050505]">
-        {isMarkdown ? (
+        {refused ? (
+          <DocumentNotice
+            refusal={refused}
+            checkUrl={getDocumentCheckUrl(document)}
+            returnUrl={viewerUrl}
+            sourceUrl={document.sourceUrl}
+          />
+        ) : isMarkdown ? (
           <div ref={scrollContainerRef} className="min-h-0 flex-1 overflow-auto px-4 py-6">
             <div className="mx-auto min-h-full max-w-4xl rounded-sm bg-paper px-6 py-8 text-paper-foreground shadow-2xl sm:px-10">
               {isLoadingMarkdown && (
@@ -419,6 +449,7 @@ export function DocumentPreviewViewer({
                 pageCount={pageCount}
                 pageRefs={pageRefs}
                 pdfError={pdfError}
+                pdfFile={pdfFile}
                 pdfLoadIdRef={pdfLoadIdRef}
                 previewUrl={previewUrl}
                 renderedPageWidth={renderedPageWidth}

@@ -1,6 +1,8 @@
+import { Helmet } from "react-helmet-async";
 import { type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useNavigate, Link, Navigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { useRecordQuery } from "@/hooks/useRecordQuery";
 import { Seo } from "@/components/Seo";
 import { FloatingShareSidebar } from "@/components/FloatingShareSidebar";
 import { Button } from "@/components/ui/button";
@@ -25,8 +27,8 @@ import { MissingDetailsSection } from "@/components/case-detail/missing-details-
 import { NotesSection } from "@/components/case-detail/notes-section";
 import { CaseByline } from "@/components/case-detail/case-byline";
 import { CaseStageDates } from "@/components/case-detail/case-stage-dates";
-import { caseStages, caseVerdictForum } from "@/utils/case-stages";
-import { accusedAppeal } from "@/utils/appeal-verdict";
+import { caseStages } from "@/utils/case-stages";
+import { accusedAppeal, outcomeForum } from "@/utils/appeal-verdict";
 import { useIsLoggedIn } from "@/hooks/use-is-logged-in";
 import { CaseTimelineSection } from "@/components/case-detail/case-timeline-section";
 import { MobileShareExpander } from "@/components/case-detail/mobile-share-expander";
@@ -41,12 +43,13 @@ import { getCourtCase } from "@/services/datalake-api";
 import { caseBindToEntity } from "@/services/entity-adapters";
 import type { CourtCase, JawafEntity } from "@/types/jds";
 import type { Entity } from "@/types/entity";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQueries } from "@tanstack/react-query";
 import { caseMetaDescription, caseMetaTitle, caseShareImage, SITE_URL, SOCIAL_IMAGE_URL } from "@/utils/seo";
 import { caseJsonLd } from "@/utils/case-jsonld";
 import { getSubjectEntities } from "@/utils/case-entities";
 import { ReportCaseDialog } from "@/components/ReportCaseDialog";
 import { DisqusComments } from "@/components/DisqusComments";
+import { CLOSED_SITE } from "@/lib/telemetry";
 import { JAWAFDEHI_WHATSAPP_NUMBER, JAWAFDEHI_EMAIL } from "@/config/constants";
 import { translateDynamicText } from "@/lib/translate-dynamic-content";
 import { trackEvent } from "@/utils/analytics";
@@ -108,7 +111,7 @@ const CaseDetail = () => {
   // page renders its skeleton, and <Seo> never fires. That is exactly what a
   // DEV-only `?data=` switch did between #465 and this commit: 2,847 case pages
   // served crawlers an empty <title>. Do not add to this key.
-  const { data: caseData, isLoading, isError, error: caseError } = useQuery({
+  const { data: caseData, isLoading, isError, error: caseError } = useRecordQuery({
     queryKey: ["case", id],
     queryFn: () => (isCourtRef ? getCaseByCourtRef(id!) : getCaseById(id!)),
     enabled: id != null && legacyTargetSlug == null,
@@ -404,6 +407,8 @@ const CaseDetail = () => {
   if (isError || !caseData) {
     return (
       <div className="flex min-h-screen flex-col overflow-x-clip bg-background">
+        {/* Unmounting the record's own head leaves its title in the tab. */}
+        <Helmet><title>Jawafdehi</title></Helmet>
         <div className="layout-container flex-1">
           <EmptyState fullHeight headingLevel="h1"
             kind={isError && !isWithdrawn ? "couldNotLoad" : "notFound"}
@@ -614,7 +619,12 @@ const CaseDetail = () => {
 
                   <div className="grid grid-cols-1 gap-4">
                     <div className="flex items-start text-muted-foreground">
-                      <span className="mr-2 font-semibold">{t("caseDetail.relationTypes.accused")}:</span>
+                      <span className="mr-2 font-semibold">
+                        {/* With nobody accused, this list holds every party, petitioners included. */}
+                        {t(bannerEntities.some((e) => e.type === "accused")
+                          ? "caseDetail.relationTypes.accused"
+                          : "caseDetail.partiesInvolved")}:
+                      </span>
                       <div className="flex flex-wrap gap-1 text-sm">
                         {visibleAccusedEntities.map((e, index, arr) => {
                           const entity = e.nes_id ? resolvedEntities[e.nes_id] : null;
@@ -761,7 +771,9 @@ const CaseDetail = () => {
                           language={currentLang}
                           resolvedEntities={resolvedEntities}
                           title={t("caseDetail.partiesInvolved")}
-                          forum={caseVerdictForum(caseData.dates, currentLang)}
+                          forumFor={(entity) =>
+                            outcomeForum(entity, caseData.dates, caseData.appeal_verdicts, currentLang)
+                          }
                           appealFor={appealFor}
                           translateRelation={(relationType) =>
                             t(`caseDetail.relationTypes.${relationType}`, {
@@ -852,7 +864,7 @@ const CaseDetail = () => {
                   />
                 </Reveal>
 
-                <DisqusComments caseId={id || ""} caseTitle={caseData.title} caseUrl={canonicalUrl} />
+                {!CLOSED_SITE && <DisqusComments caseId={id || ""} caseTitle={caseData.title} caseUrl={canonicalUrl} />}
               </div>
             </div>
           </div>

@@ -39,7 +39,7 @@ The interesting engineering at Jawafdehi is rarely about scale. It is about gett
 
 **Charged is not convicted.** The worst mistake we can make is to say someone was convicted when they were only charged, or were acquitted. Our AI chat cites the record for each claim, and we are building evals that test it on legal accuracy, citation integrity and prompt injection hidden inside documents.
 
-**Open but careful.** All case data is public, but it names real people. Write access sits behind single sign-on and roles. AI tools that face the public get read-only access only.
+**Open but careful.** All case data is public, but it names real people. Write access sits behind single sign-on and roles. AI tools that face the public can read the archive but cannot edit it.
 
 ## Infrastructure on a nonprofit budget
 

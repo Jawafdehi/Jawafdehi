@@ -14,7 +14,7 @@
 
 import type { CaseDates, CaseStage, EntityOutcome, JawafEntity } from "@/types/jds";
 import { outcomeBadgeClass } from "@/utils/case-outcome";
-import { caseStages, stageIsPending } from "@/utils/case-stages";
+import { caseStages, caseVerdictForum, stageIsPending } from "@/utils/case-stages";
 import { parseCourtCaseRef } from "@/utils/courtCaseRef";
 import { formatCourtName } from "@/utils/court-case-format";
 
@@ -88,6 +88,8 @@ export function accusedAppeal(
   language: string,
 ): DecidedAppeal | null {
   if (entity.type !== "accused") return null;
+  // "Acquitted / Supreme Court: overturned" would say the acquittal was undone.
+  if (acquittedOnAppeal(entity, dates, appealVerdicts)) return null;
   const appeals = caseStages(dates).filter((s) => s.stage === "appeal");
   const listed = (stage: CaseStage) =>
     !!entity.nes_id && (appealParties?.[stage.courtcase_iri ?? ""] ?? []).includes(entity.nes_id);
@@ -106,6 +108,54 @@ export function accusedAppeal(
   if (mine.length !== 1) return null;
   const result = stageAppealResult(mine[0], appealVerdicts);
   return result === "upheld" ? toDecided(mine[0], result, language) : null;
+}
+
+// The appeal court is the subject of the sentence that says it acquitted them.
+// "।" ends a Nepali sentence, and "अदालतले" marks a court as the one acting, so
+// neither a first-court acquittal elsewhere in the note nor one later in the
+// same sentence matches.
+const ACQUITTED_BY_SUPREME_COURT = /सर्वोच्च अदालतले(?:(?!अदालतले)[^।])*सफा[इई] दियो/;
+
+// Every result that changed something, including the one RESULT_BY_VERDICT has
+// no label for.
+const CHANGED_VERDICTS = new Set(["REVERSED", "PARTIALLY_REVERSED", "PARTIALLY_UPHELD"]);
+
+/**
+ * Whether this person's `acquitted` is the appeal court's own verdict.
+ *
+ * The docket verdict covers everyone on it, so it cannot say who was acquitted:
+ * their own note has to. Without one the first court's name stays.
+ *
+ * ponytail: reads the note's wording. Replace with a per-person deciding court
+ * if the API ever serves one.
+ */
+export function acquittedOnAppeal(
+  entity: JawafEntity,
+  dates: CaseDates | null | undefined,
+  appealVerdicts: AppealVerdicts,
+): boolean {
+  if (entity.type !== "accused" || entity.outcome !== "acquitted") return false;
+  const changed = caseStages(dates).some(
+    (s) =>
+      s.stage === "appeal" &&
+      !stageIsPending(s) &&
+      CHANGED_VERDICTS.has(appealVerdicts?.[s.courtcase_iri ?? ""]?.trim().toUpperCase() ?? ""),
+  );
+  return changed && ACQUITTED_BY_SUPREME_COURT.test(entity.notes ?? "");
+}
+
+/**
+ * The first court to name before this person's verdict, or null for a bare one:
+ * a remand and an acquittal on appeal are both the appeal court's.
+ */
+export function outcomeForum(
+  entity: JawafEntity,
+  dates: CaseDates | null | undefined,
+  appealVerdicts: AppealVerdicts,
+  language: string,
+): string | null {
+  if (entity.outcome === "remanded" || acquittedOnAppeal(entity, dates, appealVerdicts)) return null;
+  return caseVerdictForum(dates, language);
 }
 
 /**

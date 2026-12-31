@@ -49,16 +49,24 @@ import { shareCardForPath } from './src/lib/consultations/share-cards';
 import {
   CACHE_CONTROL_BROWSER,
   CACHE_CONTROL_FALLBACK,
+  CASE_LINKS_CDN_CACHE_CONTROL,
+  CASE_LIST_CDN_CACHE_CONTROL,
   EDGE_CDN_CACHE_CONTROL,
+  ENTITY_CDN_CACHE_CONTROL,
   HOME_CACHE_TAG,
   HOME_CDN_CACHE_CONTROL,
   edgeKindForRoute,
+  linkedCases,
+  listingTags,
+  pageTag,
   pageTags,
   parsePurgeBody,
   routeTail,
   verifyPurgeSignature,
 } from './worker/edge-cache';
-import { renderEdgeHome, renderEdgeHub, renderEdgeListing, renderEdgePage } from './worker/edge-render';
+import { aiCrawlerRefusal, isAiCrawler, openToAiCrawlers } from './worker/ai-crawlers';
+import type { CaseLinksSearch } from './src/lib/case-related';
+import { configureApi, renderEdgeHome, renderEdgeHub, renderEdgeListing, renderEdgePage } from './worker/edge-render';
 import { hubPath, parseBrowsePath } from './src/lib/browse-hubs';
 import { crawlableListing, listingPath } from './src/lib/crawlable-listing';
 import { entityCasesPage } from './src/lib/entity-cases-page';
@@ -71,14 +79,36 @@ import {
   withCanonicalSlashes,
   withSiteSitemaps,
 } from './worker/sitemap';
+import {
+  HUMAN_CHECK_PATH,
+  SIGN_IN_CALLBACK_PATH,
+  SIGN_IN_PATH,
+  SIGN_OUT_PATH,
+  handleHumanCheck,
+  handleSignIn,
+  handleSignInCallback,
+  handleSignOut,
+  DOCUMENTS_LEFT_PATH,
+  finishVisit,
+  handleDocumentsLeft,
+  handleReaderPass,
+  READER_PASS_PATH,
+  documentsClosed,
+  limitVisitor,
+  readPass,
+  type VisitorLimitsEnv,
+} from './worker/visitor-limits';
+import { handleReaderApi, READER_API_PREFIX } from './worker/reader-api';
 
-interface Env {
+interface Env extends VisitorLimitsEnv {
   ASSETS: {
     fetch(request: Request): Promise<Response>;
   };
   // Edge SSR (see EdgePages below). Plain vars from wrangler.toml unless noted.
   /** "off" turns edge rendering off; pages then get the meta-injection shell. */
   EDGE_SSR?: string;
+  /** "open" sends original files. Anything else, or nothing, keeps them closed. */
+  DOCUMENTS?: string;
   /** Per API call made while rendering. Default 4000. */
   EDGE_SSR_API_TIMEOUT_MS?: string;
   /** For the whole render (a court case makes several calls). Default 8000. */
@@ -319,40 +349,125 @@ async function handleOembed(request: Request): Promise<Response> {
 }
 
 function getPreviewFilename(targetUrl: URL): string {
-  const lastSegment = targetUrl.pathname.split('/').filter(Boolean).pop();
-  return lastSegment ? decodeURIComponent(lastSegment).replace(/["\\]/g, '') : 'document';
+  const lastSegment = targetUrl.pathname.split('/').filter(Boolean).pop() || 'document';
+  try {
+    return decodeURIComponent(lastSegment);
+  } catch {
+    return lastSegment; // Not valid percent-encoding: keep it as it is.
+  }
 }
 
-async function handleDocumentPreview(request: Request): Promise<Response> {
-  const url = new URL(request.url);
-  const target = url.searchParams.get('url');
+/** A header takes ASCII only, so a Nepali name goes in filename*. */
+function attachmentHeader(name: string): string {
+  const ascii = name.replace(/[^\x20-\x7e]|["\\]/g, '_');
+  const encoded = encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
+}
 
-  if (!target) {
-    return jsonResponse({ error: 'Missing document URL' }, 400);
-  }
+/**
+ * The type a document is sent with. Ours to decide, by file name: the type the
+ * storage reports is never passed on. Null means a download.
+ */
+function inlineDocumentType(name: string): string | null {
+  if (/\.pdf$/i.test(name)) return 'application/pdf';
+  if (/\.(md|markdown|txt)$/i.test(name)) return 'text/plain; charset=utf-8';
+  return null;
+}
 
-  let targetUrl: URL;
+const DOCUMENT_LOG_TIMEOUT_MS = 5000;
 
+/**
+ * Tells the API that a file was sent (its read_audit/documents.py). After the
+ * answer has started, so the reader never waits for it, and a failure costs the
+ * record, not the file. The log line here carries no details of the reader.
+ */
+async function reportDocumentOpened(request: Request, env: WorkerEnv, file: { url: string; download: boolean; bytes: number | null }) {
   try {
-    targetUrl = new URL(target);
-  } catch {
-    return jsonResponse({ error: 'Invalid document URL' }, 400);
+    const secret = env.EDGE_SSR_API_SECRET?.trim();
+    if (!secret) throw new Error('no secret configured');
+    // Null for a forged or expired pass, and on a first visit.
+    const passSecret = env.TURNSTILE_SECRET_KEY?.trim();
+    const pass = passSecret ? await readPass(passSecret, request.headers.get('Cookie'), Date.now()) : null;
+    const res = await fetch(`${JDS_API_BASE}/internal/document-opened/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Jawafdehi-Edge-Secret': secret },
+      body: JSON.stringify({
+        ...file,
+        client_ip: request.headers.get('CF-Connecting-IP'),
+        country: request.headers.get('CF-IPCountry') ?? '',
+        user_agent: (request.headers.get('User-Agent') ?? '').slice(0, 1000),
+        // Signed in: the account. Otherwise the random number, never both.
+        ...(pass?.level === 'member' ? { user_sub: pass.account } : pass ? { visitor: pass.id } : {}),
+      }),
+      signal: AbortSignal.timeout(DOCUMENT_LOG_TIMEOUT_MS),
+    });
+    if (!res.ok) throw new Error(`API answered ${res.status}`);
+  } catch (err) {
+    console.error('[document-log] not recorded:', String((err as Error)?.message ?? err));
   }
+}
 
-  if (targetUrl.protocol !== 'https:' || !DOCUMENT_PREVIEW_ALLOWED_HOSTS.has(targetUrl.hostname)) {
-    return jsonResponse({ error: 'Document host is not allowed' }, 403);
+const OPEN_FILE_TIMEOUT_MS = 4000;
+
+/**
+ * The file this record may show to readers right now, or null. The API decides,
+ * for every opening anew: only a clear yes with an address on our own file hosts,
+ * and the ETag of the checked bytes, opens anything.
+ */
+async function openFileOf(material: string, env: WorkerEnv): Promise<{ url: URL; etag: string } | null> {
+  try {
+    const secret = env.EDGE_SSR_API_SECRET?.trim();
+    if (!secret) throw new Error('no secret configured');
+    const res = await fetch(`${JDS_API_BASE}/internal/open-file/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Jawafdehi-Edge-Secret': secret },
+      body: JSON.stringify({ material }),
+      signal: AbortSignal.timeout(OPEN_FILE_TIMEOUT_MS),
+    });
+    if (res.status === 404) return null;
+    if (res.status !== 200) throw new Error(`API answered ${res.status}`);
+    const { url, etag } = (await res.json()) as { url: string; etag?: unknown };
+    const file = new URL(url);
+    if (file.protocol !== 'https:' || !DOCUMENT_PREVIEW_ALLOWED_HOSTS.has(file.hostname)) throw new Error('not one of our file hosts');
+    if (typeof etag !== 'string' || !etag) throw new Error('no ETag');
+    return { url: file, etag };
+  } catch (err) {
+    console.error('[open-file] refused:', String((err as Error)?.message ?? err));
+    return null;
   }
+}
+
+async function handleDocumentPreview(request: Request, env: WorkerEnv, material: string, ctx?: WorkerContext): Promise<Response> {
+  const url = new URL(request.url);
+  const file = await openFileOf(material, env);
+  if (!file) return documentsClosed();
+  const targetUrl = file.url;
 
   const upstream = await fetch(targetUrl.toString(), {
+    redirect: 'manual',
     headers: {
       'Accept': 'application/pdf,text/markdown,text/plain,*/*',
     },
   });
 
+  // Other bytes than the checked ones, or a redirect: nothing is sent. Compared
+  // here because the file host ignores If-Match.
+  const etag = upstream.headers.get('ETag')?.replace(/^W\//, '');
+  if (upstream.status < 400 && (upstream.status !== 200 || etag !== `"${file.etag}"`)) {
+    console.error('[open-file] refused: not the checked file', upstream.status);
+    await upstream.body?.cancel();
+    return documentsClosed();
+  }
+
   const headers = new Headers();
-  headers.set('Content-Type', upstream.headers.get('Content-Type') || 'application/octet-stream');
+  const filename = getPreviewFilename(targetUrl);
+  const inlineType = inlineDocumentType(filename);
+  headers.set('Content-Type', inlineType ?? 'application/octet-stream');
+  headers.set('X-Content-Type-Options', 'nosniff');
+  headers.set('Content-Security-Policy', "default-src 'none'; sandbox");
   headers.set('Access-Control-Allow-Origin', '*');
-  headers.set('Cache-Control', upstream.ok ? 'public, max-age=3600' : 'no-store');
+  // Not kept anywhere: each opening is asked for, and answered, on its own.
+  headers.set('Cache-Control', 'private, no-store');
   // This route serves ORIGINAL source files (court orders, charge sheets, scans)
   // under jawafdehi.org, the one host the zone-wide Cloudflare noindex rule
   // exempts. Originals can carry private data that only our redacted
@@ -363,11 +478,23 @@ async function handleDocumentPreview(request: Request): Promise<Response> {
   // upstream bucket's own X-Robots-Tag would otherwise be lost here.
   headers.set('X-Robots-Tag', ORIGINAL_DOCUMENT_ROBOTS);
 
+  // The storage's own error page is not a document.
+  if (!upstream.ok) return new Response(null, { status: upstream.status, headers });
+
   const contentLength = upstream.headers.get('Content-Length');
   if (contentLength) headers.set('Content-Length', contentLength);
 
-  if (url.searchParams.get('download') === '1') {
-    headers.set('Content-Disposition', `attachment; filename="${getPreviewFilename(targetUrl)}"`);
+  const download = !inlineType || url.searchParams.get('download') === '1';
+  if (download) headers.set('Content-Disposition', attachmentHeader(filename));
+
+  if (request.method === 'GET') {
+    const report = reportDocumentOpened(request, env, {
+      // Without the query: it is not recorded, and could hold a signature.
+      url: targetUrl.origin + targetUrl.pathname,
+      download,
+      bytes: contentLength ? Number(contentLength) : null,
+    });
+    ctx?.waitUntil?.(report);
   }
 
   return new Response(upstream.body, {
@@ -1093,7 +1220,7 @@ async function handleShareCardMetaFallback(
 // hands record pages to EdgePages through ctx.exports, which goes through the
 // cache: a hit returns the stored page without EdgePages running at all.
 //
-// Freshness: an hour at the edge, then stale-while-revalidate for 7 days, and
+// Freshness: an hour at the edge (a day for entity pages), then stale-while-revalidate for 7 days, and
 // purge-on-change from the API (/_cache/purge, below) as the real mechanism.
 // Failure: on a timeout or API error EdgePages answers 5xx, so the cache keeps
 // serving its last good copy (stale-if-error, 7 days); with no copy at all,
@@ -1168,8 +1295,8 @@ async function handleListingRender(url: URL, env: Env, ctx?: WorkerContext): Pro
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': CACHE_CONTROL_BROWSER,
         'Cloudflare-CDN-Cache-Control': EDGE_CDN_CACHE_CONTROL,
-        // One tag for every listing page, so they can be purged together.
-        'Cache-Tag': 'listing',
+        // `listing` purges them together; a hidden case purges the pages linking to it.
+        'Cache-Tag': await listingTags(outcome.html),
         'X-Edge-SSR': 'render',
       },
     });
@@ -1180,7 +1307,7 @@ async function handleListingRender(url: URL, env: Env, ctx?: WorkerContext): Pro
 }
 
 // Render a case hub (/browse/…, lib/browse-hubs.ts) for EdgePages. Cached like
-// a listing: an hour at the edge, then stale-while-revalidate, which is how a
+// a listing, but for six hours, then stale-while-revalidate, which is how a
 // newly published case reaches its hubs (there is no single record to purge).
 // A hub the API has too few cases for is a real 404.
 async function handleHubRender(url: URL, env: Env, ctx?: WorkerContext): Promise<Response> {
@@ -1196,9 +1323,9 @@ async function handleHubRender(url: URL, env: Env, ctx?: WorkerContext): Promise
       headers: {
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': CACHE_CONTROL_BROWSER,
-        'Cloudflare-CDN-Cache-Control': EDGE_CDN_CACHE_CONTROL,
+        'Cloudflare-CDN-Cache-Control': CASE_LIST_CDN_CACHE_CONTROL,
         // Purged with the listings: both are archive-wide views.
-        'Cache-Tag': 'listing',
+        'Cache-Tag': await listingTags(outcome.html),
         'X-Edge-SSR': 'render',
       },
     });
@@ -1207,6 +1334,46 @@ async function handleHubRender(url: URL, env: Env, ctx?: WorkerContext): Promise
   const reason = 'reason' in outcome ? outcome.reason : outcome.kind;
   console.warn('[edge-ssr] hub not rendered', url.pathname + url.search, reason);
   return edgeMarker(outcome.kind === 'timeout' ? 504 : 503, outcome.kind === 'timeout' ? 'timeout' : 'error', reason);
+}
+
+// One case search shared by many case pages' "related cases" links. Internal:
+// only a render in EdgePages asks for this path, through the cache in front of
+// EdgePages, and the gateway never forwards it. Tagged with every case in it, so
+// hiding a case drops the copy.
+const CASE_LINKS_PATH = '/_case-links';
+
+function cachedCaseLinks(ctx?: WorkerContext): CaseLinksSearch | undefined {
+  const edgePages = ctx?.exports?.EdgePages;
+  if (!edgePages) return undefined;
+  return async (params) => {
+    const query = encodeURIComponent(JSON.stringify(params));
+    const res = await edgePages.fetch(new Request(`https://jawafdehi.org${CASE_LINKS_PATH}?q=${query}`));
+    if (!res.ok) throw new Error(`case links ${res.status}`);
+    return res.json();
+  };
+}
+
+async function handleCaseLinks(url: URL, env: Env, ctx?: WorkerContext): Promise<Response> {
+  configureApi(edgeBundle, {
+    apiTimeoutMs: positiveInt(env.EDGE_SSR_API_TIMEOUT_MS, DEFAULT_EDGE_API_TIMEOUT_MS),
+    deadlineMs: positiveInt(env.EDGE_SSR_DEADLINE_MS, DEFAULT_EDGE_DEADLINE_MS),
+    token: edgeApiTokenNoWait(env, ctx?.waitUntil ? (p) => ctx.waitUntil?.(p) : undefined),
+    edgeSecret: env.EDGE_SSR_API_SECRET?.trim() || null,
+  });
+  try {
+    const data = await edgeBundle.searchCaseLinks(JSON.parse(url.searchParams.get('q') ?? ''));
+    const slugs = data.links.flatMap((link) => (link ? [link.slug] : []));
+    return Response.json(data, {
+      headers: {
+        'Cloudflare-CDN-Cache-Control': CASE_LINKS_CDN_CACHE_CONTROL,
+        'Cache-Tag': (await pageTags('case', slugs)).join(','),
+      },
+    });
+  } catch (err) {
+    const reason = String((err as Error)?.message ?? err);
+    console.warn('[edge-ssr] case links failed', url.search, reason);
+    return edgeMarker(503, 'error', reason);
+  }
 }
 
 // Render the homepage for EdgePages. A 200 is cached for five minutes at the
@@ -1248,6 +1415,7 @@ async function handleEdgePageRequest(request: Request, env: Env, ctx?: WorkerCon
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return new Response('Method Not Allowed', { status: 405 });
   }
+  if (url.pathname === CASE_LINKS_PATH) return handleCaseLinks(url, env, ctx);
   const sitemapPath = sitemapUpstreamPath(url.pathname, url.search);
   if (sitemapPath) return handleSitemap(sitemapPath);
 
@@ -1275,6 +1443,7 @@ async function handleEdgePageRequest(request: Request, env: Env, ctx?: WorkerCon
   if (!tail || (kind === 'material' && !isMaterialTail(tail))) return edgeMarker(404, 'not-found');
 
   const outcome = await renderEdgePage(edgeBundle, kind, tail, edgePagePath(url), {
+    cachedCaseLinks: kind === 'case' ? cachedCaseLinks(ctx) : undefined,
     apiTimeoutMs: positiveInt(env.EDGE_SSR_API_TIMEOUT_MS, DEFAULT_EDGE_API_TIMEOUT_MS),
     deadlineMs: positiveInt(env.EDGE_SSR_DEADLINE_MS, DEFAULT_EDGE_DEADLINE_MS),
     // Never wait on a token mint: see edgeApiTokenNoWait.
@@ -1289,8 +1458,13 @@ async function handleEdgePageRequest(request: Request, env: Env, ctx?: WorkerCon
         headers: {
           'Content-Type': 'text/html; charset=utf-8',
           'Cache-Control': CACHE_CONTROL_BROWSER,
-          'Cloudflare-CDN-Cache-Control': EDGE_CDN_CACHE_CONTROL,
-          'Cache-Tag': (await pageTags(kind, outcome.tails)).join(','),
+          'Cloudflare-CDN-Cache-Control':
+            kind === 'entity' && !outcome.partial ? ENTITY_CDN_CACHE_CONTROL : EDGE_CDN_CACHE_CONTROL,
+          'Cache-Tag': [
+            ...(await pageTags(kind, outcome.tails)),
+            // The "related cases" links show other cases' titles.
+            ...(kind === 'case' ? await Promise.all(linkedCases(outcome.html).map((slug) => pageTag('case', slug))) : []),
+          ].join(','),
           'X-Edge-SSR': 'render',
         },
       });
@@ -1472,7 +1646,7 @@ async function serveEdgePage(
   return { fallback: { cacheControl: CACHE_CONTROL_FALLBACK }, marker: 'fallback-error' };
 }
 
-export default {
+const site = {
   async fetch(request: Request, env: Env, ctx?: WorkerContext): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname;
@@ -1481,6 +1655,15 @@ export default {
     // pathname let /api/latest-videos/ miss its handler and fall through to the
     // SPA shell, which answered 200 with HTML where the caller expected JSON.
     const endpoint = normalizePath(path);
+
+    if (isAiCrawler(env, request.headers.get('User-Agent')) && !openToAiCrawlers(path)) return aiCrawlerRefusal();
+
+    // A sign-in started at the visitor limit comes back here. Ahead of the
+    // redirect below, which owns this path for everyone else.
+    if (endpoint === SIGN_IN_CALLBACK_PATH) {
+      const signedIn = await handleSignInCallback(request, env);
+      if (signedIn) return signedIn;
+    }
 
     // The public consultation pages moved to nrn.jawafdehi.org. Answered first, for
     // every method, before assets and SSR (wrangler.toml routes these paths here).
@@ -1507,8 +1690,56 @@ export default {
       return handleOembed(request);
     }
 
+    if (endpoint === HUMAN_CHECK_PATH) {
+      return handleHumanCheck(request, env, (pathname) =>
+        // The viewer leads to a file, and the file's own address is one.
+        ['/document-viewer', '/document-preview'].includes(normalizePath(pathname))
+          ? 'document'
+          : (edgeKindForRoute(matchRoute(pathname)?.path) ?? null),
+      );
+    }
+    if (endpoint === SIGN_IN_PATH) {
+      return handleSignIn(request, env);
+    }
+    if (endpoint === SIGN_OUT_PATH) {
+      return handleSignOut(request);
+    }
+    // One document, read with the reader's own sign-in. Never cached.
+    if (path.startsWith(READER_API_PREFIX)) {
+      return handleReaderApi(request, env, JDS_API_BASE);
+    }
+
+    // Original files: a number a day for each visitor.
     if (endpoint === '/document-preview') {
-      return handleDocumentPreview(request);
+      // First of all: no counting and no fetch while documents are closed.
+      if (env.DOCUMENTS !== 'open') return documentsClosed();
+      // Files are sent on this one host only; every other host answers 404.
+      if (url.hostname !== 'jawafdehi.org') {
+        return new Response('Not Found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+      }
+      // Only these two are counted.
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
+      }
+      // Back from a check by Cloudflare, if one stands here (getDocumentCheckUrl):
+      // open the document in the viewer.
+      if (url.searchParams.has('view')) {
+        url.searchParams.delete('view');
+        return new Response(null, {
+          status: 303,
+          headers: { Location: `/document-viewer?${url.searchParams}`, 'Cache-Control': 'no-store', 'X-Robots-Tag': ORIGINAL_DOCUMENT_ROBOTS },
+        });
+      }
+      // By record only. A file's address, as in old links, opens nothing.
+      const material = url.searchParams.get('material');
+      if (!material) return documentsClosed();
+      return (await limitVisitor(request, env, 'document')) ?? handleDocumentPreview(request, env, material, ctx);
+    }
+    if (endpoint === READER_PASS_PATH) {
+      return handleReaderPass(request, env);
+    }
+    if (endpoint === DOCUMENTS_LEFT_PATH) {
+      return handleDocumentsLeft(request, env);
     }
 
     // Author share cards. Matched here, ahead of the assets binding, because the
@@ -1800,6 +2031,14 @@ export default {
       });
     }
 
+    // The visitor limit. After the redirects, so one visit counts once, and
+    // ahead of EdgePages, so a cached page counts like a fresh one.
+    const recordType = edgeKindForRoute(matched?.path);
+    if (recordType) {
+      const limited = await limitVisitor(request, env, recordType, routeTail(recordType, matched!.params));
+      if (limited) return limited;
+    }
+
     // Sitemaps come from the API through the cached EdgePages entrypoint.
     // /sitemap-site.xml and /sitemap-news.xml, the site's own pages and posts,
     // are static assets and never reach here: the assets binding answers first.
@@ -1875,7 +2114,7 @@ export default {
     // binding. /search/ is pre-rendered, so without this the binding answers
     // every /search URL — ?type=case&page=3 included — with the same static
     // page: no results, no record links, nothing for a crawler to walk. Only
-    // the unfiltered listing of one record type qualifies
+    // the unfiltered listing of cases qualifies
     // (lib/crawlable-listing.ts); everything else gets the pre-rendered page
     // exactly as before, and a listing that fails to render gets it as a 503.
     const listing = crawlableListing(path, url.search);
@@ -2104,6 +2343,12 @@ export default {
       markFallback(spaResponse);
     }
     return spaResponse;
+  },
+};
+
+export default {
+  async fetch(request: Request, env: Env, ctx?: WorkerContext): Promise<Response> {
+    return finishVisit(request, await site.fetch(request, env, ctx));
   },
 };
 

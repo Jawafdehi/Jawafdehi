@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: LicenseRef-Hippocratic-3.0
+#
+# The closed-system website image (Dockerfile): built and started on a PR that touches it,
+# published from main as docker.io/jawafdehi/jawafdehi-web-closed. jawafdehi.org does not use it.
+name: Closed-system image
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths: [Dockerfile, "closed/**", .github/workflows/closed-image.yml]
+
+concurrency:
+  group: closed-image-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: docker.io/jawafdehi/jawafdehi-web-closed
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build and start it with no network
+        run: |
+          docker build -t closed-test .
+          docker run -d --name web --network none --read-only --tmpfs /tmp --cap-drop ALL \
+            -e API_ORIGIN=https://api.example.org -e AUTH_ORIGIN=https://auth.example.org closed-test
+          for i in $(seq 20); do docker exec web wget -qO- http://127.0.0.1:8080/healthz && break; sleep 1; done
+          docker exec web wget -S -qO /dev/null http://127.0.0.1:8080/ 2>&1 | grep -F "connect-src 'self' https://api.example.org https://auth.example.org;"
+          ! docker exec web grep -rl 'origin\.invalid' /tmp/site /tmp/site.conf
+
+      - uses: docker/setup-qemu-action@eaefd20f597840d8870070b5b0e1bd33d2fff867
+        if: github.event_name == 'push'
+      - uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5
+        if: github.event_name == 'push'
+      - uses: docker/login-action@650006c6eb7dba73a995cc03b0b2d7f5ca915bee
+        if: github.event_name == 'push'
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Publish for both architectures
+        if: github.event_name == 'push'
+        run: |
+          docker buildx build --push --platform linux/amd64,linux/arm64 \
+            -t "$IMAGE:main" -t "$IMAGE:${GITHUB_SHA::7}" .

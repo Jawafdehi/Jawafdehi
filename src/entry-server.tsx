@@ -21,6 +21,8 @@ import { featuredCasesQuery } from './queries/home';
 import { blogPostsQuery } from './queries/blog';
 import { caseRelatedCasesQuery, courtCaseIri, courtCaseRelatedCasesQuery, entityRelatedCasesQuery } from './queries/related-cases';
 import { entityCasesPage } from './lib/entity-cases-page';
+import { isEntityRecordTail } from './lib/entity-links';
+import { encodeMaterialTail } from './lib/material-meta';
 import { initialNewCasesQueries } from './queries/new-cases';
 import { nepalToday } from './lib/new-cases';
 import type { CaseDetail } from './types/jds';
@@ -29,7 +31,8 @@ import { http } from './services/http';
 import { documentSourcesQuery } from './lib/document-sources';
 import { seriesQuery } from './queries/series';
 import { parseBrowsePath } from './lib/browse-hubs';
-import { hubIndexQuery, hubListQuery, hubSummaryQuery } from './queries/browse';
+import { districtMapQuery, hubIndexQuery, hubPageQuery } from './queries/browse';
+import { searchInBlocks, type CaseLinksSearch } from './lib/case-related';
 import { reportPrefetch } from './lib/ssr-prefetch';
 import { apiErrorStatus, isApiJsonGone } from './lib/case-withdrawn';
 import type { PrefetchReport } from './lib/ssr-prefetch';
@@ -40,6 +43,7 @@ import type { PrefetchReport } from './lib/ssr-prefetch';
 // source instead would configure a different module instance and silently leave
 // every outgoing request anonymous. See services/prerender-auth.ts.
 export { setEdgeSecret, setPrerenderToken } from './services/prerender-auth';
+export { searchCaseLinks } from './queries/related-cases';
 
 // The legal texts are lazy on the client but must render synchronously here,
 // or /privacy and /terms would pre-render empty (src/pages/legal/bodies.ts).
@@ -121,6 +125,8 @@ export interface RenderOptions {
    * cached copy or the meta-injection shell instead.
    */
   edge?: boolean;
+  /** Case-link searches through the edge's shared cache (worker.ts), when there is one. */
+  cachedCaseLinks?: CaseLinksSearch;
 }
 
 // Nothing here reports whether it worked: prefetchQuery swallows its own errors,
@@ -239,7 +245,7 @@ async function prefetch(
   // times in a single build. At that volume a 10s timeout stops being a
   // hypothetical: one case timed out on the first full build that rendered them
   // all. Retrying a timeout is cheap next to re-running a 3-minute deploy.
-  // A crawlable search listing: the UNFILTERED listing of one record type, one
+  // A crawlable search listing: the UNFILTERED listing of cases, one
   // page at a time — the only /search URLs the edge renders
   // (lib/crawlable-listing.ts). Their results are the archive's crawl path, so
   // they must be in the HTML, not fetched after hydration. The params come from
@@ -264,20 +270,20 @@ async function prefetch(
 
   // A case hub (/browse/…, lib/browse-hubs.ts), rendered at the edge. Same
   // keys as pages/BrowseHub.tsx (queries/browse.ts). A hub the API has too
-  // few cases for fails its summary with a 404, so the edge answers a 404.
+  // few cases for fails its query with a 404, so the edge answers a 404.
   {
     const parsed = new URL(url, 'https://jawafdehi.org');
     const hub = parseBrowsePath(parsed.pathname, parsed.search);
-    // The index and the district map share one query: the archive-wide facets.
-    if (hub === 'index' || hub === 'district-map') {
+    if (hub === 'index') {
       await queryClient.prefetchQuery({ ...hubIndexQuery(), ...transientRetry });
       return;
     }
+    if (hub === 'district-map') {
+      await queryClient.prefetchQuery({ ...districtMapQuery(), ...transientRetry });
+      return;
+    }
     if (hub) {
-      await Promise.all([
-        queryClient.prefetchQuery({ ...hubSummaryQuery(hub), ...transientRetry }),
-        queryClient.prefetchQuery({ ...hubListQuery(hub), ...transientRetry }),
-      ]);
+      await queryClient.prefetchQuery({ ...hubPageQuery(hub, queryClient), ...transientRetry });
       return;
     }
   }
@@ -309,7 +315,8 @@ async function prefetch(
     // edge; the build renders no case pages.
     const loaded = queryClient.getQueryData<CaseDetail>(['case', slug]);
     if (options?.edge && loaded?.slug === slug) {
-      await prefetchOptional(queryClient, caseRelatedCasesQuery(loaded));
+      const cached = options.cachedCaseLinks;
+      await prefetchOptional(queryClient, caseRelatedCasesQuery(loaded, cached && searchInBlocks(cached)));
     }
     return;
   }
@@ -376,6 +383,7 @@ async function prefetch(
   const entityRecordMatch = url.match(/^\/entity\/(.+?)\/?(?:[?#]|$)/);
   if (entityRecordMatch) {
     const tail = decodeURIComponent(entityRecordMatch[1]);
+    if (!isEntityRecordTail(tail)) return;
     // The page of the case list the URL names; the key must match the page's.
     const casesPage = entityCasesPage(new URL(url, 'https://jawafdehi.org').search);
 
@@ -434,7 +442,7 @@ async function prefetch(
     await queryClient.prefetchQuery({
       queryKey: ['datalake-material', tail],
       queryFn: async () => {
-        const res = await http.get(`/api/materials/${tail}`);
+        const res = await http.get(`/api/materials/${encodeMaterialTail(tail)}`);
         return res.data;
       },
     });

@@ -3,6 +3,7 @@ import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeRaw from "rehype-raw";
 import rehypeColspan, { padColspanTableHeaders } from "@/utils/rehype-colspan";
+import { noFilesPlugins } from "@/lib/no-files";
 import { useTranslation } from "react-i18next";
 import { CollapsibleCaseContent } from "@/components/case-detail/collapsible-case-content";
 
@@ -28,7 +29,7 @@ export function CaseOverviewSection({
         showLessLabel={t("caseDetail.showLess")}
       >
         <div className="font-paragraph content-prose">
-          <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw, rehypeColspan]}>
+          <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw, rehypeColspan, ...noFilesPlugins()]}>
             {padColspanTableHeaders(description)}
           </Markdown>
         </div>

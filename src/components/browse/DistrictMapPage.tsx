@@ -16,11 +16,10 @@ import {
   districtName,
   districtSlug,
   facetLabel,
-  hubIntroFacts,
   hubPath,
   type FacetCount,
 } from "@/lib/browse-hubs";
-import { hubIndexQuery, hubSummaryQuery } from "@/queries/browse";
+import { districtMapQuery, hubSummaryQuery } from "@/queries/browse";
 import { formatDateForLanguage } from "@/utils/date";
 import { formatCount } from "@/utils/number";
 import { pageCard } from "@/utils/page-cards";
@@ -44,7 +43,7 @@ export function DistrictMapPage() {
   const language = i18n.language;
   const mounted = useMounted();
   const [params, setParams] = useSearchParams();
-  const { data, isLoading, isError } = useQuery({ ...hubIndexQuery(), retry: false, staleTime: 5 * 60 * 1000 });
+  const { data, isLoading, isError } = useQuery({ ...districtMapQuery(), retry: false, staleTime: 5 * 60 * 1000 });
 
   const facets = useMemo(
     () => [...(data?.facets?.district ?? [])].filter((f) => DISTRICTS[f.name]).sort((a, b) => b.count - a.count),
@@ -191,7 +190,7 @@ function DistrictPanel({
   const hub = { kind: "district" as const, id: districtSlug(name), page: 1 };
   const hasList = count >= HUB_MIN_CASES;
   const summary = useQuery({ ...hubSummaryQuery(hub), enabled: hasList, retry: false, staleTime: 5 * 60 * 1000 });
-  const facts = summary.data ? hubIntroFacts(hub, summary.data.newest, summary.data.oldest) : null;
+  const facts = summary.data;
   // Rank among districts with cases; ties share the better rank.
   const rank = count > 0 ? facets.filter((f) => f.count > count).length + 1 : null;
   const withCases = facets.filter((f) => f.count > 0).length;

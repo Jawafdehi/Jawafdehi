@@ -2,6 +2,7 @@ import { Archive, ExternalLink, FileText, Files, Globe, Landmark, Lock, Play, Sc
 import { useState, type ComponentType } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import { ClosedOriginalNote } from "@/components/ClosedOriginalNote";
 import type { PreviewDocument } from "@/components/DocumentPreviewDialog";
 import { LinkifiedText } from "@/components/LinkifiedText";
 import {
@@ -10,11 +11,12 @@ import {
   type EvidenceOrigin,
   type EvidenceRow,
 } from "@/lib/evidence-sources";
+import { missingText } from "@/lib/no-files";
 import { ORIGINAL_DOCUMENT_REL } from "@/lib/original-document";
 import { cn } from "@/lib/utils";
 import { youtubeEmbedUrl, youtubePosterUrl } from "@/lib/youtube-embed";
 import { materialTail } from "@/services/datalake-api";
-import { canPreviewDocument } from "@/utils/document-preview-url";
+import { canPreviewDocument, getDocumentLinkUrl, isMissingFile, isOurDocument, publisherUrl } from "@/utils/document-preview-url";
 
 interface DocumentSourceCardProps {
   row: EvidenceRow;
@@ -50,6 +52,12 @@ const previewTypeOf = (action: EvidenceAction): PreviewDocument["type"] | undefi
   if (action.kind === "text") return "markdown";
   return undefined;
 };
+
+/** Our redacted PDF opens by its record. */
+const materialOf = (row: DocumentSourceCardProps["row"], action: EvidenceAction) =>
+  action.kind === "pdf" && action.redacted && row.materialIri && isOurDocument(action.href)
+    ? materialTail(row.materialIri)
+    : undefined;
 
 function OriginChip({ origin }: Readonly<{ origin: EvidenceOrigin }>) {
   const { t, i18n } = useTranslation();
@@ -112,6 +120,10 @@ export function DocumentSourceCard({ row, showGroup = false, onPreview }: Readon
   const title = row.title || t("documentSource.fallbackTitle", { id: row.materialIri });
   const details = row.details.join(" · ");
   const video = row.video;
+  const sourceUrl = publisherUrl(
+    ...row.actions.filter((a) => a.kind === "source").map((a) => a.href),
+    ...row.actions.map((a) => a.href),
+  );
   const [playing, setPlaying] = useState(false);
 
   return (
@@ -123,7 +135,7 @@ export function DocumentSourceCard({ row, showGroup = false, onPreview }: Readon
           <ul>
             {row.actions.map((a) => (
               <li key={a.href}>
-                <a href={a.href} rel={ORIGINAL_DOCUMENT_REL}>{a.href}</a>
+                {isMissingFile(a.href) ? missingText("file") : <a href={a.href} rel={ORIGINAL_DOCUMENT_REL}>{a.href}</a>}
               </li>
             ))}
           </ul>
@@ -198,6 +210,9 @@ export function DocumentSourceCard({ row, showGroup = false, onPreview }: Readon
                   ) : null}
                 </div>
               ) : null}
+              {row.withheld === "closed" ? (
+                <ClosedOriginalNote className="mt-1 text-[13px] leading-5 text-muted-foreground" />
+              ) : null}
             </div>
           </div>
 
@@ -230,7 +245,7 @@ export function DocumentSourceCard({ row, showGroup = false, onPreview }: Readon
                   className={className}
                   title={hint}
                   aria-label={t("documentPreview.previewAria", { title: `${label}: ${title}` })}
-                  onClick={() => onPreview({ title, type: previewType, url: action.href })}
+                  onClick={() => onPreview({ title, type: previewType, url: action.href, material: materialOf(row, action), sourceUrl })}
                 >
                   <Icon className="h-4 w-4" aria-hidden="true" />
                   {label}
@@ -240,7 +255,7 @@ export function DocumentSourceCard({ row, showGroup = false, onPreview }: Readon
             return (
               <a
                 key={action.href}
-                href={action.href}
+                href={getDocumentLinkUrl(action.href, materialOf(row, action))}
                 target="_blank"
                 rel={ORIGINAL_DOCUMENT_REL}
                 className={className}
@@ -253,7 +268,7 @@ export function DocumentSourceCard({ row, showGroup = false, onPreview }: Readon
             );
           })}
 
-          {row.withheld !== "none" ? (
+          {row.withheld === "all" || row.withheld === "pdf" ? (
             <span className={PENDING_PILL} title={t("caseSources.pendingExplain")}>
               <Lock className="h-3.5 w-3.5" aria-hidden="true" />
               {row.withheld === "all" ? t("caseSources.pending") : t("caseSources.pdfPending")}

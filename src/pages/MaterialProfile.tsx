@@ -1,8 +1,8 @@
+import { useRecordQuery } from "@/hooks/useRecordQuery";
 import { PageBreadcrumb } from "@/components/ui/page-breadcrumb";
 import { useEffect, useState } from "react";
 import { useParams, useLocation, useSearchParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
   Download,
@@ -19,6 +19,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { humanizeEntityType } from "@/utils/entity-helpers";
 import {
   getMaterial,
+  getMaterialSignedIn,
   type Material,
   type MaterialBilingual,
 } from "@/services/datalake-api";
@@ -39,15 +40,20 @@ import {
   DocumentPreviewDialog,
   type PreviewDocument,
 } from "@/components/DocumentPreviewDialog";
+import { DocumentsLeftNote } from "@/components/DocumentsLeft";
 import { ShareButton } from "@/components/ShareButton";
 import { seriesBySource, seriesSearchPath } from "@/data/material-series";
 import {
   getMaterialSourceLinks,
+  isClosedFileLink,
+  isOriginalClosed,
   isWithheldPendingRedaction,
 } from "@/lib/material-links";
+import { ClosedOriginalNote } from "@/components/ClosedOriginalNote";
+import { RestrictedNotice } from "@/components/materials/RestrictedNotice";
 import { StaffOriginals } from "@/components/materials/StaffOriginals";
+import { restrictionOf } from "@/lib/material-access";
 import { staffOriginalsOf } from "@/lib/staff-originals";
-import { useIsLoggedIn } from "@/hooks/use-is-logged-in";
 import {
   materialBilingual as bilingual,
   materialCanonicalUrl,
@@ -63,6 +69,7 @@ import {
   MATERIAL_CARD_WIDTH,
 } from "@/lib/material-meta";
 import { ORIGINAL_DOCUMENT_REL } from "@/lib/original-document";
+import { getDocumentLinkUrl, isOurDocument, publisherUrl } from "@/utils/document-preview-url";
 import { LinkifiedText } from "@/components/LinkifiedText";
 import {
   CHARGE_SHEET_KEYS,
@@ -169,6 +176,8 @@ const HANDLED_KEYS = new Set([
   "jawafdehi:visibility",
   "jawafdehi:visibilityPolicy",
   "jawafdehi:indexable",
+  "jawafdehi:access",
+  "jawafdehi:accessReason",
   "jawafdehi:staffOnly",
   // Rendered by ChargeSheetDetails (labelled, lists, "and others") or internal
   // to it (courtId, caseType code, provenance), never as raw generic rows.
@@ -190,31 +199,37 @@ export default function MaterialProfile() {
   const { t, i18n } = useTranslation();
   const params = useParams();
   const tail = params["*"] || "";
-  const signedIn = useIsLoggedIn();
-  const queryClient = useQueryClient();
-  const { data, isLoading, isError, error } = useQuery({
-    // The server-rendered page arrives with the PUBLIC payload already cached
-    // under the plain key, so a signed-in reader asks again under their own.
-    queryKey: ["datalake-material", tail, ...(signedIn ? ["signed-in"] : [])],
-    queryFn: () =>
-      getMaterial(tail).catch((err) => {
-        // A failed signed-in request must not take down the public page.
-        const publicCopy = signedIn && queryClient.getQueryData<Material>(["datalake-material", tail]);
-        if (publicCopy) return publicCopy;
-        throw err;
-      }),
-    // Keep the public view up while that second request runs, for this document only.
-    placeholderData: (previous, query) => (query?.queryKey[1] === tail ? previous : undefined),
+  // The answer everyone gets: what the shared page was rendered from.
+  const { data: shared, isLoading: sharedLoading, isError: sharedError, error } = useRecordQuery({
+    queryKey: ["datalake-material", tail],
+    queryFn: () => getMaterial(tail),
     enabled: tail.length > 0,
     retry: false,
     staleTime: 5 * 60 * 1000,
   });
 
+  // Then the reader's own version: for staff always, for others when the document is
+  // closed or shortened. Under a key of its own, so that it never mixes with the
+  // shared one. If it fails, the shared one stays.
+  const restricted = restrictionOf(shared) !== null;
+  const { data: own, isLoading: ownLoading } = useRecordQuery({
+    queryKey: ["datalake-material-signed-in", tail, restricted],
+    queryFn: () => getMaterialSignedIn(tail, restricted),
+    enabled: tail.length > 0 && !sharedLoading,
+    retry: false,
+    staleTime: 5 * 60 * 1000,
+  });
+  const data = own ?? shared;
+  // Staff may open a record that is not public at all.
+  const isLoading = sharedLoading || (sharedError && ownLoading);
+  const isError = sharedError && !own;
+  const restriction = restrictionOf(data);
+
   // What is inside the document, if we have read it. This rides on the material
   // payload itself, so deciding whether to offer the tab costs no request —
   // and the key is ABSENT rather than zeroed for the ~346k materials we have
   // not parsed, which is why presence is the test.
-  const contentSummary = data?.["jawafdehi:content"];
+  const contentSummary = restriction ? undefined : data?.["jawafdehi:content"];
 
   // `?table=<key>` addresses one table directly — the `page` candidate in
   // ContentLayoutLab. Harmless in production: nothing links to it there,
@@ -252,11 +267,16 @@ export default function MaterialProfile() {
   const typeLabel = materialTypeLabel(data);
   const description = data ? bilingual(data.description) : { en: "", ne: "" };
   const descText = description.en || description.ne;
-  const fullText = data
+  const fullText = data && restriction?.access !== "closed"
     ? bilingual(data.text as MaterialBilingual | string | undefined)
     : { en: "", ne: "" };
   const fullTextStr = fullText.en || fullText.ne;
-  const links = getMaterialSourceLinks(data);
+  // Restricted: only links to someone else's site, even if the answer names a file of
+  // ours. The API leaves the publisher's link out where it must not be shown.
+  const mayLink = (href: string) => !restriction || publisherUrl(href) !== undefined;
+  const links = getMaterialSourceLinks(data).filter((link) => mayLink(link.href));
+  const originalUrl =
+    data?.url && mayLink(data.url) && !isClosedFileLink(data, data.url) ? data.url : undefined;
   const withheldPendingRedaction = isWithheldPendingRedaction(data);
   // Present only for staff holding the unredacted permission (the API adds it).
   const staffOriginals = staffOriginalsOf(data);
@@ -292,27 +312,21 @@ export default function MaterialProfile() {
     i18n.language,
   );
 
-  // Staff see a private document in full here, but its title stays out of the
-  // head and the share sheet: browser history, synced tabs and link previews
-  // all copy those. The API sets the flag, for permitted staff only.
-  const staffOnly = data?.["jawafdehi:staffOnly"] === true;
-  const headData: Material | undefined =
-    data && staffOnly
-      ? { "@id": data["@id"], "@type": data["@type"], name: { en: "Private document", ne: "गोप्य कागजात" } }
-      : data;
-  const headName = materialDisplayName(headData, tail);
-
   // The head, built by the same module the edge uses — see @/lib/material-meta.
-  const metaDescription = materialMetaDescription(headData, headName, typeLabel);
-  const robots = materialRobots(data);
+  // Always from the shared answer: browser history, link previews and the share
+  // sheet copy it, and a signed-in reader may see a title others may not.
+  const headName = materialDisplayName(shared, tail);
+  const shareText = shared ? bilingual(shared.description) : { en: "", ne: "" };
+  const metaDescription = materialMetaDescription(shared, headName, materialTypeLabel(shared));
+  const robots = materialRobots(shared);
   // schema.org JSON-LD for crawlers (parity with the retired R2 HTML landing page).
   //
   // materialDescriptionText, not the raw `descText` the body renders: the worker
   // passes the stripped form, and passing a different one here would make the
   // structured data differ edge vs hydrated — the exact drift this shared module
   // exists to prevent.
-  const jsonLd = headData
-    ? materialJsonLd(headData, headName, materialDescriptionText(headData))
+  const jsonLd = shared
+    ? materialJsonLd(shared, headName, materialDescriptionText(shared))
     : null;
 
   const summaryPanel = data ? (
@@ -355,7 +369,7 @@ export default function MaterialProfile() {
               <dd className="min-w-0 break-words text-base text-primary">
                 {isHttpUrl(row.value) ? (
                   <a
-                    href={row.value}
+                    href={getDocumentLinkUrl(row.value)}
                     target="_blank"
                     rel={ORIGINAL_DOCUMENT_REL}
                     title={decodedUrl(row.value)}
@@ -463,7 +477,8 @@ export default function MaterialProfile() {
         ) : data ? (
           <article>
             <header className="mt-8 md:mt-10">
-              {staffOnly ? (
+              {/* The API sets the flag, for permitted staff only. */}
+              {data["jawafdehi:staffOnly"] === true ? (
                 <p
                   data-testid="staff-only-note"
                   className="mb-5 inline-flex items-start gap-2 rounded-2xl bg-muted px-4 py-2.5 text-[15px] leading-6 text-primary"
@@ -481,6 +496,7 @@ export default function MaterialProfile() {
               {name.ne && name.ne !== displayName ? (
                 <p className="mt-3 text-xl text-muted-foreground">{name.ne}</p>
               ) : null}
+              {restriction ? <RestrictedNotice restriction={restriction} signedIn={Boolean(own)} /> : null}
             </header>
 
             {/* One focused table takes the whole width: these are 14-column
@@ -609,6 +625,8 @@ export default function MaterialProfile() {
                               title: displayName,
                               type: link.previewType!,
                               url: link.href,
+                              material: link.material,
+                              sourceUrl: publisherUrl(data.url, ...links.map((l) => l.href)),
                             })
                           }
                         >
@@ -625,7 +643,7 @@ export default function MaterialProfile() {
                         variant="ghost"
                         className={ASIDE_ACTION}
                       >
-                        <a href={link.href} target="_blank" rel={ORIGINAL_DOCUMENT_REL}>
+                        <a href={getDocumentLinkUrl(link.href)} target="_blank" rel={ORIGINAL_DOCUMENT_REL}>
                           <ExternalLink
                             className="h-4 w-4 shrink-0"
                             aria-hidden="true"
@@ -641,7 +659,7 @@ export default function MaterialProfile() {
                           className={ASIDE_ACTION}
                         >
                           <a
-                            href={link.href}
+                            href={getDocumentLinkUrl(link.href)}
                             target="_blank"
                             rel={ORIGINAL_DOCUMENT_REL}
                           >
@@ -654,14 +672,14 @@ export default function MaterialProfile() {
                         </Button>
                       ),
                     )}
-                    {data.url ? (
+                    {originalUrl ? (
                       <Button
                         asChild
                         variant="ghost"
                         className={ASIDE_ACTION}
                       >
                         <a
-                          href={data.url}
+                          href={getDocumentLinkUrl(originalUrl)}
                           target="_blank"
                           rel={ORIGINAL_DOCUMENT_REL}
                         >
@@ -694,7 +712,12 @@ export default function MaterialProfile() {
                     ) : null}
                   </div>
 
-                  {withheldPendingRedaction ? (
+                  {links.some((link) => link.material) ? <DocumentsLeftNote /> : null}
+
+                  {/* First: the redaction note below would promise the file. */}
+                  {isOriginalClosed(data) ? (
+                    <ClosedOriginalNote className="mt-4 text-sm leading-6 text-muted-foreground" />
+                  ) : withheldPendingRedaction ? (
                     <p
                       className="mt-4 text-sm leading-6 text-muted-foreground"
                       data-testid="withheld-pending-redaction"
@@ -705,7 +728,7 @@ export default function MaterialProfile() {
                         व्यक्तिगत विवरण नहटाइन्जेल मूल फाइल सार्वजनिक गरिएको छैन।
                       </span>
                     </p>
-                  ) : links.length === 0 && !data.url ? (
+                  ) : links.length === 0 && !data.url && !restriction ? (
                     <p className="mt-4 text-sm leading-6 text-muted-foreground">
                       No downloadable files are attached to this record.
                     </p>
@@ -734,7 +757,7 @@ export default function MaterialProfile() {
                     <ShareButton
                       url={data["@id"]}
                       title={headName}
-                      description={staffOnly ? "" : descText}
+                      description={shareText.en || shareText.ne}
                       variant="ghost"
                       size="default"
                       showLabel

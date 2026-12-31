@@ -96,10 +96,10 @@ const makeCase = (slug: string | null): CaseDetailType => ({
   missing_details: null,
 });
 
-const renderAt = (routeSlug: string) => {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+const renderAt = (
+  routeSlug: string,
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) => {
   return render(
     <HelmetProvider>
       <QueryClientProvider client={queryClient}>
@@ -412,5 +412,62 @@ describe("CaseDetail withdrawn case (API 410)", () => {
 
     expect(await findByText("caseDetail.failedToLoad", {}, { timeout: 4000 })).toBeTruthy();
     expect(queryByText("This case has been withdrawn")).toBeNull();
+  });
+});
+
+// The printed page once listed petitioners under "Accused" when nobody was.
+describe("CaseDetail printed party list", () => {
+  it.each([
+    ["accused", "caseDetail.relationTypes.accused:"],
+    ["petitioner", "caseDetail.partiesInvolved:"],
+  ])("labels a case whose only party is %s", async (type, label) => {
+    getCaseById.mockResolvedValue({
+      ...makeCase("print-case"),
+      entities: [{ nes_id: null, display_name: "Sita Sharma", type, outcome: null, notes: "" }],
+    });
+
+    const { findByText } = renderAt("print-case");
+
+    const row = (await findByText("Sita Sharma")).closest("div.items-start");
+    expect(row?.firstElementChild?.textContent).toBe(label);
+  });
+});
+
+// The server embeds the case in the page. When that copy is older than the
+// stale time, the page asks the API again while the reader is already reading.
+describe("CaseDetail failed refresh of a case already on screen", () => {
+  const apiError = (status: number) =>
+    Object.assign(new Error(`API Error: ${status}`), {
+      statusCode: status,
+      originalError: { response: { status, headers: { "content-type": "application/json" } } },
+    });
+  const renderStale = () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(["case", "seeded"], { ...makeCase("seeded"), description: "Text" }, { updatedAt: 1 });
+    return { queryClient, ...renderAt("seeded", queryClient) };
+  };
+  const status = (queryClient: QueryClient) => queryClient.getQueryState(["case", "seeded"])?.status;
+
+  it.each([429, 503])("keeps the case after a %i", async (code) => {
+    getCaseById.mockRejectedValue(apiError(code));
+    const { queryClient, queryByTestId, queryByText } = renderStale();
+
+    await waitFor(() => expect(status(queryClient)).toBe("error"), { timeout: 4000 });
+    expect(queryByTestId("section-overview")).not.toBeNull();
+    expect(queryByText("caseDetail.failedToLoad")).toBeNull();
+  });
+
+  it("removes a withdrawn case, and a later 429 does not bring it back", async () => {
+    getCaseById.mockRejectedValue(apiError(410));
+    const { queryClient, findByText, queryByTestId } = renderStale();
+
+    expect(await findByText("This case has been withdrawn")).toBeTruthy();
+    expect(queryByTestId("section-overview")).toBeNull();
+    await waitFor(() => expect(document.title).toBe("Jawafdehi"));
+
+    getCaseById.mockRejectedValue(apiError(429));
+    await queryClient.refetchQueries({ queryKey: ["case", "seeded"] });
+    expect(await findByText("caseDetail.failedToLoad")).toBeTruthy();
+    expect(queryByTestId("section-overview")).toBeNull();
   });
 });

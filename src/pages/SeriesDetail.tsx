@@ -1,3 +1,4 @@
+import { Helmet } from "react-helmet-async";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -73,6 +74,8 @@ const SeriesDetailPage = () => {
   if (isError || !series) {
     return (
       <div className="layout-container flex-1">
+        {/* Unmounting the record's own head leaves its title in the tab. */}
+        <Helmet><title>Jawafdehi</title></Helmet>
         <EmptyState
           actions={
             <Link

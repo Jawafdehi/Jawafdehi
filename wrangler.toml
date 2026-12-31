@@ -3,6 +3,11 @@ main = "worker.ts"
 compatibility_date = "2025-12-25"
 # The Worker now carries the SSR bundle (React, the app); minified it is ~1.6 MB gzip.
 minify = true
+# The site is served on its own domains only, not on workers.dev. Preview
+# addresses are off for now (temporary). Both are explicit so that a deploy
+# keeps them this way.
+workers_dev = false
+preview_urls = false
 
 [assets]
 directory = "./dist"
@@ -62,6 +67,70 @@ EDGE_SSR = "on"
 # Sized for a cold page on a busy API (see DEFAULT_EDGE_API_TIMEOUT_MS in worker.ts).
 EDGE_SSR_API_TIMEOUT_MS = "7000"
 EDGE_SSR_DEADLINE_MS = "12000"
+# Original files through /document-preview: only "open" sends them. Any other
+# value, or none, answers "Documents are closed for the moment".
+DOCUMENTS = "closed"
+# "on" keeps a reader's sign-in for the API in an encrypted cookie, so that a document
+# closed or shortened for visitors can be read by the signed-in reader
+# (worker/reader-api.ts). The privacy page must describe it first.
+READER_SIGN_IN = "off"
+# Record pages and original files a visitor may open (worker/visitor-limits.ts).
+# This is the only place with the numbers. Pages are a minute/hour/day.
+# VISITOR_LIMITS = "off" stops counting and limiting pages. Original files are
+# then closed, because nobody would count them.
+VISITOR_LIMITS = "on"
+# No cookie yet (first visit, or a program that never keeps one), per address.
+# Then the check.
+VISITOR_LIMIT_NO_COOKIE = "5/10/30"
+# Per browser before the check, then the check.
+VISITOR_LIMIT_NEW = "20/100/500"
+# All browsers before the check on one address together, then the check.
+VISITOR_LIMIT_NEW_ADDRESS = "60/300/1000"
+# Per address, for browsers the check cannot load in ("Continue without the check").
+VISITOR_LIMIT_WITHOUT_CHECK = "5/20/60"
+# Per browser after the check, and all such browsers on one address together.
+VISITOR_LIMIT_CHECKED = "40/100/500"
+VISITOR_LIMIT_CHECKED_ADDRESS = "200/1000/3000"
+# Per account.
+VISITOR_LIMIT_SIGNED_IN = "60/100/500"
+# Different original files a day (Nepali calendar day): per browser, text files
+# included; per account, PDFs only. Material pages count as pages.
+VISITOR_DOCUMENTS = "5"
+VISITOR_DOCUMENTS_SIGNED_IN = "20"
+# Everyone on one address who is not signed in, together. Then sign-in. "0" = off.
+VISITOR_DOCUMENTS_ADDRESS = "100"
+# Page types that ask for the check (or sign-in) from the first page: any of
+# case, entity, material, courtcase, series, document. "" = only at the limit.
+# "document" is original files; a test requires it here.
+VISITOR_CHECK_FIRST = "courtcase,entity,material,series,document"
+# Network numbers (ASN) that get the check before the first page of EVERY type,
+# cases included, separated by commas. For data centres, never for a phone network.
+VISITOR_CHECK_NETWORKS = "45102"
+# Lower caps an hour for single page types, inside the limits above.
+VISITOR_HOURLY_CAPS = "courtcase=50"
+# "on" counts records instead of page views, each kind by itself: a record counts once
+# a day, and records named in a published case do not count. Of the limits above, the
+# hour and day of a browser or account and VISITOR_HOURLY_CAPS then no longer apply; the
+# minute, the address limits and the check do. Before "on": deploy the counter Worker,
+# and the API must serve /api/internal/published-records/ (until it does, the limits
+# above stay).
+VISITOR_KIND_LIMITS = "off"
+# An hour/a day (Nepali calendar day), 0 = no limit an hour. A series counts as a case;
+# "entity" is people and organisations.
+VISITOR_KINDS = "case=100/500,material=0/5,courtcase=5/25,entity=100/500"
+VISITOR_KINDS_SIGNED_IN = "case=100/500,material=100/500,courtcase=50/250,entity=100/500"
+VISITOR_KINDS_STAFF = "case=1000/3000,material=1000/3000,courtcase=1000/3000,entity=1000/3000"
+VISITOR_KINDS_ADMIN = "case=5000/30000,material=5000/30000,courtcase=5000/30000,entity=5000/30000"
+# "on" shows AI crawlers published cases only (worker/ai-crawlers.ts). Change
+# public/robots.txt with it.
+VISITOR_AI_CRAWLERS = "off"
+# Browsers on one address that may get a pass for the API in a day (READER_PASS_SECRET):
+# after the check, and without it.
+VISITOR_READER_PASSES = "100"
+VISITOR_READER_PASSES_UNCHECKED = "20"
+# Cloudflare Turnstile's public site key. Empty = no human check, a plain
+# 429 at the limit, and original files stay closed.
+TURNSTILE_SITE_KEY = "0x4AAAAAAHGJrZpVLQLR38lc"
 # Secrets, set with `wrangler secret put` (never committed):
 #   EDGE_API_CLIENT_ID, EDGE_API_CLIENT_SECRET  sa-prerender client credentials
 #                                               (optional; anonymous without)
@@ -70,6 +139,21 @@ EDGE_SSR_DEADLINE_MS = "12000"
 #   CACHE_PURGE_SECRET                          HMAC key shared with the API's
 #                                               edge-purge consumer (unset = the
 #                                               /_cache/purge route answers 503)
+#   TURNSTILE_SECRET_KEY                        Turnstile's secret key; also signs the
+#                                               visitor pass (unset = no check and no
+#                                               signed-in level, only waiting)
+#   READER_PASS_SECRET                          the same value as in the API; signs the
+#                                               passes that let it count browsers (unset
+#                                               = no passes). Order: the API accepts
+#                                               them, this secret, then a build with
+#                                               VITE_READER_PASS=on
+
+# Lives in its own Worker, which must be deployed first: see
+# wrangler.visitor-counter.toml.
+[[durable_objects.bindings]]
+name = "VISITOR_COUNTER"
+class_name = "VisitorCounter"
+script_name = "jawafdehi-visitor-counter"
 
 # The SSR bundle's dependencies (React, axios, …) read process.env.NODE_ENV,
 # and the Worker runs without nodejs_compat.

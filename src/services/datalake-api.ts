@@ -15,6 +15,8 @@
  */
 
 import { http, extractErrorMessage } from './http';
+import { DEV_AUTH_ENABLED } from './dev-auth-constants';
+import { getAccessToken } from './oidc-session';
 import { JDSApiError } from './jds-api';
 import { parseCourtCaseRef as parseRefParts } from '@/utils/courtCaseRef';
 import type { CourtCase, CourtCaseHearing, CourtCaseEntity } from '@/types/jds';
@@ -106,14 +108,50 @@ export function cursorFromNextUrl(next: string | null): string | null {
 /**
  * Retrieve a material's JSON-LD by its IRI path component (`<source>/<ident>`).
  * Accepts either the bare tail or a full material IRI.
+ *
+ * Always the version everybody gets, for staff too: the page's title and share text
+ * come from it. A person's own version is getMaterialSignedIn.
  */
-export async function getMaterial(iriOrTail: string): Promise<Material> {
+export async function getMaterial(iriOrTail: string, signedOut = true): Promise<Material> {
   const tail = encodeTail(materialTail(iriOrTail));
   const endpoint = `/api/materials/${tail}`;
   try {
-    const response = await http.get<Material>(endpoint);
+    const response = await http.get<Material>(endpoint, { signedOut });
     return response.data;
   } catch (error) {
+    handleDataLakeError(error, endpoint);
+  }
+}
+
+/** Documents read through the Worker with the reader's own sign-in (worker/reader-api.ts). */
+const readWithSignIn = new Set<string>();
+const READER_API = '/reader-api/materials/';
+const readerEndpoint = (tail: string) => `${window.location.origin}${READER_API}${tail}`;
+
+/**
+ * The same document as the signed-in reader gets it, or null when nobody is signed in.
+ * Unless it is `restricted`, only staff are asked for: other readers would get the same.
+ *
+ * Staff have a token in the browser, which `http` sends. Readers do not: theirs is
+ * in a cookie only the Worker can open, so the Worker asks for them.
+ */
+export async function getMaterialSignedIn(iriOrTail: string, restricted: boolean): Promise<Material | null> {
+  // Local development has a session cookie instead of a token, and no Worker.
+  if (DEV_AUTH_ENABLED || (await getAccessToken())) return getMaterial(iriOrTail, false);
+  if (!restricted) return null;
+  const tail = encodeTail(materialTail(iriOrTail));
+  const endpoint = readerEndpoint(tail);
+  try {
+    const { data } = await http.get<Material>(endpoint);
+    // Where no Worker runs (local development), the site's own page comes back.
+    if (!data || typeof data !== 'object') return null;
+    readWithSignIn.add(tail);
+    return data;
+  } catch (error) {
+    if ((error as { response?: { status?: number } })?.response?.status === 401) {
+      readWithSignIn.clear();
+      return null;
+    }
     handleDataLakeError(error, endpoint);
   }
 }
@@ -296,7 +334,8 @@ function queryParam(query?: string): Record<string, string> {
 export const MAX_CONTENT_QUERY = 200;
 
 function contentEndpoint(iriOrTail: string): string {
-  return `/api/materials/${encodeTail(materialTail(iriOrTail))}/content`;
+  const tail = encodeTail(materialTail(iriOrTail));
+  return `${readWithSignIn.has(tail) ? readerEndpoint(tail) : `/api/materials/${tail}`}/content`;
 }
 
 /**
@@ -314,12 +353,18 @@ async function getContent<T>(
   endpoint: string,
   params: Record<string, string | number>,
   { absentIsNull = false }: { absentIsNull?: boolean } = {},
-) {
+): Promise<T | null> {
   try {
     const response = await http.get<T>(endpoint, { params });
     return response.data;
   } catch (error) {
     const status = (error as { response?: { status?: number } })?.response?.status;
+    const own = endpoint.indexOf(READER_API);
+    if (status === 401 && own >= 0) {
+      // The sign-in ran out: go on with what everybody may read.
+      readWithSignIn.clear();
+      return getContent<T>(endpoint.slice(own).replace(READER_API, '/api/materials/'), params, { absentIsNull });
+    }
     if (absentIsNull && status === 404) {
       return null;
     }

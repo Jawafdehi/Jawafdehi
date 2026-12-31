@@ -16,7 +16,8 @@ import type {
   StreamImageValue,
 } from "@/types/cms";
 import { casePath } from "@/lib/case-links";
-import { canPreviewDocument } from "@/utils/document-preview-url";
+import { availablePhoto, missingText, withoutMissingFiles } from "@/lib/no-files";
+import { canPreviewDocument, getDocumentLinkUrl } from "@/utils/document-preview-url";
 
 // CMS rich-text/oEmbed HTML is authored by staff, but we sanitize as
 // defense-in-depth before injecting it. isomorphic-dompurify works under SSR.
@@ -32,6 +33,16 @@ const headingId = (text: string) =>
 // renderer + PDF engine), so it is fetched on the first preview rather than
 // shipped with every article body.
 const DocumentPreviewDialog = lazy(lazyChunk(() => import("@/components/DocumentPreviewDialog"), (m) => m.DocumentPreviewDialog));
+
+// Our own publications that the site serves itself, by their exact CMS address:
+// a file replaced in the CMS gets a new address and is no longer mapped.
+const CMS_DOCUMENTS = "https://api.jawafdehi.org/documents";
+const SITE_COPIES: Record<string, string> = {
+  [`${CMS_DOCUMENTS}/36/cf90693fab42ba35951254aff2280a6395920590ea2fc140fbc62e3478359842.pdf`]:
+    "/documents/jawafdehi-legal-researcher-flyer.pdf",
+  [`${CMS_DOCUMENTS}/70/d56ac47825d7b32ccac727998a6b68cc343e4ab14ade34e5e0437a72974b9033.pdf`]:
+    "/documents/jawafdehi-supreme-court-fire-docket.pdf",
+};
 
 const DOCUMENT_CARD_CLASS =
   "not-prose my-4 flex w-full items-start gap-3 rounded-lg border border-border/70 bg-background p-3 text-left no-underline transition-colors hover:border-primary/20 hover:bg-primary-surface/[0.03]";
@@ -78,14 +89,15 @@ const DocumentCardBody = ({
   </>
 );
 
-const DocumentBlock = ({ value }: { value: StreamDocumentValue }) => {
+const DocumentBlock = ({ value: cmsValue }: { value: StreamDocumentValue }) => {
   const { t } = useTranslation();
   const [previewing, setPreviewing] = useState(false);
 
-  if (!value) {
+  if (!cmsValue) {
     return null;
   }
 
+  const value = { ...cmsValue, url: SITE_COPIES[cmsValue.url] ?? cmsValue.url };
   const title = value.title || value.filename;
   const previewType = previewTypeOf(value);
 
@@ -93,7 +105,7 @@ const DocumentBlock = ({ value }: { value: StreamDocumentValue }) => {
   if (!previewType) {
     return (
       <a
-        href={value.url}
+        href={getDocumentLinkUrl(value.url)}
         target="_blank"
         rel="noopener noreferrer"
         className={DOCUMENT_CARD_CLASS}
@@ -164,12 +176,16 @@ const ImageBlock = ({ value }: { value: StreamImageValue }) => {
   }
   return (
     <figure>
-      <img
-        src={value.image.url}
-        alt={value.image.alt || value.caption || ""}
-        loading="lazy"
-        className="rounded-lg"
-      />
+      {availablePhoto(value.image.url) ? (
+        <img
+          src={value.image.url}
+          alt={value.image.alt || value.caption || ""}
+          loading="lazy"
+          className="rounded-lg"
+        />
+      ) : (
+        <p>{missingText("photo")}</p>
+      )}
       {value.caption ? <figcaption>{value.caption}</figcaption> : null}
     </figure>
   );
@@ -215,7 +231,9 @@ export const StreamField = ({ blocks }: { blocks: StreamBlock[] }) => {
             return (
               <div
                 key={block.id}
-                dangerouslySetInnerHTML={{ __html: sanitize(String(block.value)) }}
+                // A long bare link would make the page wider than a phone.
+                className="[overflow-wrap:anywhere]"
+                dangerouslySetInnerHTML={{ __html: sanitize(withoutMissingFiles(String(block.value))) }}
               />
             );
           case "quote":

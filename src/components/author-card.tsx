@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { User } from "@/components/icons";
 import type { CaseAuthorCredit } from "@/types/jds";
+import { availablePhoto } from "@/lib/no-files";
 import { cn } from "@/lib/utils";
 
 interface AuthorCardProps {
@@ -30,7 +31,7 @@ function authorName(author: CaseAuthorCredit, language: string): string {
 export function AuthorCard({ author, className }: Readonly<AuthorCardProps>) {
   const { i18n } = useTranslation();
   const name = authorName(author, i18n.language);
-  const photo = author.photo_url?.trim();
+  const photo = availablePhoto(author.photo_url?.trim());
   const title = author.title?.trim();
   const linkable = author.has_public_page && Boolean(author.slug);
 

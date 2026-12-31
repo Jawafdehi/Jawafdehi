@@ -57,6 +57,7 @@ describe('renderEdgePage', () => {
       kind: 'ok',
       html: expect.stringContaining('<div id="root"><main>page</main></div>'),
       tails: ['person/x'],
+      partial: true, // no case list in this render: kept an hour, not a day
     });
     expect(render).toHaveBeenCalledWith('/entity/person/x', undefined, { edge: true });
     expect(bundle.setApiTimeout).toHaveBeenCalledWith(4000);

@@ -18,7 +18,9 @@ interface AuthContextValue {
   // the page the user actually asked for (the login page captures it from the
   // router `from` state) — omitting it falls back to the current pathname,
   // which is the login page itself and would be discarded by the callback.
-  login: (returnTo?: string) => void;
+  // `account` is the one just used at /sign-in; the callback checks it got the same.
+  // `choose` always shows the accounts.
+  login: (returnTo?: string, account?: string, choose?: boolean) => void;
   logout: () => void;
   isAdmin: boolean;
   // True when the user holds admin OR moderator — the UI gate for privileged
@@ -81,10 +83,17 @@ export function CaseworkAuthProvider({ children }: { children: React.ReactNode }
   );
 
   const user = devUser ?? oidcUser;
+  const [signingOut, setSigningOut] = useState(false);
 
-  const login = (returnTo?: string) => {
+  const login = (returnTo?: string, account?: string, choose?: boolean) => {
     auth.signinRedirect({
-      state: returnTo ?? window.location.pathname + window.location.search,
+      state: {
+        next: returnTo ?? window.location.pathname + window.location.search,
+        account,
+      },
+      // Replace, so that Back does not land on a page that sends them on again.
+      redirectMethod: "replace",
+      ...(choose && { prompt: "select_account" }),
     });
   };
 
@@ -102,14 +111,21 @@ export function CaseworkAuthProvider({ children }: { children: React.ReactNode }
       });
       return;
     }
-    getUserManager().signoutRedirect();
+    // The stored user goes first and the redirect follows. Until then the admin
+    // must not read "no user" as "ask to sign in", or it signs them back in.
+    setSigningOut(true);
+    // The reader pass too (shared computers). Never waited for: it must not hold up signing out.
+    void fetch("/sign-out", { method: "POST", keepalive: true }).catch(() => undefined);
+    getUserManager()
+      .signoutRedirect({ redirectMethod: "replace" })
+      .catch(() => window.location.replace("/admin/login"));
   };
 
   return (
     <CaseworkAuthContext.Provider
       value={{
         user,
-        loading: auth.isLoading,
+        loading: auth.isLoading || signingOut,
         error: auth.error?.message ?? null,
         login,
         logout,

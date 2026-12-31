@@ -29,12 +29,23 @@ export const API_BASE_URL: string = (() => {
   return "";
 })();
 
+declare module "axios" {
+  interface AxiosRequestConfig {
+    /** Send no sign-in: the answer is the one everybody gets. */
+    signedOut?: boolean;
+  }
+}
+
 const UNSAFE_METHODS = new Set(["post", "put", "patch", "delete"]);
 
 // Default request timeout (ms). Bounds every call — most importantly the SSR
 // prefetches in entry-server.tsx, where a stalled backend would otherwise block
 // server rendering indefinitely. Per-call `timeout` overrides still win.
 const DEFAULT_TIMEOUT_MS = 30_000;
+
+// Off unless the build says "on". The API and the site Worker must know the pass first:
+// see READER_PASS_SECRET in wrangler.toml.
+const READER_PASS_ON = import.meta.env.VITE_READER_PASS === "on";
 
 /** The shared axios instance. Import this (or the `http` alias) everywhere. */
 export const http: AxiosInstance = axios.create({
@@ -48,10 +59,10 @@ http.interceptors.request.use(async (config) => {
   if (edgeSecret) {
     config.headers["X-Jawafdehi-Edge-Secret"] = edgeSecret;
   }
-  const token = await getAccessToken();
+  const token = config.signedOut ? null : await getAccessToken();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
-  } else if (DEV_AUTH_ENABLED && typeof window !== "undefined") {
+  } else if (!config.signedOut && DEV_AUTH_ENABLED && typeof window !== "undefined") {
     // DEV_AUTH session: no bearer — ride the session cookie + CSRF on writes.
     config.withCredentials = true;
     const method = (config.method || "get").toLowerCase();
@@ -60,8 +71,21 @@ http.interceptors.request.use(async (config) => {
       config.headers["X-CSRFToken"] = csrf;
     }
   }
+  if (READER_PASS_ON && typeof window !== "undefined" && !token) {
+    const pass = await import("./reader-pass").then((m) => m.readerPass()).catch(() => null);
+    if (pass) config.headers["X-Reader-Pass"] = pass;
+  }
   return config;
 });
+
+if (READER_PASS_ON) {
+  http.interceptors.response.use(undefined, async (error) => {
+    if (typeof window !== "undefined" && !error?.config?.headers?.Authorization) {
+      await import("./reader-pass").then((m) => m.checkIfNeeded(error?.response?.status)).catch(() => {});
+    }
+    throw error;
+  });
+}
 
 /**
  * Best-effort human message from an axios/error value. Handles a plain-string
