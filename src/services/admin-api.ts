@@ -381,6 +381,16 @@ export async function listMaterials<T = Record<string, unknown>>(
   return data;
 }
 
+// Staff only (403 otherwise): materials whose REAL title holds every word. All
+// matches come at once, at most 100. The words go in the body, never in an
+// address: addresses are logged, and the words may name a protected person.
+export async function searchMaterialTitles<T = Record<string, unknown>>(
+  title: string,
+): Promise<Paginated<T>> {
+  const { data } = await client.post<{ results: T[] }>("/api/materials/title-search/", { title });
+  return { count: data.results.length, next: null, previous: null, results: data.results };
+}
+
 // Resolve a material's JSON-LD by its full @id IRI (public read).
 export async function getMaterialByIri<T = Record<string, unknown>>(
   iri: string,

@@ -8,6 +8,7 @@ import {
   Download,
   ExternalLink,
   FileText,
+  Lock,
 } from "@/components/icons";
 
 import { EmptyState } from "@/components/ui/empty-state";
@@ -177,6 +178,7 @@ const HANDLED_KEYS = new Set([
   "jawafdehi:indexable",
   "jawafdehi:access",
   "jawafdehi:accessReason",
+  "jawafdehi:staffOnly",
   // Rendered by ChargeSheetDetails (labelled, lists, "and others") or internal
   // to it (courtId, caseType code, provenance), never as raw generic rows.
   ...CHARGE_SHEET_KEYS,
@@ -475,6 +477,18 @@ export default function MaterialProfile() {
         ) : data ? (
           <article>
             <header className="mt-8 md:mt-10">
+              {/* The API sets the flag, for permitted staff only. */}
+              {data["jawafdehi:staffOnly"] === true ? (
+                <p
+                  data-testid="staff-only-note"
+                  className="mb-5 inline-flex items-start gap-2 rounded-2xl bg-muted px-4 py-2.5 text-[15px] leading-6 text-primary"
+                >
+                  <Lock className="mt-1 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+                  {i18n.language?.startsWith("ne")
+                    ? "कर्मचारीका लागि मात्र: यो पूर्ण संस्करण सार्वजनिक छैन"
+                    : "Staff only: the public cannot see this full version"}
+                </p>
+              ) : null}
               {/* No type pill here: the Summary's "Type" row already says it. */}
               <h1 className="font-home-display max-w-4xl text-balance break-words text-4xl text-primary sm:text-5xl lg:text-[3.5rem] [:root[lang=en]_&]:leading-[1.06]">
                 {displayName}
