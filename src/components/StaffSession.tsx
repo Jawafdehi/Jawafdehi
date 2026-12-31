@@ -7,8 +7,8 @@ import { hasStoredOidcSession } from "@/services/oidc-session";
 
 // Here, not in the locale files: those load on every page and are at the budget.
 const COPY = {
-  en: { signIn: "Staff sign in", signOut: "Sign out", failed: "Sign-in didn't work. Please try again.", outFailed: "Sign-out didn't finish, so you may still be signed in. Please try again." },
-  ne: { signIn: "कर्मचारी साइन इन", signOut: "साइन आउट", failed: "साइन इन हुन सकेन। फेरि प्रयास गर्नुहोस्।", outFailed: "साइन आउट पूरा भएन, तपाईं अझै साइन इन हुन सक्नुहुन्छ। फेरि प्रयास गर्नुहोस्।" },
+  en: { signIn: "Staff sign in", signOut: "Sign out", outFailed: "Sign-out didn't finish, so you may still be signed in. Please try again." },
+  ne: { signIn: "कर्मचारी साइन इन", signOut: "साइन आउट", outFailed: "साइन आउट पूरा भएन, तपाईं अझै साइन इन हुन सक्नुहुन्छ। फेरि प्रयास गर्नुहोस्।" },
 };
 
 const CLASS =
@@ -17,9 +17,9 @@ const CLASS =
 /**
  * The footer's staff sign-in link, or the signed-in account and "Sign out".
  *
- * Uses the admin panel's own client and callback, which already returns to the
- * path in `state`. The OIDC library loads only on a click or when a session is
- * stored. It decides nothing about access: the API does.
+ * Signing in is the site's one /sign-in page, which comes back here. The OIDC
+ * library loads only when a session is stored. It decides nothing about access:
+ * the API does.
  */
 export function StaffSession() {
   const { i18n } = useTranslation();
@@ -47,27 +47,28 @@ export function StaffSession() {
     };
   }, [location.pathname]);
 
-  async function go(action: "in" | "out") {
+  async function signOut() {
+    // The reader pass too, as in CaseworkAuthContext. Never waited for.
+    void fetch("/sign-out", { method: "POST", keepalive: true }).catch(() => undefined);
     try {
-      const um = (await import("@/services/oidc")).getUserManager();
-      if (action === "out") await um.signoutRedirect();
-      else await um.signinRedirect({ state: location.pathname + location.search + location.hash });
+      await (await import("@/services/oidc")).getUserManager().signoutRedirect();
     } catch {
-      toast.error(action === "out" ? copy.outFailed : copy.failed);
+      toast.error(copy.outFailed);
     }
   }
 
   if (!account) {
     return (
-      <button type="button" className={CLASS} onClick={() => go("in")}>
+      // A full page load, not a router link: the Worker answers /sign-in.
+      <a href={`/sign-in?next=${encodeURIComponent(location.pathname + location.search + location.hash)}`} className={CLASS}>
         {copy.signIn}
-      </button>
+      </a>
     );
   }
   return (
     <>
       <span className="min-w-0 break-words" data-testid="footer-account">{account}</span>
-      <button type="button" className={CLASS} onClick={() => go("out")}>
+      <button type="button" className={CLASS} onClick={() => void signOut()}>
         {copy.signOut}
       </button>
     </>

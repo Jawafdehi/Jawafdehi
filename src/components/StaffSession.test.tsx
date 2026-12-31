@@ -1,11 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { renderToString } from "react-dom/server";
 
 const stored = vi.hoisted(() => ({ value: false }));
 vi.mock("@/services/oidc-session", () => ({ hasStoredOidcSession: () => stored.value }));
-const um = vi.hoisted(() => ({ getUser: vi.fn(), signinRedirect: vi.fn(), signoutRedirect: vi.fn() }));
+const um = vi.hoisted(() => ({ getUser: vi.fn(), signoutRedirect: vi.fn() }));
 const getAccessToken = vi.hoisted(() => vi.fn());
 vi.mock("@/services/oidc", () => ({ getUserManager: () => um, getAccessToken }));
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ i18n: { language: "en" } }) }));
@@ -22,13 +22,19 @@ const ui = (
 );
 
 describe("StaffSession", () => {
-  beforeEach(() => vi.clearAllMocks());
+  const fetched = vi.fn();
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubGlobal("fetch", fetched.mockResolvedValue(new Response(null, { status: 204 })));
+  });
+  afterEach(() => vi.unstubAllGlobals());
 
-  it("signs in and asks to come back to the same page", async () => {
+  it("signs in on the site's one sign-in page and comes back to the same page", () => {
     stored.value = false;
     render(ui);
-    fireEvent.click(screen.getByRole("button", { name: "Staff sign in" }));
-    await waitFor(() => expect(um.signinRedirect).toHaveBeenCalledWith({ state: "/material/nja/x?table=2" }));
+    expect(screen.getByRole("link", { name: "Staff sign in" }).getAttribute("href")).toBe(
+      "/sign-in?next=%2Fmaterial%2Fnja%2Fx%3Ftable%3D2",
+    );
     expect(getAccessToken).not.toHaveBeenCalled();
   });
 
@@ -40,6 +46,8 @@ describe("StaffSession", () => {
     expect((await screen.findByTestId("footer-account")).textContent).toBe("Sita Sharma");
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
     await waitFor(() => expect(um.signoutRedirect).toHaveBeenCalled());
+    // The reader pass ends too.
+    expect(fetched).toHaveBeenCalledWith("/sign-out", { method: "POST", keepalive: true });
   });
 
   it("says so when signing out fails", async () => {
@@ -57,7 +65,7 @@ describe("StaffSession", () => {
     getAccessToken.mockResolvedValue(null);
     render(ui);
     await waitFor(() => expect(getAccessToken).toHaveBeenCalled());
-    expect(screen.getByRole("button", { name: "Staff sign in" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Staff sign in" })).toBeTruthy();
     expect(renderToString(ui)).toContain("Staff sign in");
   });
 });
