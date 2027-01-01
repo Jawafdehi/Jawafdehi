@@ -1939,7 +1939,7 @@
         "publicPublisher": "{{n}} on the issuing body's own website, which we link to",
         "publicNotYet": "{{n}} our copy, not yet redacted",
         "private": "Private for now: restricted access",
-        "privateNote": "Some documents may need a free account or our permission, for privacy, sensitivity, legal or technical reasons. To ask for permission, write to inquiry@jawafdehi.org. A sensitive document's title is not shown.",
+        "privateNote": "Some documents may need a free account or our permission, for privacy, sensitivity, legal or technical reasons. To ask for permission, write to inquiry@jawafdehi.org.",
         "barLabel": "Of {{withFile}} with a source file, {{public}} are not private and {{private}} are private for now",
         "legendPublic": "Not private",
         "legendPrivate": "Private for now"
