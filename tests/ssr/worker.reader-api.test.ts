@@ -99,7 +99,12 @@ describe("reading a document with the reader's own sign-in", () => {
     env = { ...ENV, READER_SIGN_IN: undefined };
     expect((await read(cookies)).status).toBe(401);
     expect(cookiesOf(await signIn()).join()).not.toContain('reader-token');
-    expect(readFileSync('wrangler.toml', 'utf8')).toContain('READER_SIGN_IN = "off"');
+  });
+
+  it('is on in the published settings, and the privacy page describes the cookie', () => {
+    expect(readFileSync('wrangler.toml', 'utf8')).toContain('READER_SIGN_IN = "on"');
+    expect(readFileSync('src/pages/legal/PrivacyEn.tsx', 'utf8')).toContain('another cookie holds your sign-in, encrypted');
+    expect(readFileSync('src/pages/legal/PrivacyNe.tsx', 'utf8')).toContain('अर्को एउटा कुकीमा तपाईंको साइन इन इन्क्रिप्ट गरेर');
   });
 
   it('asks for a token the API accepts only while the setting is on', async () => {
