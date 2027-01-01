@@ -144,7 +144,7 @@ export default function MaterialsLanding() {
           <p className="mt-6 max-w-2xl text-xl leading-8 text-primary-foreground/80 md:text-2xl md:leading-9">
             {t(
               "materialsLanding.heroLede",
-              "Documents collected from government bodies — searchable, citable, always open.",
+              "Documents collected from government bodies, searchable and citable.",
             )}
           </p>
           <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-4">
