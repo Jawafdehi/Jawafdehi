@@ -20,7 +20,7 @@ Full guide for agents, with API notes: https://jawafdehi.org/llms-full.txt
 - A series, one affair told across several cases: `https://jawafdehi.org/series/{slug}/`, e.g. [the Deepak Bhatta affair](https://jawafdehi.org/series/deepak-bhatta-affair/)
 - A person or organisation: `https://jawafdehi.org/entity/{prefix}/{slug}/`
 - A court case: `https://jawafdehi.org/courtcase/{court}/{case_number}`
-- [Documents and other materials](https://jawafdehi.org/materials/): charge sheets, court orders, audit reports, laws and notices. Text is complete for documents used in published cases and starts only for others, except sensitive documents, which stay closed
+- [Documents and other materials](https://jawafdehi.org/materials/): charge sheets, court orders, audit reports, laws and notices. Documents used in published cases can be read without an account, except sensitive ones; others may need a free account or our permission (inquiry@jawafdehi.org)
 - [Newly published cases](https://jawafdehi.org/new-cases/), also as an [RSS feed](https://api.jawafdehi.org/api/feeds/new-cases.rss)
 
 ## Lists
@@ -38,7 +38,7 @@ Full guide for agents, with API notes: https://jawafdehi.org/llms-full.txt
 
 ## For machines
 
-- [Public REST API](https://api.jawafdehi.org/api/schema/): OpenAPI 3 schema; public reads need no key, but most documents outside published cases return only their first 1,000 characters, except sensitive documents, which stay closed
+- [Public REST API](https://api.jawafdehi.org/api/schema/): OpenAPI 3 schema; public reads need no key, but some documents need a free account or our permission to read in full
 - [Jawafdehi MCP](https://jawafdehi.org/ai/): connect Claude, ChatGPT or another assistant to `https://api.jawafdehi.org/mcp` (free Jawafdehi account)
 - [Sitemap](https://jawafdehi.org/sitemap.xml)
 

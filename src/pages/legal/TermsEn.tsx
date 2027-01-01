@@ -26,7 +26,7 @@ export function TermsEn() {
         <li>Report allegations through our designated submission forms</li>
         <li>Volunteer and contribute to the project</li>
         <li>Share and reference public case information with proper attribution</li>
-        <li>Read documents in full where your account allows it. Some need a free account or our permission, for privacy, sensitivity, legal or technical reasons</li>
+        <li>Read documents, though some may need a free account or our permission, for privacy, sensitivity, legal or technical reasons</li>
       </ul>
 
       <h3 id="prohibited-conduct">3.2 Prohibited Conduct</h3>
