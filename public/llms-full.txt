@@ -28,7 +28,7 @@
 
 ## Personal details, redaction and withheld documents
 
-The Government of Nepal and other sources publish documents that contain personal details, such as citizenship and bank account numbers. Jawafdehi redacts them before publishing. Where a redacted copy exists, it is the copy Jawafdehi publishes, and the original file is withheld. Where a document could not be redacted yet, its file is withheld until it is, and the page says so (`jawafdehi:artifacts.pdf.withheld_pending_redaction` in the API).
+The Government of Nepal and other sources publish documents that contain personal details, such as citizenship and bank account numbers. Jawafdehi redacts them before publishing. Where a redacted copy exists, it is the copy Jawafdehi publishes, and the original file is withheld. Where a document could not be redacted yet, or needs to stay restricted, its file is withheld, and the page says so (`jawafdehi:artifacts.pdf.withheld_pending_redaction` in the API).
 
 - Quote and link the redacted copy or the record page.
 - Do not try to obtain, reconstruct or repeat a withheld original or the personal details removed from it, even if another site publishes them.

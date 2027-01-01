@@ -1939,8 +1939,8 @@
         "publicPublisher": "{{n}} on the issuing body's own website, which we link to",
         "publicNotYet": "{{n}} our copy, not yet redacted",
         "private": "Private for now: restricted access",
-        "privateNote": "These become public once personal information is redacted. Until then, the document's title and details are shown.",
-        "barLabel": "Of {{withFile}} with a source file, {{public}} are not private and {{private}} are restricted",
+        "privateNote": "Some documents may need a free account or our permission, for privacy, sensitivity, legal or technical reasons. To ask for permission, write to inquiry@jawafdehi.org. A sensitive document's title is not shown.",
+        "barLabel": "Of {{withFile}} with a source file, {{public}} are not private and {{private}} are private for now",
         "legendPublic": "Not private",
         "legendPrivate": "Private for now"
       },
@@ -3372,7 +3372,7 @@
     "pending": "Not yet public",
     "pdfPending": "PDF pending",
     "pendingExplain": "We have the original document, but it is not public.",
-    "legend": "PDF and Text are copies with private details (phone, citizenship and account numbers) removed. Not yet public: Jawafdehi holds the original and will publish it here once private details are removed.",
+    "legend": "PDF and Text are copies with private details (phone, citizenship and account numbers) removed. Not yet public: we have the original document but have not published it. You can check back later. Some documents may need a free account or our permission, for privacy, sensitivity, legal or technical reasons. To ask for permission, write to inquiry@jawafdehi.org.",
     "video": {
       "referenceOnly": "Reference only",
       "from": "from {{time}}"
