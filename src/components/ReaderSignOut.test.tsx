@@ -46,6 +46,7 @@ it.each([
   render(<ReaderSignOut />);
   fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
   expect(await screen.findByRole("button", { name: "Sign-out failed. Try again" })).toBeTruthy();
+  expect(screen.getByRole("status").textContent).toBe("Sign-out failed. Try again");
   expect(reload).not.toHaveBeenCalled();
 });
 
@@ -53,4 +54,13 @@ it("speaks Nepali", () => {
   language.value = "ne";
   render(<ReaderSignOut />);
   expect(screen.getByRole("button", { name: "साइन आउट" })).toBeTruthy();
+});
+
+// Browsers leave a status out of the button's name; the name lookup in these tests does not, so check the structure.
+it("keeps the status outside the button, so the button has a name", () => {
+  render(<ReaderSignOut />);
+  const button = screen.getByRole("button");
+  expect(button.textContent).toBe("Sign out");
+  expect(button.querySelector("[role]")).toBeNull();
+  expect(screen.getByRole("status").textContent).toBe("");
 });
