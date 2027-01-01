@@ -51,7 +51,7 @@ export default function MaterialsLanding() {
   const title = `${t("materialsLanding.title", "Documents & other materials — Nepal's public records")} | ${SITE_NAME}`;
   const description = t(
     "materialsLanding.metaDescription",
-    "Nepal's public records in one open archive: CIAA reports, charge sheets, Kanun Patrika precedents, court orders and procurement notices — free to search, cite and reuse.",
+    "Nepal's public records in one archive: CIAA reports, charge sheets, Kanun Patrika precedents, court orders and procurement notices. Free to search; some documents need a free account or permission to read in full.",
   );
 
   // Structured data from REAL figures only: the archive as one Dataset with a
@@ -144,7 +144,7 @@ export default function MaterialsLanding() {
           <p className="mt-6 max-w-2xl text-xl leading-8 text-primary-foreground/80 md:text-2xl md:leading-9">
             {t(
               "materialsLanding.heroLede",
-              "Documents collected from government bodies — searchable, citable, always open.",
+              "Documents collected from government bodies, searchable and citable.",
             )}
           </p>
           <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-4">

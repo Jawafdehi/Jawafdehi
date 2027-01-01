@@ -26,6 +26,7 @@ export function TermsEn() {
         <li>Report allegations through our designated submission forms</li>
         <li>Volunteer and contribute to the project</li>
         <li>Share and reference public case information with proper attribution</li>
+        <li>Read documents, though some may need a free account or our permission, for privacy, sensitivity, legal or technical reasons</li>
       </ul>
 
       <h3 id="prohibited-conduct">3.2 Prohibited Conduct</h3>
@@ -37,6 +38,7 @@ export function TermsEn() {
         <li>Use automated tools to scrape, crawl, or overload the Platform in a way that degrades service for other users</li>
         <li>Impersonate any person or entity, or misrepresent your affiliation</li>
         <li>Use the Platform for any unlawful purpose</li>
+        <li>Get around the limits on how many records you can open, or share your account so that others can read documents they have no permission for</li>
       </ul>
       <p>
         To protect the people in our archive and stop misuse, our servers may record what is searched for and viewed on the Platform and who the request came from, as described in Section 2.9 of our <a href="/privacy/#keeping-people-safe" className="text-primary hover:underline">Privacy Policy</a>.

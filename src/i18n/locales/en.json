@@ -451,8 +451,8 @@
         "body": "We use AI to draft case summaries from court and CIAA documents faster, and our team reviews them for factual accuracy. If a case's overview, key allegations or timeline was written by AI and has not yet been reviewed, that section carries a visible \"AI-generated\" label. We never let speed hide what has not yet been checked."
       },
       "publicDomain": {
-        "title": "All data, free to reuse",
-        "body": "The data we collect, clean, and structure is published openly for the public good — free to read, share, and build on for non-commercial purposes (journalism, research, education, advocacy) under a Creative Commons Attribution-NonCommercial (CC BY-NC) license, with credit to Jawafdehi. Corruption knowledge should not be locked away."
+        "title": "Published case data, free to reuse",
+        "body": "The case data we publish is free to read, share and build on for non-commercial purposes (journalism, research, education, advocacy) under a Creative Commons Attribution-NonCommercial (CC BY-NC) license, with credit to Jawafdehi. Some documents need a free account or permission to read in full, for privacy, sensitivity, legal or technical reasons."
       },
       "openSource": {
         "title": "Open source technology",
@@ -460,7 +460,7 @@
       },
       "freeForever": {
         "title": "Free, forever",
-        "body": "This platform will never charge for access. No subscriptions. No paywalls. No premium tiers. Public accountability infrastructure should be free to everyone who needs it."
+        "body": "This platform will never charge for access. No subscriptions. No paywalls. No premium tiers. Some documents ask you to sign in, and the account is free too. Public accountability infrastructure should be free to everyone who needs it."
       },
       "volunteerPowered": {
         "title": "Volunteer-powered, community-owned",
@@ -586,8 +586,8 @@
           "desc": "Tooling and resources that help volunteers verify cases accurately before they are published to the public."
         },
         {
-          "title": "Open access for all",
-          "desc": "Keeping every case, entity, and document free to read, search, and reuse — with no paywalls and no ads."
+          "title": "Free for everyone",
+          "desc": "Keeping the archive free to search and every published case free to read, with no paywalls and no ads."
         }
       ]
     },
@@ -603,7 +603,7 @@
         },
         {
           "title": "Free for every citizen",
-          "desc": "No paywalls, no ads. Every case, entity, and document open to read, search, and reuse."
+          "desc": "No paywalls, no ads. Every published case is open to read, and the archive is free to search."
         }
       ]
     },
@@ -728,7 +728,7 @@
       },
       "api": {
         "kind": "REST API",
-        "line": "Every case, entity and court record, open to your code.",
+        "line": "Cases, people, organisations and court records, ready for your code.",
         "cta": "Read the API docs"
       },
       "chat": {
@@ -1646,8 +1646,6 @@
     "intro": "What our public datasets track today, and how complete the records are.",
     "error": "Metrics are temporarily unavailable. Please try again later.",
     "empty": "No data yet",
-    "headlineHeading": "At a glance",
-    "breakdownHeading": "What's tracked",
     "searchLabel": "Search the Jawafdehi archive",
     "searchPlaceholder": "Search cases, people, offices, court records, or materials",
     "searchSubmit": "Search",
@@ -1674,7 +1672,6 @@
       "total": "Cases documented",
       "courtRecords": "Underpinned by {{records}} Special Court records ingested from Nepal's judiciary.",
       "donutCenter": "cases",
-      "donutCaption": "Status of every documented case. Most sit in investigation, where accountability moves slowly.",
       "error": "Live case counts are unavailable right now. Please check back shortly.",
       "status": {
         "investigating": "Under investigation",
@@ -1734,12 +1731,6 @@
     },
     "completeness": {
       "heading": "Completeness",
-      "withIdentifier": "Have a stable identifier",
-      "withProvenance": "Have provenance",
-      "withBilingualName": "Bilingual name (EN + NE)",
-      "nesResolved": "Resolved to a tracked entity",
-      "withRegistrationDate": "Have a registration date",
-      "withDocumentSources": "Have document sources",
       "ofTotal": "{{part}} of {{total}} ({{pct}}%)"
     },
     "pipeline": {
@@ -1766,8 +1757,6 @@
     "gap": {
       "heading": "The accountability gap",
       "lead": "Every case here is a public official, office, or contract we're holding to account. Thousands are documented and under investigation, but only a handful have reached a published finding. That gap is the story.",
-      "ratioEyebrow": "The accountability ratio",
-      "ratioCaption": "documented cases for every one that has reached a published finding. The rest are still under investigation.",
       "ofDocumented": "{{pct}}% of documented",
       "stage": {
         "documented": "Documented",
@@ -1855,7 +1844,7 @@
       "description": "This archive is meant to be built on. Journalists, researchers and watchdogs can pull the records directly.",
       "api": {
         "title": "Query the API",
-        "desc": "A public, read-only API serves cases, entities, court records and materials in JSON.",
+        "desc": "A public, read-only API serves cases, entities, court records and materials in JSON. Some documents may need a free account or our permission, for privacy, sensitivity, legal or technical reasons. To ask for permission, write to inquiry@jawafdehi.org.",
         "button": "Open the API"
       }
     },
@@ -1879,8 +1868,6 @@
       },
       "sectorHeading": "What positions the people hold",
       "sectorTooltip": "People",
-      "toggleHideUnknown": "Hide not recorded",
-      "toggleGranularity": "Group broadly",
       "sector": {
         "politicians": "Elected politicians",
         "legislators": "Legislators (MPs)",
@@ -1946,15 +1933,15 @@
         "withFile": "With a source file (PDF etc.)",
         "ofTotal": "{{pct}} of all",
         "noFile": "The other {{n}} are records without a file, details only.",
-        "public": "Public: anyone can open",
+        "public": "Not private: published by us or by the issuing body",
         "ofWithFile": "{{pct}} of those with a file",
         "publicRedacted": "{{n}} published by us with personal information redacted",
         "publicPublisher": "{{n}} on the issuing body's own website, which we link to",
         "publicNotYet": "{{n}} our copy, not yet redacted",
         "private": "Private for now: restricted access",
-        "privateNote": "These become public once personal information is redacted. Until then, the document's title and details are shown.",
-        "barLabel": "Of {{withFile}} with a source file, {{public}} are public and {{private}} private for now",
-        "legendPublic": "Public",
+        "privateNote": "Some documents may need a free account or our permission, for privacy, sensitivity, legal or technical reasons. To ask for permission, write to inquiry@jawafdehi.org.",
+        "barLabel": "Of {{withFile}} with a source file, {{public}} are not private and {{private}} are private for now",
+        "legendPublic": "Not private",
         "legendPrivate": "Private for now"
       },
       "explain": {
@@ -2495,9 +2482,9 @@
   },
   "materialsLanding": {
     "title": "Documents & other materials — Nepal's public records",
-    "metaDescription": "Nepal's public records in one open archive: CIAA reports, charge sheets, Kanun Patrika precedents, court orders and procurement notices — free to search, cite and reuse.",
+    "metaDescription": "Nepal's public records in one archive: CIAA reports, charge sheets, Kanun Patrika precedents, court orders and procurement notices. Free to search; some documents need a free account or permission to read in full.",
     "heroTitle": "Nepal's public records. One archive.",
-    "heroLede": "Documents collected from government bodies — searchable, citable, always open.",
+    "heroLede": "Documents collected from government bodies, searchable and citable.",
     "ctaBrowse": "Browse the archive",
     "grid": {
       "title": "Browse by series",
@@ -2515,17 +2502,13 @@
       "sortLabel": "Sort",
       "sortLatest": "Latest first",
       "sortOldest": "Oldest first",
-      "showingLoaded": "Showing {{shown}} of {{loaded}} loaded",
       "loadMore": "Load more",
       "loading": "Loading…",
       "empty": "No documents are visible in this series right now.",
       "unknown": "This series does not exist. Browse the archive instead:",
-      "backToArchive": "Back to the archive",
       "undated": "Undated",
       "openSource": "Open original source",
       "download": "Download {{format}}",
-      "notListable": "{{total}} documents are counted in this series, but they can't be listed here yet.",
-      "wholeSource": "Browse the whole source instead",
       "showingTotal": "{{shown}} of {{total}}"
     },
     "filters": {
@@ -2759,7 +2742,7 @@
           {
             "id": "free-forever",
             "question": "Is it free? Will it ever have a paywall?",
-            "answer": "It's **free, forever** — no subscriptions, no paywalls, no premium tiers, no ads. Public accountability infrastructure should be free to everyone who needs it."
+            "answer": "Jawafdehi is free to use, and it will stay free, with no subscription fees, paywall or ads. You don't need an account to read the cases we publish and their documents, and a free account is enough for most other documents. Some sensitive documents need permission, even when they are used in a published case, to protect victims, children or someone's privacy, or for legal or other reasons. If you need charge sheets, court orders or similar documents, write to us at inquiry@jawafdehi.org."
           },
           {
             "id": "open-source",
@@ -3388,8 +3371,8 @@
     "redactedCopy": "Copy with private details removed",
     "pending": "Not yet public",
     "pdfPending": "PDF pending",
-    "pendingExplain": "Jawafdehi holds the original; it will be published here once private details are removed.",
-    "legend": "PDF and Text are copies with private details (phone, citizenship and account numbers) removed. Not yet public: Jawafdehi holds the original and will publish it here once private details are removed.",
+    "pendingExplain": "We have the original document, but it is not public.",
+    "legend": "PDF and Text are copies with private details (phone, citizenship and account numbers) removed. Not yet public: we have the original document but have not published it. You can check back later. Some documents may need a free account or our permission, for privacy, sensitivity, legal or technical reasons. To ask for permission, write to inquiry@jawafdehi.org.",
     "video": {
       "referenceOnly": "Reference only",
       "from": "from {{time}}"

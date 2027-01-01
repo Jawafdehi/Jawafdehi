@@ -8,7 +8,7 @@ Everything runs on one backend: a Django monolith at `api.jawafdehi.org`. Until 
 
 | Component | What it does | Stack |
 | --- | --- | --- |
-| Jawafdehi API | Cases, people and organisations, court records, source documents, budgets. Public read endpoints, no login needed | Django, DRF, PostgreSQL, uv |
+| Jawafdehi API | Cases, people and organisations, court records, source documents, budgets. Public read endpoints; some documents need a sign-in | Django, DRF, PostgreSQL, uv |
 | [jawafdehi.org](https://jawafdehi.org) | The public site citizens use to search and read cases | React, TypeScript, Vite, Bun |
 | [Jawafdehi Chat](https://chat.jawafdehi.org) | An AI assistant that answers questions about cases, with a citation to the record behind each answer | Claude, read-only tools over the API |
 | Jawafdehi MCP | The same archive exposed as tools that any AI assistant can call | Python, FastMCP |
@@ -39,7 +39,7 @@ The interesting engineering at Jawafdehi is rarely about scale. It is about gett
 
 **Charged is not convicted.** The worst mistake we can make is to say someone was convicted when they were only charged, or were acquitted. Our AI chat cites the record for each claim, and we are building evals that test it on legal accuracy, citation integrity and prompt injection hidden inside documents.
 
-**Open but careful.** All case data is public, but it names real people. Write access sits behind single sign-on and roles. AI tools that face the public can read the archive but cannot edit it.
+**Open but careful.** Published cases are public, but they name real people. Some source documents open only to readers with permission, and write access sits behind single sign-on and roles. AI tools that face the public can read the archive but cannot edit it.
 
 ## Infrastructure on a nonprofit budget
 
@@ -59,7 +59,7 @@ Running our own cluster means we handle our own incidents. We write a correction
 
 ## Get involved
 
-You don't need to join the team to help. The website's code is public, and the public API needs no login to read.
+You don't need to join the team to help. The website's code is public, and you can read published cases through the public API without a login.
 
 1. **Browse the code** on [github.com/Jawafdehi](https://github.com/Jawafdehi). The [website](https://github.com/Jawafdehi/Jawafdehi) is the best place to start.
 2. **Build on the data.** Use the public read endpoints at `api.jawafdehi.org`, or connect an AI assistant through the Jawafdehi MCP server.
