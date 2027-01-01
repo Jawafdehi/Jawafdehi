@@ -33,8 +33,12 @@ export function ReaderSignOut() {
   }
 
   return (
-    <button type="button" onClick={() => void signOut()} className="transition-colors hover:text-[var(--footer-fg)]">
-      <span role="status">{failed ? copy.failed : copy.signOut}</span>
-    </button>
+    <>
+      <button type="button" onClick={() => void signOut()} className="transition-colors hover:text-[var(--footer-fg)]">
+        {failed ? copy.failed : copy.signOut}
+      </button>
+      {/* Beside the button, not in it: text inside a status does not count towards the button's name. */}
+      <span role="status" className="sr-only">{failed ? copy.failed : ""}</span>
+    </>
   );
 }
