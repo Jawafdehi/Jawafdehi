@@ -12,7 +12,7 @@ const COPY = {
     closed: "This document is closed.",
     sign_in: "Sign in with a free account to read all of it.",
     role: "The full text is open only to readers who have been given access.",
-    sensitive: "It holds sensitive information, so only readers who have been given access can open it.",
+    sensitive: "The full text is open only to readers who have been given access.",
     // No reason given: that we are working on a case is not public.
     unpublished: "",
     signIn: "Sign in",
@@ -22,7 +22,7 @@ const COPY = {
     closed: "यो कागजात बन्द छ।",
     sign_in: "पूरै पढ्न निःशुल्क खाताबाट साइन इन गर्नुहोस्।",
     role: "पूरा पाठ अनुमति पाएका पाठकले मात्र पढ्न सक्छन्।",
-    sensitive: "यसमा संवेदनशील जानकारी छ, त्यसैले अनुमति पाएका पाठकले मात्र खोल्न सक्छन्।",
+    sensitive: "पूरा पाठ अनुमति पाएका पाठकले मात्र पढ्न सक्छन्।",
     unpublished: "",
     signIn: "साइन इन गर्नुहोस्",
   },

@@ -8,7 +8,7 @@
 - **Series.** One affair told across several cases, for example https://jawafdehi.org/series/deepak-bhatta-affair/. A series shows a total over its members' distinct claims, so it does not count the same money twice.
 - **People and organisations (entities).** Officials, politicians, companies and public bodies, with the cases that name them.
 - **Court cases.** Nepal's court register: case number, court, parties, hearings and verdicts. In lists and searches, party names are shown only for corruption-related cases.
-- **Documents and other materials.** Charge sheets, court orders and verdicts, Auditor General and CIAA annual reports, laws, notices and press releases, each with a text transcript where one exists.
+- **Documents and other materials.** Charge sheets, court orders and verdicts, Auditor General and CIAA annual reports, laws, notices and press releases. Where we hold the text, it is complete for documents used in published cases and starts only for others, except sensitive documents, which stay closed.
 
 ## How to cite
 
@@ -61,9 +61,11 @@ Public reads need no key. Anonymous use is rate-limited per IP; send a descripti
 
 Entity, material and series records are JSON-LD (schema.org plus a `jawafdehi:` namespace).
 
+A document answer says how much you got in `jawafdehi:access`: `full`, `preview` (the first 1,000 characters) or `closed`.
+
 ## MCP server
 
-Jawafdehi runs a Model Context Protocol server at `https://api.jawafdehi.org/mcp`. It lets Claude, ChatGPT, Claude Code, Codex and other MCP clients search the archive, read cases, entities, court cases and documents, and answer with sources. Every tool needs a free Jawafdehi account (OAuth sign-in, Google supported); editing tools are for Jawafdehi staff only. Setup: https://jawafdehi.org/ai/
+Jawafdehi runs a Model Context Protocol server at `https://api.jawafdehi.org/mcp`. It lets Claude, ChatGPT, Claude Code, Codex and other MCP clients search the archive, read cases, entities, court cases and documents, and answer with sources. It gives you what the connected account may read. Every tool needs a free Jawafdehi account (OAuth sign-in, Google supported); editing tools are for Jawafdehi staff only. Setup: https://jawafdehi.org/ai/
 
 ## Contact and corrections
 

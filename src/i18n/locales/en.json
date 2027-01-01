@@ -451,8 +451,8 @@
         "body": "We use AI to draft case summaries from court and CIAA documents faster, and our team reviews them for factual accuracy. If a case's overview, key allegations or timeline was written by AI and has not yet been reviewed, that section carries a visible \"AI-generated\" label. We never let speed hide what has not yet been checked."
       },
       "publicDomain": {
-        "title": "All data, free to reuse",
-        "body": "The data we collect, clean, and structure is published openly for the public good — free to read, share, and build on for non-commercial purposes (journalism, research, education, advocacy) under a Creative Commons Attribution-NonCommercial (CC BY-NC) license, with credit to Jawafdehi. Corruption knowledge should not be locked away."
+        "title": "Published case data, free to reuse",
+        "body": "The case data we publish is free to read, share and build on for non-commercial purposes (journalism, research, education, advocacy) under a Creative Commons Attribution-NonCommercial (CC BY-NC) license, with credit to Jawafdehi. Some documents need a free account or permission to read in full, for privacy, sensitivity, legal or technical reasons."
       },
       "openSource": {
         "title": "Open source technology",
@@ -460,7 +460,7 @@
       },
       "freeForever": {
         "title": "Free, forever",
-        "body": "This platform will never charge for access. No subscriptions. No paywalls. No premium tiers. Public accountability infrastructure should be free to everyone who needs it."
+        "body": "This platform will never charge for access. No subscriptions. No paywalls. No premium tiers. Some documents ask you to sign in, and the account is free too. Public accountability infrastructure should be free to everyone who needs it."
       },
       "volunteerPowered": {
         "title": "Volunteer-powered, community-owned",
@@ -586,8 +586,8 @@
           "desc": "Tooling and resources that help volunteers verify cases accurately before they are published to the public."
         },
         {
-          "title": "Open access for all",
-          "desc": "Keeping every case, entity, and document free to read, search, and reuse — with no paywalls and no ads."
+          "title": "Free for everyone",
+          "desc": "Keeping the archive free to search and every published case free to read, with no paywalls and no ads."
         }
       ]
     },
@@ -603,7 +603,7 @@
         },
         {
           "title": "Free for every citizen",
-          "desc": "No paywalls, no ads. Every case, entity, and document open to read, search, and reuse."
+          "desc": "No paywalls, no ads. Every published case is open to read, and the archive is free to search."
         }
       ]
     },
@@ -728,7 +728,7 @@
       },
       "api": {
         "kind": "REST API",
-        "line": "Every case, entity and court record, open to your code.",
+        "line": "Cases, people, organisations and court records, ready for your code.",
         "cta": "Read the API docs"
       },
       "chat": {
@@ -1855,7 +1855,7 @@
       "description": "This archive is meant to be built on. Journalists, researchers and watchdogs can pull the records directly.",
       "api": {
         "title": "Query the API",
-        "desc": "A public, read-only API serves cases, entities, court records and materials in JSON.",
+        "desc": "A public, read-only API serves cases, entities, court records and materials in JSON. Some documents need a free account or permission to read in full.",
         "button": "Open the API"
       }
     },
@@ -1946,15 +1946,15 @@
         "withFile": "With a source file (PDF etc.)",
         "ofTotal": "{{pct}} of all",
         "noFile": "The other {{n}} are records without a file, details only.",
-        "public": "Public: anyone can open",
+        "public": "Not private: published by us or by the issuing body",
         "ofWithFile": "{{pct}} of those with a file",
         "publicRedacted": "{{n}} published by us with personal information redacted",
         "publicPublisher": "{{n}} on the issuing body's own website, which we link to",
         "publicNotYet": "{{n}} our copy, not yet redacted",
         "private": "Private for now: restricted access",
         "privateNote": "These become public once personal information is redacted. Until then, the document's title and details are shown.",
-        "barLabel": "Of {{withFile}} with a source file, {{public}} are public and {{private}} private for now",
-        "legendPublic": "Public",
+        "barLabel": "Of {{withFile}} with a source file, {{public}} are not private and {{private}} are restricted",
+        "legendPublic": "Not private",
         "legendPrivate": "Private for now"
       },
       "explain": {
@@ -2495,7 +2495,7 @@
   },
   "materialsLanding": {
     "title": "Documents & other materials — Nepal's public records",
-    "metaDescription": "Nepal's public records in one open archive: CIAA reports, charge sheets, Kanun Patrika precedents, court orders and procurement notices — free to search, cite and reuse.",
+    "metaDescription": "Nepal's public records in one archive: CIAA reports, charge sheets, Kanun Patrika precedents, court orders and procurement notices. Free to search; some documents need a free account or permission to read in full.",
     "heroTitle": "Nepal's public records. One archive.",
     "heroLede": "Documents collected from government bodies — searchable, citable, always open.",
     "ctaBrowse": "Browse the archive",
@@ -2759,7 +2759,7 @@
           {
             "id": "free-forever",
             "question": "Is it free? Will it ever have a paywall?",
-            "answer": "It's **free, forever** — no subscriptions, no paywalls, no premium tiers, no ads. Public accountability infrastructure should be free to everyone who needs it."
+            "answer": "It's **free, forever**: no subscriptions, no paywalls, no premium tiers, no ads. You can read every published case without an account, with the full text of the documents it uses, except sensitive documents, which stay closed. Of other documents, you can read the start without an account, and a **free account** opens the full text of most kinds. Other charge sheets and court orders, and all sensitive documents, need permission. Some documents need an account or permission for privacy, sensitivity, legal or technical reasons. Public accountability infrastructure should be free to everyone who needs it."
           },
           {
             "id": "open-source",
