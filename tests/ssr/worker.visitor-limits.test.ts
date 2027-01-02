@@ -365,7 +365,7 @@ describe('counting by browser', () => {
 /** The API opens every record; the file host answers `file`. */
 function stubFiles(file: () => Response) {
   const stub = vi.fn(async (url: string) => {
-    if (url.endsWith('/internal/open-file/')) return Response.json({ url: 'https://s3.jawafdehi.org/1.pdf', etag: 'tag-1' });
+    if (url.endsWith('/internal/open-file/')) return Response.json({ url: 'https://s3.jawafdehi.org/1.pdf', etag: 'tag-1', first_page: btoa('+page') });
     if (url.endsWith('/internal/document-opened/')) return new Response(null, { status: 204 });
     const res = file();
     res.headers.set('ETag', '"tag-1"');
@@ -846,7 +846,7 @@ describe('the check before the first document', () => {
       url.includes('siteverify')
         ? Response.json({ success: true })
         : url.endsWith('/internal/open-file/')
-          ? Response.json({ url: FILE, etag: 'tag-1' })
+          ? Response.json({ url: FILE, etag: 'tag-1', first_page: btoa('+page') })
           : new Response('%PDF', { headers: { ETag: '"tag-1"' } }),
     );
     vi.stubGlobal('fetch', storage);
@@ -870,7 +870,7 @@ describe('the check before the first document', () => {
     const headers = { Cookie: cookieOf(await solve(env, '/courtcase/special/080-cr-0001')) };
     expect((await visit(env, { url: COURT_CASE, headers })).status).toBe(200);
     const res = await visit(env, { url: DOCUMENT, headers });
-    expect([res.status, await res.text()]).toEqual([200, '%PDF']);
+    expect([res.status, await res.text()]).toEqual([200, '%PDF+page']);
     expect((await visit(env, { url: DOCUMENT, headers: { Cookie: await memberCookie() } })).status).toBe(200);
   });
 

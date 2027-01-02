@@ -9,7 +9,7 @@ import worker from '../../worker';
 const FILE = 'https://s3.jawafdehi.org/1.pdf';
 const QUERY = '?material=laws%2F1';
 const upstream = vi.fn(async (url: string | Request) =>
-  String(url).endsWith('/internal/open-file/') ? Response.json({ url: FILE, etag: 'tag-1' }) : new Response('%PDF', { headers: { ETag: '"tag-1"' } }),
+  String(url).endsWith('/internal/open-file/') ? Response.json({ url: FILE, etag: 'tag-1', first_page: btoa('+page') }) : new Response('%PDF', { headers: { ETag: '"tag-1"' } }),
 );
 const counter = vi.fn(() => {
   const within = async () => ({ over: null, retryAfter: 0, fresh: true, left: 4 });
@@ -97,7 +97,7 @@ describe('the documents switch', () => {
 
   it('sends the file when open', async () => {
     const res = await ask('open');
-    expect([res.status, await res.text()]).toEqual([200, '%PDF']);
+    expect([res.status, await res.text()]).toEqual([200, '%PDF+page']);
   });
 
   it('has a known value in wrangler.toml', () => {
