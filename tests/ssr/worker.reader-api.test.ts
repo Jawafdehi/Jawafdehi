@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import worker from '../../worker';
 import { readerApiPath } from '../../worker/reader-api';
+import { limitPage } from '../../worker/limit-page';
 import { readPass, signPass } from '../../worker/visitor-limits';
 import en from '../../src/i18n/locales/en.json';
 import ne from '../../src/i18n/locales/ne.json';
@@ -155,7 +156,9 @@ describe("reading a document with the reader's own sign-in", () => {
       const res = await read(cookies, '/document-preview?material=ag%2F1');
       expect(apiCalls()).toEqual([]);
       expect([res.status, res.headers.get('Location')]).toEqual([403, null]);
-      return [res.headers.get('X-Visitor-Limit'), (await res.text()).includes('href="/sign-in')];
+      const html = await res.text();
+      expect(html).not.toContain('misuse of information');
+      return [res.headers.get('X-Visitor-Limit'), html.includes('href="/sign-in')];
     };
     const CLOSED = [null, false];
     const SIGN_IN = ['sign-in', true];
@@ -182,6 +185,11 @@ describe("reading a document with the reader's own sign-in", () => {
         expect(html).toContain(documentPreview.noToken);
       }
       expect(html).toContain('mailto:inquiry@jawafdehi.org');
+    });
+
+    it.each(['check', 'documents', 'address', 'stop'] as const)('the limit screen %s still says why there is a limit', async (screen) => {
+      const page = limitPage({ screen, siteKey: 'k', signIn: true, retryAfter: null, next: '/' });
+      expect(await page.text()).toContain(en.documentPreview.why);
     });
 
     it('a reader whose sign-in ran out is asked to sign in, and so is one with a pass from before the mark', async () => {

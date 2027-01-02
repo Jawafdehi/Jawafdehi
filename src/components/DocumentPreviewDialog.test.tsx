@@ -85,7 +85,10 @@ describe("a document over a limit", () => {
     answer(429, LIMIT(which));
     for (const type of ["markdown", "pdf"] as const) {
       const { unmount } = view(type);
-      expect((await screen.findByRole("alert")).textContent).toContain(text);
+      const notice = (await screen.findByRole("alert")).textContent;
+      expect(notice).toContain(text);
+      // Needing an account is no limit.
+      expect(notice?.includes("documentPreview.why")).toBe(!["sign-in", "no-token"].includes(which));
       const link = screen.getByRole("link").getAttribute("href")!;
       expect(link.split("?")[0]).toBe(href);
       // Back to this document, not to the page behind the dialog.

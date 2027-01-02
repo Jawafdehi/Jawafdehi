@@ -137,7 +137,7 @@ export function limitPage(options: LimitPageOptions): Response {
     address: ['आजको कागजात सीमा पुग्यो। थप हेर्न साइन इन गर्नुहोस्।', 'Daily document limit reached. Sign in to open more.'],
     stop: ['अहिलेको सीमा पुग्यो', "You've reached the limit for now"],
     'sign-in': ['कागजात खोल्न साइन इन गर्नुहोस्', 'Sign in to open this document'],
-    'no-token': ['तपाईंको साइन इनबाट यो कागजात खोल्न मिल्दैन', "This document can't be opened with your sign-in"],
+    'no-token': ['तपाईंको साइन इनबाट यो कागजात खोल्न मिल्दैन', "Your sign-in can't open this document"],
     'no-access': ['कर्मचारीका लागि मात्र', 'Staff access only'],
   }[screen];
 
@@ -226,7 +226,7 @@ ${signInButton}
 <p id="status" role="status"></p>
 ${notice ? `<p class="notice" role="alert">${notices[notice]}</p>` : ''}
 ${body}
-${['no-access', 'no-token'].includes(screen) ? '' : `<p class="s why">${both('सूचनाको दुरुपयोग रोक्न यो सीमा राखिएको हो।', 'This limit is here to prevent the misuse of information.')}</p>`}
+${['no-access', 'sign-in', 'no-token'].includes(screen) ? '' : `<p class="s why">${both('सूचनाको दुरुपयोग रोक्न यो सीमा राखिएको हो।', 'This limit is here to prevent the misuse of information.')}</p>`}
 </main></div><script nonce="${nonce}">${SCRIPT.replace('WAIT_TEXT', () => waitText.toString())}</script></body></html>`;
 
   const turnstile = screen === 'check' ? ' https://challenges.cloudflare.com' : '';

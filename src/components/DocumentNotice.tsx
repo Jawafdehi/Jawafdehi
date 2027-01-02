@@ -86,7 +86,7 @@ export function DocumentNotice({
               </span>
             </a>
           ) : null
-        ) : why === "no-token" ? null : (
+        ) : why === "sign-in" || why === "no-token" ? null : (
           <p className="mt-5 border-t border-border pt-4 text-base leading-7 text-muted-foreground">{t("documentPreview.why")}</p>
         )}
       </div>
