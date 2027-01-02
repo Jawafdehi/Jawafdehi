@@ -459,6 +459,24 @@ describe('original files', () => {
     expect(numbers(await visit(makeEnv().env, { url: 'https://jawafdehi.org/documents-left' }))).toEqual([null, null, null]);
   });
 
+  it('promises no number to a reader for whom no file opens', async () => {
+    const left = async (Cookie: string, extra = {}) =>
+      (await visit(makeEnv({ ...FILES, ...extra }).env, { url: 'https://jawafdehi.org/documents-left', headers: { Cookie } })).headers.get('X-Documents-Left');
+    const { Cookie } = await reader();
+    const [pass, token] = Cookie.split('; ');
+    const member = { level: 'member', id: 'c'.repeat(32), account: 'person-c' } as const;
+    expect(await left(Cookie)).toBe('20');
+    const none = {
+      // A pass from before the mark looks the same.
+      'sign-in ran out': await left(pass),
+      'staff': await left(await signPass(SECRET, { ...member, noToken: 'staff' }, START)),
+      'sign-in not kept': await left(await signPass(SECRET, { ...member, noToken: 'not-kept' }, START)),
+      "another account's sign-in": await left(`${await memberCookie('d')}; ${token}`),
+      'sign-in switched off': await left(Cookie, { READER_SIGN_IN: 'off' }),
+    };
+    expect(none).toEqual(Object.fromEntries(Object.keys(none).map((name) => [name, null])));
+  });
+
   it('counts material pages as pages, not as documents', async () => {
     const { env } = makeEnv({ ...FILES, VISITOR_DOCUMENTS_SIGNED_IN: '2' });
     const material = (n: number) => `https://jawafdehi.org/material/ciaa/report/${n}`;

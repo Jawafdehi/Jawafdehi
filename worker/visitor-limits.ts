@@ -687,8 +687,8 @@ export async function handleDocumentsLeft(request: Request, env: VisitorLimitsEn
   if (env.DOCUMENTS === 'open' && isOn(env) && siteKey(env)) {
     try {
       const pass = await readPass(env.TURNSTILE_SECRET_KEY!.trim(), request.headers.get('Cookie'), Date.now());
-      // None without an account, or without a sign-in for the API: no file opens then.
-      if (pass?.level === 'member' && !pass.noToken) {
+      // None without a sign-in for the API, as /document-preview asks: no file opens then.
+      if (pass && (await readerToken(request, env))) {
         const limit = documentLimit(env.VISITOR_DOCUMENTS_SIGNED_IN);
         const counter = env.VISITOR_COUNTER!.get(env.VISITOR_COUNTER!.idFromName(`member:${pass.id}:documents`));
         headers = documentHeaders((await counter.open('', limit, false)).left, limit, true);

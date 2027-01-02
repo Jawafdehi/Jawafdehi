@@ -167,9 +167,6 @@ describe("reading a document with the reader's own sign-in", () => {
       const cookies = cookiesOf(await signIn());
       expect(await open(cookies)).toEqual(CLOSED);
       const pass = await readPass(SECRET, cookies[0], Date.now());
-      // Nor are they promised a number of files.
-      const left = await read(cookies, '/documents-left');
-      expect([left.status, left.headers.get('X-Documents-Left')]).toEqual([200, null]);
       expect([pass?.account, pass?.role, pass?.noToken]).toEqual(['reader-1', kinds === 'on' ? 'admin' : undefined, 'staff']);
     });
 
