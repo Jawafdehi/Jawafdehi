@@ -252,6 +252,9 @@ export interface Pass {
   account?: string;
   /** Members only: whose limits apply. It opens nothing. */
   role?: 'staff' | 'admin';
+  /** Members only: no sign-in for the API was kept, and signing in again keeps none: staff
+   *  have their own, or it does not fit in a cookie. It opens nothing. */
+  noToken?: 'staff' | 'not-kept';
 }
 const PASS_COOKIE = '__Host-visitor-pass';
 const PASS_SECONDS: Record<Level, number> = { new: 7 * 86_400, checked: 86_400, member: 86_400, few: 3600 };
@@ -280,12 +283,13 @@ async function accountCipher(secret: string, iv: Uint8Array, boundTo: string, pu
 }
 
 /** The `name=value` of the pass cookie: `<level>.<id>.<expires>[.<encrypted account>].<signature>`. */
-export async function signPass(secret: string, { level, id, account, role }: Pass, now: number): Promise<string> {
+export async function signPass(secret: string, { level, id, account, role, noToken }: Pass, now: number): Promise<string> {
   let body = `${level}.${id}.${Math.floor(now / 1000) + PASS_SECONDS[level]}`;
   if (level === 'member') {
     if (!account) throw new Error('a member pass needs its account');
     const iv = crypto.getRandomValues(new Uint8Array(12));
-    const sealed = await crypto.subtle.encrypt(...(await accountCipher(secret, iv, body)), new TextEncoder().encode(role ? `${account} ${role}` : account));
+    const inside = [account, role, noToken && `no-token:${noToken}`].filter(Boolean).join(' ');
+    const sealed = await crypto.subtle.encrypt(...(await accountCipher(secret, iv, body)), new TextEncoder().encode(inside));
     body += `.${hex(iv)}${hex(sealed)}`;
   }
   return `${PASS_COOKIE}=${body}.${await hmac(secret, `visitor-pass:v1:${body}`)}`;
@@ -306,8 +310,10 @@ export async function readPass(secret: string, cookies: string | null, now: numb
   if (!sealed) return { level: level as Level, id };
   try {
     const cipher = await accountCipher(secret, unhex(sealed.slice(0, 24)), `${level}.${id}.${expires}`);
-    const [account, role] = new TextDecoder().decode(await crypto.subtle.decrypt(...cipher, unhex(sealed.slice(24)))).split(' ');
-    return { level: 'member', id, account, ...(role === 'staff' || role === 'admin' ? { role } : {}) };
+    const [account, ...marks] = new TextDecoder().decode(await crypto.subtle.decrypt(...cipher, unhex(sealed.slice(24)))).split(' ');
+    const role = (['staff', 'admin'] as const).find((name) => marks[0] === name);
+    const noToken = (['staff', 'not-kept'] as const).find((why) => marks.includes(`no-token:${why}`));
+    return { level: 'member', id, account, ...(role && { role }), ...(noToken && { noToken }) };
   } catch {
     return null;
   }
@@ -316,7 +322,8 @@ export async function readPass(secret: string, cookies: string | null, now: numb
 // --- The reader's own sign-in, for the API ------------------------------------
 //
 // What the sign-in service gave us, encrypted, in a cookie no script can read. Only
-// worker/reader-api.ts opens it, to read one document as this reader. It opens only
+// worker/reader-api.ts and /document-preview (worker.ts) open it, to read one document
+// or its file as this reader. It opens only
 // next to the pass of the same account, and signing out clears both.
 
 const TOKEN_COOKIE = '__Host-reader-token';
@@ -330,7 +337,7 @@ const fromBase64Url = (text: string) =>
   Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), (char) => char.charCodeAt(0));
 
 /** Null when it would not fit: the reader is then signed in, but reads what everyone reads. */
-async function tokenCookie(secret: string, memberId: string, token: string, seconds: number): Promise<string | null> {
+export async function tokenCookie(secret: string, memberId: string, token: string, seconds: number): Promise<string | null> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const cipher = await accountCipher(secret, iv, memberId, TOKEN_KEY);
   const sealed = new Uint8Array(await crypto.subtle.encrypt(...cipher, new TextEncoder().encode(token)));
@@ -680,11 +687,12 @@ export async function handleDocumentsLeft(request: Request, env: VisitorLimitsEn
   if (env.DOCUMENTS === 'open' && isOn(env) && siteKey(env)) {
     try {
       const pass = await readPass(env.TURNSTILE_SECRET_KEY!.trim(), request.headers.get('Cookie'), Date.now());
-      const member = pass?.level === 'member';
-      const limit = documentLimit(member ? env.VISITOR_DOCUMENTS_SIGNED_IN : env.VISITOR_DOCUMENTS);
-      const name = pass && `${member ? 'member' : 'browser'}:${pass.id}:documents`;
-      const counter = name && env.VISITOR_COUNTER!.get(env.VISITOR_COUNTER!.idFromName(name));
-      headers = documentHeaders(counter ? (await counter.open('', limit, false)).left : limit, limit, member);
+      // None without a sign-in for the API, as /document-preview asks: no file opens then.
+      if (pass && (await readerToken(request, env))) {
+        const limit = documentLimit(env.VISITOR_DOCUMENTS_SIGNED_IN);
+        const counter = env.VISITOR_COUNTER!.get(env.VISITOR_COUNTER!.idFromName(`member:${pass.id}:documents`));
+        headers = documentHeaders((await counter.open('', limit, false)).left, limit, true);
+      }
     } catch (err) {
       console.warn('[visitor-limits] could not read the documents left', String((err as Error)?.message ?? err));
     }
@@ -705,6 +713,21 @@ function forViewer(res: Response, env: VisitorLimitsEnv, type: PageType, why: st
 export function documentsClosed(): Response {
   const text = 'कागजातहरू अहिलेका लागि बन्द छन्।\nDocuments are closed for the moment.';
   return new Response(text, { status: 403, headers: { ...NO_STORE, 'Content-Type': 'text/plain; charset=utf-8' } });
+}
+
+/**
+ * Original files need an account. Closed where signing in would not help, so as not to
+ * ask in a circle: nobody can, or this is staff, whose sign-in we don't keep. A reader
+ * whose sign-in could not be kept is told so. One that ran out has no such mark.
+ */
+export async function signInFirst(request: Request, env: VisitorLimitsEnv): Promise<Response> {
+  if (!isOn(env) || !siteKey(env) || env.READER_SIGN_IN !== 'on') return documentsClosed();
+  const pass = await readPass(env.TURNSTILE_SECRET_KEY!.trim(), request.headers.get('Cookie'), Date.now());
+  if (pass?.noToken === 'staff') return documentsClosed();
+  const screen = pass?.noToken ? 'no-token' : 'sign-in';
+  const url = new URL(request.url);
+  const page = limitPage({ screen, siteKey: null, signIn: screen === 'sign-in', retryAfter: null, next: url.pathname + url.search });
+  return forViewer(page, env, 'document', screen);
 }
 
 /** Count this page view. Returns the page to send instead, or null to serve it. */
@@ -1017,7 +1040,6 @@ export async function handleSignInCallback(request: Request, env: VisitorLimitsE
     const admin = roles.includes('admin');
     const staff = hasAdminAccess(roles, admin);
     const role = env.VISITOR_KIND_LIMITS !== 'on' ? undefined : admin ? 'admin' : staff ? 'staff' : undefined;
-    const pass = await passCookie(secret, { level: 'member', id, account: sub, role });
     const staffClient = staff && rolesIn(claims, INTERNAL_PROJECT).length > 0;
     let target = next || '/';
     if (staffClient) target = staffSignIn(next, sub);
@@ -1026,6 +1048,8 @@ export async function handleSignInCallback(request: Request, env: VisitorLimitsE
     // Not for people the staff client lets in: they get a token of their own there.
     const keep = env.READER_SIGN_IN === 'on' && !staffClient && typeof bearer === 'string' && Number(lifetime) > 0;
     const own = keep ? await tokenCookie(secret, id, bearer as string, Math.floor(Number(lifetime))) : null;
+    const noToken = env.READER_SIGN_IN !== 'on' || own ? undefined : staffClient ? 'staff' : 'not-kept';
+    const pass = await passCookie(secret, { level: 'member', id, account: sub, role, noToken });
     // Without one, an earlier account's must not stay behind.
     const res = goTo(target, pass, own ?? `${TOKEN_COOKIE}=; Max-Age=0`, forget);
     // Not for staff: they get a session of their own, which only the admin pages can end.

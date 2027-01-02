@@ -41,9 +41,11 @@ export function DocumentNotice({
     pages: [`/human-check?next=${next}`, "checkButton"],
     documents: [`/sign-in?next=${next}`, "signIn"],
     address: [`/sign-in?next=${next}`, "signIn"],
+    "sign-in": [`/sign-in?next=${next}`, "signIn"],
+    "no-token": null,
     "signed-in": null,
   }[why];
-  const key = why === "pages" ? "check" : why === "signed-in" ? "stop" : why;
+  const key = why === "pages" ? "check" : why === "signed-in" ? "stop" : why === "sign-in" ? "account" : why === "no-token" ? "noToken" : why;
 
   return (
     <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto px-4 py-6">
@@ -62,9 +64,9 @@ export function DocumentNotice({
         {why === "documents" ? (
           <p className="mt-5 text-base leading-7 text-muted-foreground">{t("documentPreview.documentsTomorrow", { n })}</p>
         ) : null}
-        {why === "signed-in" ? (
+        {why === "signed-in" || why === "no-token" ? (
           <p className="mt-5 text-base leading-7 text-muted-foreground">
-            {t("documentPreview.stopMore")}{" "}
+            {why === "signed-in" ? t("documentPreview.stopMore") : null}{" "}
             <a href="mailto:inquiry@jawafdehi.org" className="text-primary underline underline-offset-4">
               inquiry@jawafdehi.org
             </a>
@@ -84,7 +86,7 @@ export function DocumentNotice({
               </span>
             </a>
           ) : null
-        ) : (
+        ) : why === "sign-in" || why === "no-token" ? null : (
           <p className="mt-5 border-t border-border pt-4 text-base leading-7 text-muted-foreground">{t("documentPreview.why")}</p>
         )}
       </div>

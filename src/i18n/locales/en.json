@@ -962,6 +962,8 @@
     }
   },
   "documentPreview": {
+    "account": "A Google account is enough.",
+    "accountTitle": "Sign in to open this document",
     "address": "This limit is shared by everyone on your internet connection.",
     "addressTitle": "Daily document limit reached. Sign in to open more.",
     "backToJawafdehi": "Back to Jawafdehi",
@@ -987,6 +989,8 @@
     "markdownDescription": "Previewing the extracted text version. Download is available below.",
     "markdownError": "We could not load this text preview. You can still open or download the file.",
     "nextPage": "Next page",
+    "noToken": "Our site could not keep your sign-in, so signing in again will not help. Please write to us:",
+    "noTokenTitle": "Your sign-in can't open this document",
     "openInNewTab": "Open in new tab",
     "page": "Page",
     "pdfDescription": "Previewing this PDF. Download is available below.",

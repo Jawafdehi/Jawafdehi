@@ -4,7 +4,8 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import worker from '../../worker';
+import { readerCookie } from '../support/reader-cookie';
+import { fetchSettled } from '../support/settled-worker';
 
 const FILE = 'https://s3.jawafdehi.org/1.pdf';
 const QUERY = '?material=laws%2F1';
@@ -16,21 +17,23 @@ const counter = vi.fn(() => {
   return { hit: within, open: within, giveBack: async () => {} };
 });
 
-function ask(documents: string | undefined, address = `/document-preview${QUERY}`, method = 'GET') {
+/** As a signed-in reader: nobody else gets a file. */
+async function ask(documents: string | undefined, address = `/document-preview${QUERY}`, method = 'GET') {
   const env = {
     DOCUMENTS: documents,
     EDGE_SSR_API_SECRET: 'edge',
     VISITOR_LIMITS: 'on',
     TURNSTILE_SITE_KEY: 'test-site-key',
     TURNSTILE_SECRET_KEY: 'test-secret',
-    VISITOR_LIMIT_NO_COOKIE: '5/10/30',
+    READER_SIGN_IN: 'on',
+    VISITOR_LIMIT_SIGNED_IN: '20/100/500',
     VISITOR_DOCUMENTS: '5',
-    VISITOR_DOCUMENTS_ADDRESS: '100',
+    VISITOR_DOCUMENTS_SIGNED_IN: '20',
     VISITOR_COUNTER: { idFromName: (name: string) => name, get: counter },
     ASSETS: { fetch: async () => new Response('not found', { status: 404 }) },
   };
-  const headers = { 'CF-Connecting-IP': '192.0.2.10' };
-  return worker.fetch(new Request(`https://jawafdehi.org${address}`, { method, headers }), env);
+  const headers = { 'CF-Connecting-IP': '192.0.2.10', Cookie: await readerCookie('test-secret') };
+  return fetchSettled(new Request(`https://jawafdehi.org${address}`, { method, headers }), env);
 }
 
 /** What the viewer reads as "Documents are closed for the moment". */
@@ -82,16 +85,16 @@ describe('the documents switch', () => {
   );
 
   it.each([
-    ['open', '5'],
-    ['closed', null],
-    [undefined, null],
-    ['', null],
-    ['OPEN', null],
+    ['open', ['4', '20', '1']],
+    ['closed', [null, null, null]],
+    [undefined, [null, null, null]],
+    ['', [null, null, null]],
+    ['OPEN', [null, null, null]],
   ])('says how many documents are left only when open (%j)', async (setting, left) => {
     for (const method of ['GET', 'HEAD']) {
       const res = await ask(setting, '/documents-left', method);
       expect(res.status).toBe(200);
-      expect(['Left', 'Limit', 'Signed-In'].map((name) => res.headers.get(`X-Documents-${name}`))).toEqual([left, left, null]);
+      expect(['Left', 'Limit', 'Signed-In'].map((name) => res.headers.get(`X-Documents-${name}`))).toEqual(left);
     }
   });
 

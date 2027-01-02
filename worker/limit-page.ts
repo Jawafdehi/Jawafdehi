@@ -14,8 +14,10 @@ export type Notice = 'check' | 'sign-in';
 export interface LimitPageOptions {
   /** check: do the check. documents: the visitor's documents of the day are used up,
    *  sign in. address: the same for everyone on this address. stop: wait.
+   *  sign-in: not a limit, original files need an account. no-token: signed in, but
+   *  the sign-in could not be kept for the API.
    *  no-access: not a limit, the account may not open /admin. */
-  screen: 'check' | 'documents' | 'address' | 'stop' | 'no-access';
+  screen: 'check' | 'documents' | 'address' | 'stop' | 'sign-in' | 'no-token' | 'no-access';
   /** Turnstile site key; needed for the check screen. */
   siteKey: string | null;
   /** Offer signing in. */
@@ -134,6 +136,8 @@ export function limitPage(options: LimitPageOptions): Response {
     ],
     address: ['आजको कागजात सीमा पुग्यो। थप हेर्न साइन इन गर्नुहोस्।', 'Daily document limit reached. Sign in to open more.'],
     stop: ['अहिलेको सीमा पुग्यो', "You've reached the limit for now"],
+    'sign-in': ['कागजात खोल्न साइन इन गर्नुहोस्', 'Sign in to open this document'],
+    'no-token': ['तपाईंको साइन इनबाट यो कागजात खोल्न मिल्दैन', "Your sign-in can't open this document"],
     'no-access': ['कर्मचारीका लागि मात्र', 'Staff access only'],
   }[screen];
 
@@ -191,6 +195,8 @@ ${signInButton}
       'अनुसन्धान वा समाचारका लागि धेरै अभिलेख चाहिए <a href="mailto:inquiry@jawafdehi.org">हामीलाई लेख्नुहोस्</a>।',
       'Need a lot of records for research or reporting? <a href="mailto:inquiry@jawafdehi.org">Write to us</a>.',
     )}</p>`,
+    'sign-in': () => `<p>${both('Google खाता भए पुग्छ।', 'A Google account is enough.')}</p>\n${signInButton}`,
+    'no-token': () => `<p>${both('हाम्रो साइटले तपाईंको साइन इन राख्न सकेन, त्यसैले फेरि साइन इन गरे पनि खुल्दैन। हामीलाई लेख्नुहोस्:', 'Our site could not keep your sign-in, so signing in again will not help. Please write to us:')} <a href="mailto:inquiry@jawafdehi.org">inquiry@jawafdehi.org</a></p>`,
     'no-access': () => `<a class="b" href="/sign-in?choose=1&amp;next=${encodeURIComponent(next)}">${both('अर्को खाता प्रयोग गर्नुहोस्', 'Use another account')}</a>
 <p><a href="/">${both('गृहपृष्ठमा जानुहोस्', 'Go to the home page')}</a></p>`,
   }[screen]();
@@ -220,13 +226,13 @@ ${signInButton}
 <p id="status" role="status"></p>
 ${notice ? `<p class="notice" role="alert">${notices[notice]}</p>` : ''}
 ${body}
-${screen === 'no-access' ? '' : `<p class="s why">${both('सूचनाको दुरुपयोग रोक्न यो सीमा राखिएको हो।', 'This limit is here to prevent the misuse of information.')}</p>`}
+${['no-access', 'sign-in', 'no-token'].includes(screen) ? '' : `<p class="s why">${both('सूचनाको दुरुपयोग रोक्न यो सीमा राखिएको हो।', 'This limit is here to prevent the misuse of information.')}</p>`}
 </main></div><script nonce="${nonce}">${SCRIPT.replace('WAIT_TEXT', () => waitText.toString())}</script></body></html>`;
 
   const turnstile = screen === 'check' ? ' https://challenges.cloudflare.com' : '';
   return new Response(html, {
     // Opened directly (/human-check), nothing has been refused. 403 as Cloudflare's own check answers.
-    status: retryAfter !== null ? 429 : screen === 'no-access' || (first && !notice) ? 403 : 200,
+    status: retryAfter !== null ? 429 : ['no-access', 'sign-in', 'no-token'].includes(screen) || (first && !notice) ? 403 : 200,
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
       ...(retryAfter === null ? {} : { 'Retry-After': String(retryAfter) }),
