@@ -97,6 +97,8 @@ import {
   limitVisitor,
   readPass,
   type VisitorLimitsEnv,
+  readerToken,
+  signInFirst,
 } from './worker/visitor-limits';
 import { handleReaderApi, READER_API_PREFIX } from './worker/reader-api';
 
@@ -414,17 +416,23 @@ const OPEN_FILE_TIMEOUT_MS = 4000;
  * for every opening anew: only a clear yes with an address on our own file hosts,
  * the ETag of the checked bytes, and the first page to attach, opens anything.
  */
-async function openFileOf(material: string, env: WorkerEnv): Promise<{ url: URL; etag: string; firstPage: Uint8Array } | null> {
+async function openFileOf(
+  material: string,
+  token: string,
+  env: WorkerEnv,
+): Promise<{ url: URL; etag: string; firstPage: Uint8Array } | 'sign-in' | null> {
   try {
     const secret = env.EDGE_SSR_API_SECRET?.trim();
     if (!secret) throw new Error('no secret configured');
     const res = await fetch(`${JDS_API_BASE}/internal/open-file/`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Jawafdehi-Edge-Secret': secret },
+      // The API decides for this reader, from the reader's own sign-in.
+      headers: { 'Content-Type': 'application/json', 'X-Jawafdehi-Edge-Secret': secret, Authorization: `Bearer ${token}` },
       body: JSON.stringify({ material }),
       signal: AbortSignal.timeout(OPEN_FILE_TIMEOUT_MS),
     });
     if (res.status === 404) return null;
+    if (res.status === 401) return 'sign-in';
     if (res.status !== 200) throw new Error(`API answered ${res.status}`);
     const { url, etag, first_page: page } = (await res.json()) as { url: string; etag?: unknown; first_page?: unknown };
     const file = new URL(url);
@@ -458,9 +466,10 @@ function withFirstPage(file: ReadableStream<Uint8Array>, page: Uint8Array, lengt
   return readable;
 }
 
-async function handleDocumentPreview(request: Request, env: WorkerEnv, material: string, ctx?: WorkerContext): Promise<Response> {
+async function handleDocumentPreview(request: Request, env: WorkerEnv, material: string, token: string, ctx?: WorkerContext): Promise<Response> {
   const url = new URL(request.url);
-  const file = await openFileOf(material, env);
+  const file = await openFileOf(material, token, env);
+  if (file === 'sign-in') return signInFirst(request, env);
   if (!file) return documentsClosed();
   const targetUrl = file.url;
 
@@ -1757,7 +1766,10 @@ const site = {
       // By record only. A file's address, as in old links, opens nothing.
       const material = url.searchParams.get('material');
       if (!material) return documentsClosed();
-      return (await limitVisitor(request, env, 'document')) ?? handleDocumentPreview(request, env, material, ctx);
+      // No file without an account: nothing is counted and nobody is asked.
+      const token = await readerToken(request, env);
+      if (!token) return signInFirst(request, env);
+      return (await limitVisitor(request, env, 'document')) ?? handleDocumentPreview(request, env, material, token, ctx);
     }
     if (endpoint === READER_PASS_PATH) {
       return handleReaderPass(request, env);

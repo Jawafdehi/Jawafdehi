@@ -8,6 +8,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import worker from '../../worker';
 import { readerApiPath } from '../../worker/reader-api';
 import { readPass, signPass } from '../../worker/visitor-limits';
+import en from '../../src/i18n/locales/en.json';
+import ne from '../../src/i18n/locales/ne.json';
+import { refusalOf } from '../../src/utils/document-preview-url';
 
 const SECRET = 'test-secret';
 const TOKEN = 'bearer-that-must-not-leak';
@@ -143,6 +146,66 @@ describe("reading a document with the reader's own sign-in", () => {
     const res = await signIn();
     expect(res.headers.getSetCookie().join('\n')).toContain('__Host-reader-token=; Max-Age=0');
     expect((await read(cookiesOf(res))).status).toBe(401);
+  });
+
+  describe('asked for a file without a sign-in for the API', () => {
+    const PUBLIC = 'urn:zitadel:iam:org:project:377760393168159088:roles';
+    const INTERNAL = 'urn:zitadel:iam:org:project:377590446026654060:roles';
+    const open = async (cookies: string[]) => {
+      const res = await read(cookies, '/document-preview?material=ag%2F1');
+      expect(apiCalls()).toEqual([]);
+      expect([res.status, res.headers.get('Location')]).toEqual([403, null]);
+      return [res.headers.get('X-Visitor-Limit'), (await res.text()).includes('href="/sign-in')];
+    };
+    const CLOSED = [null, false];
+    const SIGN_IN = ['sign-in', true];
+    beforeEach(() => void (env = { ...ENV, DOCUMENTS: 'open', VISITOR_LIMITS: 'on', TURNSTILE_SITE_KEY: 'k', EDGE_SSR_API_SECRET: 'edge' }));
+
+    it.each(['off', 'on'])('staff are told that documents are closed, not to sign in again (limits per kind %s)', async (kinds) => {
+      env = { ...env, VISITOR_KIND_LIMITS: kinds };
+      roles = { [PUBLIC]: { admin: {} }, [INTERNAL]: { staff: {} } };
+      const cookies = cookiesOf(await signIn());
+      expect(await open(cookies)).toEqual(CLOSED);
+      const pass = await readPass(SECRET, cookies[0], Date.now());
+      // Nor are they promised a number of files.
+      const left = await read(cookies, '/documents-left');
+      expect([left.status, left.headers.get('X-Documents-Left')]).toEqual([200, null]);
+      expect([pass?.account, pass?.role, pass?.noToken]).toEqual(['reader-1', kinds === 'on' ? 'admin' : undefined, 'staff']);
+    });
+
+    it('a reader whose sign-in does not fit in the cookie is told so, and the viewer says the same', async () => {
+      token = 'x'.repeat(4000);
+      const cookies = cookiesOf(await signIn());
+      expect(await open(cookies)).toEqual(['no-token', false]);
+      const res = await read(cookies, '/document-preview?material=ag%2F1');
+      expect(refusalOf(res)).toEqual({ why: 'no-token' });
+      const html = await res.text();
+      for (const { documentPreview } of [en, ne]) {
+        expect(html).toContain(documentPreview.noTokenTitle);
+        expect(html).toContain(documentPreview.noToken);
+      }
+      expect(html).toContain('mailto:inquiry@jawafdehi.org');
+    });
+
+    it('a reader whose sign-in ran out is asked to sign in, and so is one with a pass from before the mark', async () => {
+      const cookies = cookiesOf(await signIn());
+      expect(cookies.some((cookie) => cookie.startsWith('__Host-reader-token='))).toBe(true);
+      expect(await open(cookies.filter((cookie) => !cookie.startsWith('__Host-reader-token=')))).toEqual(SIGN_IN);
+      const before = await signPass(SECRET, { level: 'member', id: 'a'.repeat(32), account: 'reader-1' }, Date.now());
+      expect(await readPass(SECRET, before, Date.now())).toEqual({ level: 'member', id: 'a'.repeat(32), account: 'reader-1' });
+      expect(await open([before])).toEqual(SIGN_IN);
+    });
+
+    it('a forged or changed mark counts as no pass', async () => {
+      const marked = { level: 'member', id: 'a'.repeat(32), account: 'reader-1', noToken: 'staff' } as const;
+      const real = await signPass(SECRET, marked, Date.now());
+      expect(await open([real])).toEqual(CLOSED);
+      const changed = real.replace(/.(?=\.[0-9a-f]{64}$)/, (digit) => (digit === '0' ? '1' : '0'));
+      for (const cookie of [await signPass('another-secret', marked, Date.now()), changed]) {
+        expect(await readPass(SECRET, cookie, Date.now())).toBeNull();
+        expect(await open([cookie])).toEqual(SIGN_IN);
+      }
+    });
   });
 
   it.each([401, 403, 404, 429, 500])('passes on a %i without its body, uncached', async (status) => {

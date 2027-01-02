@@ -78,6 +78,8 @@ describe("a document over a limit", () => {
     ["documents", "documentPreview.documentsTitle", "/sign-in"],
     ["pages", "documentPreview.checkTitle", "/human-check"],
     ["address", "documentPreview.addressTitle", "/sign-in"],
+    ["sign-in", "documentPreview.accountTitle", "/sign-in"],
+    ["no-token", "documentPreview.noTokenTitle", "mailto:inquiry@jawafdehi.org"],
     ["signed-in", "documentPreview.stopHours", "mailto:inquiry@jawafdehi.org"],
   ])("shows the right screen for %s, in both viewers", async (which, text, href) => {
     answer(429, LIMIT(which));

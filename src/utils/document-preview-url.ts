@@ -120,6 +120,10 @@ export type Refusal =
   /** A build without files. */
   | { why: "missing" }
   | { why: "check" }
+  /** Original files need an account. */
+  | { why: "sign-in" }
+  /** Signed in, but the sign-in could not be kept: doing it again does not help. */
+  | { why: "no-token" }
   /** Too many pages: the site's own check, on its own page. */
   | { why: "pages" }
   /** The day's documents are used up; signing in opens more. */
@@ -138,6 +142,7 @@ export function refusalOf(response: Response): Refusal | null {
   if (response.status === 403 && !which) return { why: "closed" };
   const limit = Number(response.headers.get("X-Visitor-Limit-Documents"));
   const retryAfter = Number(response.headers.get("Retry-After"));
+  if (which === "sign-in" || which === "no-token") return { why: which };
   if (which === "address") return { why: "address" };
   if (which === "documents" && limit > 0) return { why: "documents", limit };
   if (which === "signed-in" && retryAfter > 0) return { why: "signed-in", retryAfter };

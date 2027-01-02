@@ -13,6 +13,8 @@ import en from '../../src/i18n/locales/en.json';
 import ne from '../../src/i18n/locales/ne.json';
 import { documentsLeftOf, refusalOf } from '../../src/utils/document-preview-url';
 import { bundle } from '../support/edge-bundle-stub';
+import { readerCookie } from '../support/reader-cookie';
+import { fetchSettled } from '../support/settled-worker';
 
 // Addresses are from the documentation ranges (RFC 5737, RFC 3849).
 const VISITOR = '192.0.2.10';
@@ -78,7 +80,7 @@ function visit(env: unknown, { url = PAGE, ip = VISITOR, cf = {}, headers = {}, 
   Object.defineProperty(request, 'cf', { value: cf });
   // A cached page: EdgePages answers without rendering anything.
   const ctx = { exports: { EdgePages: { fetch: async () => new Response('cached page', { status: 200 }) } } };
-  return worker.fetch(request, env as never, ctx);
+  return fetchSettled(request, env, ctx);
 }
 
 async function statuses(env: unknown, count: number, options = {}) {
@@ -376,27 +378,25 @@ function stubFiles(file: () => Response) {
 }
 
 describe('original files', () => {
+  const FILES = { ...KEYS, READER_SIGN_IN: 'on' };
+  const reader = async (id = 'c') => ({ Cookie: await readerCookie(SECRET, id, START) });
   const doc = (name: string) =>
     `https://jawafdehi.org/document-preview?material=${encodeURIComponent(`laws/${name}`)}`;
   beforeEach(() => void stubFiles(() => new Response('%PDF')));
 
-  it('opens 5 different files a day without sign-in; the same file again is free', async () => {
-    const { env, counters } = makeEnv(KEYS);
-    const headers = { Cookie: cookieOf(await visit(env, { url: doc('1.pdf') })) };
+  it('opens so many different files a day for an account; the same file again is free', async () => {
+    const { env, counters } = makeEnv({ ...FILES, VISITOR_DOCUMENTS_SIGNED_IN: '5' });
+    const headers = await reader();
     const open = async (name: string, method = 'GET') => (await visit(env, { url: doc(name), headers, method })).status;
     expect(await open('1.pdf', 'HEAD')).toBe(200);
-    for (const name of ['2.md', '3.pdf', '4.pdf', '5.pdf', '5.pdf']) expect(await open(name)).toBe(200);
+    for (const name of ['1.pdf', '2.md', '3.pdf', '4.pdf', '5.pdf', '5.pdf']) expect(await open(name)).toBe(200);
     const refused = await visit(env, { url: doc('6.pdf'), headers });
-    expect(refused.status).toBe(429);
-    expect(refused.headers.get('X-Visitor-Limit')).toBe('documents');
-    expect(refused.headers.get('X-Visitor-Limit-Documents')).toBe('5');
-    const html = await refused.text();
-    expect(html).toContain("You've opened today's 5 documents");
-    expect(html).toContain('आजका ५ कागजात');
-    expect(html).toContain('/sign-in?next=%2Fdocument-preview');
+    expect([refused.status, refused.headers.get('X-Visitor-Limit')]).toEqual([429, 'signed-in']);
     // Files used up do not close the pages, and the first file still opens.
     expect((await visit(env, { headers })).status).toBe(200);
     expect(await open('1.pdf')).toBe(200);
+    // Another account has its own.
+    expect((await visit(env, { url: doc('6.pdf'), headers: await reader('d') })).status).toBe(200);
     // The counter holds no file name.
     expect(JSON.stringify([...counters.objects.values()].map(({ store }) => [...store]))).not.toContain('pdf');
 
@@ -406,31 +406,15 @@ describe('original files', () => {
     expect(await open('6.pdf')).toBe(200);
   });
 
-  it('leads a visitor that drops the cookie to the check after 5 files, not to a stop', async () => {
-    const { env } = makeEnv({ ...KEYS, VISITOR_LIMIT_NO_COOKIE: '50/50/50' });
-    stubFiles(() => new Response('down', { status: 502 }));
-    await visit(env, { url: doc('broken.pdf') });
-    stubFiles(() => new Response('%PDF'));
-    for (const n of [1, 2, 3, 4, 5]) expect((await visit(env, { url: doc(`${n}.pdf`) })).status).toBe(200);
-    const refused = await visit(env, { url: doc('6.pdf') });
-    expect(refused.status).toBe(429);
-    expect(refused.headers.get('X-Visitor-Limit')).toBe('pages');
-    expect(await refused.text()).toContain('id="check"');
-    // A neighbour on the same address passes the check and has their own five.
-    accept();
-    const headers = { Cookie: cookieOf(await solve(env)) };
-    stubFiles(() => new Response('%PDF'));
-    expect((await visit(env, { url: doc('6.pdf'), headers })).status).toBe(200);
-  });
-
-  it('gives a renewed pass without the check no new files', async () => {
-    const { env } = makeEnv({ ...KEYS, VISITOR_LIMIT_WITHOUT_CHECK: '50/50/50' });
-    const seen: number[] = [];
-    for (const n of [1, 2, 3, 4, 5, 6]) {
-      const headers = { Cookie: cookieOf(await post(env, { next: '/', 'without-check': '1' })) };
-      seen.push((await visit(env, { url: doc(`${n}.pdf`), headers })).status);
+  it('counts nothing for a reader without an account, who gets no file', async () => {
+    const { env, counters } = makeEnv(FILES);
+    for (const level of [null, 'new', 'few', 'checked'] as const) {
+      const headers = level ? { Cookie: await signPass(SECRET, { level, id: 'a'.repeat(32) }, START) } : {};
+      const res = await visit(env, { url: doc('1.pdf'), headers });
+      expect([level, res.status, res.headers.get('X-Visitor-Limit')]).toEqual([level, 403, 'sign-in']);
+      expect(fetch, String(level)).not.toHaveBeenCalled();
     }
-    expect(seen).toEqual([200, 200, 200, 200, 200, 429]);
+    expect(counters.objects.size).toBe(0);
   });
 
   it('stays closed when the limits are switched off, while pages open', async () => {
@@ -447,43 +431,14 @@ describe('original files', () => {
     const closed = await visit(makeEnv().env, { url: doc('1.pdf') });
     // Without the header the viewer says that documents are closed.
     expect([closed.status, closed.headers.get('X-Visitor-Limit')]).toEqual([403, null]);
-    const broken = { ...KEYS, VISITOR_COUNTER: undefined };
-    expect((await visit(makeEnv(broken).env, { url: doc('1.pdf') })).status).toBe(503);
-    expect((await visit(makeEnv({ ...KEYS, VISITOR_DOCUMENTS_ADDRESS: 'x' }).env, { url: doc('1.pdf') })).status).toBe(503);
+    for (const broken of [{ VISITOR_COUNTER: undefined }, { VISITOR_DOCUMENTS_SIGNED_IN: 'x' }]) {
+      expect((await visit(makeEnv({ ...FILES, ...broken }).env, { url: doc('1.pdf'), headers: await reader() })).status).toBe(503);
+    }
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('asks for sign-in after the documents of a whole address, and leaves accounts alone', async () => {
-    const { env } = makeEnv({ ...KEYS, VISITOR_DOCUMENTS_ADDRESS: '2' });
-    const open = async (id: string, name: string, level: Pass['level'] = 'checked') =>
-      visit(env, { url: doc(name), headers: { Cookie: await signPass(SECRET, { level, id: id.repeat(32), account: 'person-1' }, START) } });
-    // A file that could not be sent is given back to the address too.
-    stubFiles(() => new Response('gone', { status: 404 }));
-    await open('a', '0.pdf');
-    stubFiles(() => new Response('%PDF'));
-    expect([(await open('a', '1.pdf')).status, (await open('b', '2.pdf')).status]).toEqual([200, 200]);
-    const refused = await open('d', '3.pdf');
-    expect([refused.status, refused.headers.get('X-Visitor-Limit')]).toEqual([429, 'address']);
-    const html = await refused.text();
-    expect(html).toContain('Daily document limit reached. Sign in to open more.');
-    expect(html).toContain('आजको कागजात सीमा पुग्यो। थप हेर्न साइन इन गर्नुहोस्।');
-    // The count is the connection's, and the line below does not repeat the title.
-    expect(html).toContain('This limit is shared by everyone on your internet connection.');
-    expect(html).toContain('यो सीमा तपाईंको इन्टरनेट जडान चलाउने सबैका लागि साझा हो।');
-    expect(html).not.toContain('Google');
-    expect(html).toContain('href="/sign-in?next=');
-    expect((await open('a', '1.pdf')).status).toBe(200);
-    expect((await open('e', '3.pdf', 'member')).status).toBe(200);
-
-    const off = makeEnv({ ...KEYS, VISITOR_DOCUMENTS_ADDRESS: '0' }).env;
-    for (const id of ['a', 'b', 'd']) {
-      const headers = { Cookie: await signPass(SECRET, { level: 'checked', id: id.repeat(32) }, START) };
-      expect((await visit(off, { url: doc(`${id}.pdf`), headers })).status).toBe(200);
-    }
-  });
-
   it('says how many are left, and reading that uses none up', async () => {
-    const { env } = makeEnv(KEYS);
+    const { env } = makeEnv(FILES);
     const numbers = ({ headers }: Response) =>
       ['Left', 'Limit', 'Signed-In'].map((name) => headers.get(`X-Documents-${name}`));
     const left = async (headers = {}) => {
@@ -491,27 +446,23 @@ describe('original files', () => {
       expect([res.status, res.headers.get('Cache-Control')]).toEqual([200, 'no-store']);
       return numbers(res);
     };
-    expect(await left()).toEqual(['5', '5', null]);
-    const first = await visit(env, { url: doc('1.pdf') });
-    expect(numbers(first)).toEqual(['4', '5', null]);
+    // Without an account no file opens, so nothing is promised.
+    expect(await left()).toEqual([null, null, null]);
+    const headers = await reader();
+    expect(await left(headers)).toEqual(['20', '20', '1']);
+    const first = await visit(env, { url: doc('1.pdf'), headers });
+    expect(numbers(first)).toEqual(['19', '20', '1']);
     expect(first.headers.get('Cache-Control')).toBe('private, no-store');
-    const headers = { Cookie: cookieOf(first) };
-    expect([await left(headers), await left(headers)]).toEqual([['4', '5', null], ['4', '5', null]]);
-    expect(numbers(await visit(env, { url: doc('1.pdf'), headers }))).toEqual(['4', '5', null]);
-    for (const n of [2, 3, 4]) await visit(env, { url: doc(`${n}.pdf`), headers });
-    expect(numbers(await visit(env, { url: doc('5.pdf'), headers }))).toEqual(['0', '5', null]);
-
-    const member = { Cookie: await memberCookie() };
-    expect(numbers(await visit(env, { url: doc('1.pdf'), headers: member }))).toEqual(['19', '20', '1']);
-    expect(await left(member)).toEqual(['19', '20', '1']);
+    expect([await left(headers), await left(headers)]).toEqual([['19', '20', '1'], ['19', '20', '1']]);
+    expect(numbers(await visit(env, { url: doc('1.pdf'), headers }))).toEqual(['19', '20', '1']);
     // Nothing is counted: no numbers.
     expect(numbers(await visit(makeEnv().env, { url: 'https://jawafdehi.org/documents-left' }))).toEqual([null, null, null]);
   });
 
   it('counts material pages as pages, not as documents', async () => {
-    const { env } = makeEnv({ ...KEYS, VISITOR_DOCUMENTS: '2', VISITOR_DOCUMENTS_SIGNED_IN: '1' });
+    const { env } = makeEnv({ ...FILES, VISITOR_DOCUMENTS_SIGNED_IN: '2' });
     const material = (n: number) => `https://jawafdehi.org/material/ciaa/report/${n}`;
-    const headers = { Cookie: await signPass(SECRET, { level: 'checked', id: 'a'.repeat(32) }, START) };
+    const headers = await reader();
     expect((await visit(env, { url: material(1), headers })).status).toBe(200);
     expect((await visit(env, { url: `${material(1)}?tab=text`, headers })).status).toBe(200);
     expect((await visit(env, { url: doc('1.pdf'), headers })).status).toBe(200);
@@ -533,21 +484,24 @@ describe('original files', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('tells the viewer about a check before the first file', async () => {
-    const { env } = makeEnv({ ...KEYS, VISITOR_CHECK_FIRST: 'document' });
+  it('asks for the account, not for the check, before the first file', async () => {
+    const { env } = makeEnv({ ...FILES, VISITOR_CHECK_FIRST: 'document' });
     const res = await visit(env, { url: doc('1.pdf') });
-    expect([res.status, res.headers.get('X-Visitor-Limit')]).toEqual([403, 'pages']);
+    expect([res.status, res.headers.get('X-Visitor-Limit')]).toEqual([403, 'sign-in']);
   });
 
   it('takes nothing for a file that could not be sent', async () => {
-    const { env } = makeEnv({ ...KEYS, VISITOR_DOCUMENTS: '1' });
-    const headers = { Cookie: await signPass(SECRET, { level: 'new', id: 'a'.repeat(32) }, START) };
+    const { env } = makeEnv({ ...FILES, VISITOR_DOCUMENTS_SIGNED_IN: '1' });
+    const headers = await reader();
     const get = async (url: string) => (await visit(env, { url, headers })).status;
     stubFiles(() => new Response('gone', { status: 404 }));
     expect(await get(doc('missing.pdf'))).toBe(404);
     // Nor for one the API refuses.
     vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 404 })));
     expect(await get(doc('refused.pdf'))).toBe(403);
+    // Nor when it does not accept the sign-in.
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 401 })));
+    expect(await get(doc('asked.pdf'))).toBe(403);
     expect(await get('https://jawafdehi.org/document-preview?url=https%3A%2F%2Fevil.example%2Fa.pdf')).toBe(403);
     stubFiles(() => new Response('%PDF'));
     expect([await get(doc('1.pdf')), await get(doc('2.pdf'))]).toEqual([200, 429]);
@@ -558,15 +512,15 @@ describe('original files', () => {
   });
 
   it('does not mark a file as opened when a page limit refuses it', async () => {
-    const { env } = makeEnv({ ...KEYS, VISITOR_LIMIT_NEW: '1/9/9' });
-    const headers = { Cookie: await signPass(SECRET, { level: 'new', id: 'a'.repeat(32) }, START) };
+    const { env } = makeEnv({ ...FILES, VISITOR_LIMIT_SIGNED_IN: '1/9/9' });
+    const headers = await reader();
     const get = async (name: string) => (await visit(env, { url: doc(name), headers })).status;
     expect([await get('1.pdf'), await get('2.pdf'), await get('2.pdf')]).toEqual([200, 429, 429]);
   });
 
   it('tells a signed-in reader when the next documents open', async () => {
-    const { env } = makeEnv({ ...KEYS, VISITOR_DOCUMENTS_SIGNED_IN: '1' });
-    const headers = { Cookie: await memberCookie() };
+    const { env } = makeEnv({ ...FILES, VISITOR_DOCUMENTS_SIGNED_IN: '1' });
+    const headers = await reader();
     for (const name of ['1.pdf', '1.pdf']) expect((await visit(env, { url: doc(name), headers })).status).toBe(200);
     const refused = await visit(env, { url: doc('2.pdf'), headers });
     expect(refused.headers.get('X-Visitor-Limit')).toBe('signed-in');
@@ -576,35 +530,27 @@ describe('original files', () => {
   });
 
   it('is understood by the document viewer', async () => {
-    const { env } = makeEnv({ ...KEYS, VISITOR_DOCUMENTS: '1', VISITOR_DOCUMENTS_SIGNED_IN: '1', VISITOR_DOCUMENTS_ADDRESS: '2' });
-    const open = async (id: string, name: string) =>
-      visit(env, { url: doc(name), headers: { Cookie: await signPass(SECRET, { level: 'checked', id: id.repeat(32) }, START) } });
-    expect(documentsLeftOf(await open('a', '1.pdf'))).toEqual({ left: 0, limit: 1, signedIn: false });
-    expect(refusalOf(await open('a', '2.pdf'))).toEqual({ why: 'documents', limit: 1 });
-    await open('b', '2.pdf');
-    const address = await open('d', '3.pdf');
-    expect(refusalOf(address)).toEqual({ why: 'address' });
+    const { env } = makeEnv({ ...FILES, VISITOR_DOCUMENTS_SIGNED_IN: '1' });
+    const signedOut = await visit(env, { url: doc('1.pdf') });
+    expect(refusalOf(signedOut)).toEqual({ why: 'sign-in' });
     // The viewer and the full page say the same.
-    const html = await address.text();
+    const html = await signedOut.text();
     for (const { documentPreview } of [en, ne]) {
-      expect(html).toContain(documentPreview.addressTitle);
-      expect(html).toContain(documentPreview.address);
+      expect(html).toContain(documentPreview.accountTitle);
+      expect(html).toContain(documentPreview.account);
     }
 
-    const member = { Cookie: await memberCookie() };
-    expect(documentsLeftOf(await visit(env, { url: doc('1.pdf'), headers: member }))).toEqual({ left: 0, limit: 1, signedIn: true });
-    expect(refusalOf(await visit(env, { url: doc('2.pdf'), headers: member }))).toEqual({ why: 'signed-in', retryAfter: 18.25 * 3600 });
-
-    const first = makeEnv({ ...KEYS, VISITOR_CHECK_FIRST: 'document' }).env;
-    expect(refusalOf(await visit(first, { url: doc('1.pdf') }))).toEqual({ why: 'pages' });
+    const headers = await reader();
+    expect(documentsLeftOf(await visit(env, { url: doc('1.pdf'), headers }))).toEqual({ left: 0, limit: 1, signedIn: true });
+    expect(refusalOf(await visit(env, { url: doc('2.pdf'), headers }))).toEqual({ why: 'signed-in', retryAfter: 18.25 * 3600 });
     expect(refusalOf(await visit(makeEnv().env, { url: doc('1.pdf') }))).toEqual({ why: 'closed' });
   });
 
   it('exempts nobody', async () => {
-    const { env } = makeEnv({ ...KEYS, VISITOR_DOCUMENTS: '1' });
+    const { env } = makeEnv({ ...FILES, VISITOR_DOCUMENTS_SIGNED_IN: '1' });
     const headers = {
       'User-Agent': 'facebookexternalhit/1.1',
-      Cookie: await signPass(SECRET, { level: 'new', id: 'a'.repeat(32) }, START),
+      ...(await reader()),
     };
     const get = (name: string) => visit(env, { url: doc(name), headers, cf: { asn: 32934 } });
     expect([(await get('1.pdf')).status, (await get('2.pdf')).status]).toEqual([200, 429]);
@@ -835,7 +781,7 @@ describe('the check before the first page', () => {
 
 describe('the check before the first document', () => {
   const setting = /^VISITOR_CHECK_FIRST = "(.+)"$/m.exec(readFileSync(join(__dirname, '../../wrangler.toml'), 'utf8'))![1];
-  const LIVE = { ...KEYS, VISITOR_CHECK_FIRST: setting };
+  const LIVE = { ...KEYS, READER_SIGN_IN: 'on', VISITOR_CHECK_FIRST: setting };
   const FILE = 'https://s3.jawafdehi.org/1.pdf';
   const DOCUMENT = 'https://jawafdehi.org/document-preview?material=laws%2F1';
   const VIEWER = `/document-viewer?${new URLSearchParams({ title: 'A', type: 'pdf', material: 'laws/1' })}`;
@@ -854,36 +800,35 @@ describe('the check before the first document', () => {
 
   it('is on in wrangler.toml', () => expect(setting.split(',')).toContain('document'));
 
-  it('sends no file before the check, whoever asks', async () => {
+  it('sends no file without an account, whoever asks', async () => {
     const { env } = makeEnv(LIVE);
     const preview = { headers: { 'User-Agent': 'facebookexternalhit/1.1' }, cf: { asn: 32934 } };
     for (const options of [{}, { headers: await pass('new') }, { headers: await pass('few') }, preview, { method: 'HEAD' }]) {
       const res = await visit(env, { url: DOCUMENT, ...options });
-      expect([res.status, res.headers.get('X-Visitor-Limit')]).toEqual([403, 'pages']);
+      expect([res.status, res.headers.get('X-Visitor-Limit')]).toEqual([403, 'sign-in']);
     }
     expect(storage).not.toHaveBeenCalled();
   });
 
-  it('asks once: a pass from a record page opens a document too', async () => {
+  it('does not take the check for an account, and asks an account for no check', async () => {
     const { env } = makeEnv(LIVE);
     expect((await visit(env, { url: COURT_CASE })).status).toBe(403);
     const headers = { Cookie: cookieOf(await solve(env, '/courtcase/special/080-cr-0001')) };
     expect((await visit(env, { url: COURT_CASE, headers })).status).toBe(200);
-    const res = await visit(env, { url: DOCUMENT, headers });
+    expect((await visit(env, { url: DOCUMENT, headers })).status).toBe(403);
+    const res = await visit(env, { url: DOCUMENT, headers: { Cookie: await readerCookie(SECRET, 'c', START) } });
     expect([res.status, await res.text()]).toEqual([200, '%PDF+page']);
-    expect((await visit(env, { url: DOCUMENT, headers: { Cookie: await memberCookie() } })).status).toBe(200);
   });
 
   it('stays closed without a key or with a broken counter, pass or not', async () => {
     const broken = { idFromName: (name: string) => name, get: () => { throw new Error('down'); } };
     for (const lost of [{ TURNSTILE_SITE_KEY: '' }, { TURNSTILE_SECRET_KEY: '' }, { VISITOR_COUNTER: undefined }, { VISITOR_COUNTER: broken }]) {
       const { env } = makeEnv({ ...LIVE, ...lost });
-      for (const headers of [{}, await pass('checked'), { Cookie: await memberCookie() }]) {
+      for (const headers of [{}, await pass('checked'), { Cookie: await readerCookie(SECRET, 'c', START) }]) {
         expect([403, 503]).toContain((await visit(env, { url: DOCUMENT, headers })).status);
       }
     }
-    // The report of the test before may still arrive here; it opens nothing.
-    expect(storage.mock.calls.filter(([url]) => !url.endsWith('/internal/document-opened/'))).toEqual([]);
+    expect(storage).not.toHaveBeenCalled();
   });
 
   it('says the right thing to a reader from the viewer, and leads back there', async () => {
