@@ -412,9 +412,9 @@ const OPEN_FILE_TIMEOUT_MS = 4000;
 /**
  * The file this record may show to readers right now, or null. The API decides,
  * for every opening anew: only a clear yes with an address on our own file hosts,
- * and the ETag of the checked bytes, opens anything.
+ * the ETag of the checked bytes, and the first page to attach, opens anything.
  */
-async function openFileOf(material: string, env: WorkerEnv): Promise<{ url: URL; etag: string } | null> {
+async function openFileOf(material: string, env: WorkerEnv): Promise<{ url: URL; etag: string; firstPage: Uint8Array } | null> {
   try {
     const secret = env.EDGE_SSR_API_SECRET?.trim();
     if (!secret) throw new Error('no secret configured');
@@ -426,15 +426,36 @@ async function openFileOf(material: string, env: WorkerEnv): Promise<{ url: URL;
     });
     if (res.status === 404) return null;
     if (res.status !== 200) throw new Error(`API answered ${res.status}`);
-    const { url, etag } = (await res.json()) as { url: string; etag?: unknown };
+    const { url, etag, first_page: page } = (await res.json()) as { url: string; etag?: unknown; first_page?: unknown };
     const file = new URL(url);
     if (file.protocol !== 'https:' || !DOCUMENT_PREVIEW_ALLOWED_HOSTS.has(file.hostname)) throw new Error('not one of our file hosts');
     if (typeof etag !== 'string' || !etag) throw new Error('no ETag');
-    return { url: file, etag };
+    if (typeof page !== 'string' || !page) throw new Error('no first page');
+    return { url: file, etag, firstPage: Uint8Array.from(atob(page), (c) => c.charCodeAt(0)) };
   } catch (err) {
     console.error('[open-file] refused:', String((err as Error)?.message ?? err));
     return null;
   }
+}
+
+/** Cloudflare's own: the only stream it sends a Content-Length with. Not in Node, where the tests run. */
+declare const FixedLengthStream: (new (length: number) => TransformStream<Uint8Array, Uint8Array>) | undefined;
+
+/**
+ * The stored file, then its first page (the API's materials/first_page.py): a PDF
+ * takes changes attached to its end. Streamed, so a large file is never held in
+ * memory. A file that breaks off gets no page: the reader's download fails.
+ */
+function withFirstPage(file: ReadableStream<Uint8Array>, page: Uint8Array, length: number | null): ReadableStream<Uint8Array> {
+  const { readable, writable } =
+    length !== null && typeof FixedLengthStream !== 'undefined' ? new FixedLengthStream(length) : new TransformStream<Uint8Array, Uint8Array>();
+  void (async () => {
+    await file.pipeTo(writable, { preventClose: true });
+    const writer = writable.getWriter();
+    await writer.write(page);
+    await writer.close();
+  })().catch((err) => console.warn('[open-file] not sent to the end:', String((err as Error)?.message ?? err)));
+  return readable;
 }
 
 async function handleDocumentPreview(request: Request, env: WorkerEnv, material: string, ctx?: WorkerContext): Promise<Response> {
@@ -482,7 +503,10 @@ async function handleDocumentPreview(request: Request, env: WorkerEnv, material:
   if (!upstream.ok) return new Response(null, { status: upstream.status, headers });
 
   const contentLength = upstream.headers.get('Content-Length');
-  if (contentLength) headers.set('Content-Length', contentLength);
+  const length = contentLength ? Number(contentLength) + file.firstPage.length : null;
+  if (length !== null) headers.set('Content-Length', String(length));
+  // Always the whole file: parts of it would carry different times.
+  headers.set('Accept-Ranges', 'none');
 
   const download = !inlineType || url.searchParams.get('download') === '1';
   if (download) headers.set('Content-Disposition', attachmentHeader(filename));
@@ -497,11 +521,11 @@ async function handleDocumentPreview(request: Request, env: WorkerEnv, material:
     ctx?.waitUntil?.(report);
   }
 
-  return new Response(upstream.body, {
-    status: upstream.status,
-    statusText: upstream.statusText,
-    headers,
-  });
+  if (request.method === 'HEAD' || !upstream.body) {
+    await upstream.body?.cancel();
+    return new Response(null, { headers });
+  }
+  return new Response(withFirstPage(upstream.body, file.firstPage, length), { headers });
 }
 
 // --------------------------------------------------------------------------

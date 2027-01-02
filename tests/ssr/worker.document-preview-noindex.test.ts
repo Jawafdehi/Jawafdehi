@@ -22,7 +22,7 @@ function withTag(res: Response) {
 /** The API names the record's file; every other request goes to `rest`. */
 function stubFetch(rest: (url: string, init: RequestInit) => Promise<Response>, file = ORIGINAL) {
   vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) =>
-    url.endsWith('/internal/open-file/') ? Response.json({ url: file, etag: 'tag-1' }) : withTag(await rest(url, init))));
+    url.endsWith('/internal/open-file/') ? Response.json({ url: file, etag: 'tag-1', first_page: btoa('+page') }) : withTag(await rest(url, init))));
 }
 
 /** Files are served only to a visitor who is counted (worker/visitor-limits.ts). */
@@ -111,7 +111,7 @@ describe('/document-preview', () => {
 
   it('asks the API by record, and sends the file it names', async () => {
     const res = await worker.fetch(new Request('https://jawafdehi.org/document-preview?material=laws%2F1', { headers: VISITOR }), makeEnv());
-    expect(await res.text()).toBe('%PDF-1.7');
+    expect(await res.text()).toBe('%PDF-1.7+page');
     const [[asked, init], [file]] = vi.mocked(fetch).mock.calls;
     expect([asked, init!.method, init!.body]).toEqual(['https://api.jawafdehi.org/api/internal/open-file/', 'POST', '{"material":"laws/1"}']);
     expect(init!.headers).toEqual({ 'Content-Type': 'application/json', 'X-Jawafdehi-Edge-Secret': 'edge' });
@@ -134,7 +134,8 @@ describe('/document-preview', () => {
     expect(vi.mocked(fetch).mock.calls[1][0]).toBe(ORIGINAL);
   });
 
-  const yes = (url: unknown, status = 200, etag: unknown = 'tag-1') => async () => Response.json({ url, etag }, { status });
+  const yes = (url: unknown, status = 200, etag: unknown = 'tag-1', first_page: unknown = btoa('+page')) => async () =>
+    Response.json({ url, etag, first_page }, { status });
   it.each<[string, () => Promise<Response>, string?]>([
     ['a no', async () => new Response(null, { status: 404 })],
     ['an error', yes(ORIGINAL, 500)],
@@ -145,6 +146,9 @@ describe('/document-preview', () => {
     ['no address', yes(undefined)],
     ['no ETag', yes(ORIGINAL, 200, null)],
     ['an empty ETag', yes(ORIGINAL, 200, '')],
+    ['no first page', yes(ORIGINAL, 200, 'tag-1', null)],
+    ['an empty first page', yes(ORIGINAL, 200, 'tag-1', '')],
+    ['a first page that is not base64', yes(ORIGINAL, 200, 'tag-1', '%%%')],
     ['another host', yes('https://evil.example/1.pdf')],
     ['the private host', yes('https://private-originals.jawafdehi.org/case_uploads/1.pdf')],
     ['no https', yes('http://s3.jawafdehi.org/1.pdf')],
@@ -164,6 +168,36 @@ describe('/document-preview', () => {
     expect(stub.mock.calls.every(([url]) => url.endsWith('/internal/open-file/'))).toBe(true);
     expect(waitUntil).not.toHaveBeenCalled();
     expect(log.mock.calls.join(' ')).not.toMatch(/laws|1235|edge/);
+    log.mockRestore();
+  });
+});
+
+describe('the first page attached to a file', () => {
+  const ask = (init: RequestInit = {}) =>
+    worker.fetch(new Request('https://jawafdehi.org/document-preview?material=laws%2F1', { ...init, headers: { ...VISITOR, ...init.headers } }), makeEnv());
+  const file = (body: BodyInit) => stubFetch(async () => new Response(body, { headers: { 'Content-Length': '4' } }));
+
+  it.each([{}, { headers: { Range: 'bytes=0-1' } }])('comes after the whole file, and is in the length (%o)', async (init) => {
+    file('%PDF');
+    const res = await ask(init);
+    expect([res.status, res.headers.get('Content-Length'), res.headers.get('Accept-Ranges')]).toEqual([200, '9', 'none']);
+    expect(await res.text()).toBe('%PDF+page');
+    expect(new Headers(vi.mocked(fetch).mock.calls[1][1]!.headers).has('Range')).toBe(false);
+  });
+
+  it('is in the length for HEAD, and no file is read', async () => {
+    const cancel = vi.fn();
+    file(new ReadableStream({ cancel }));
+    const res = await ask({ method: 'HEAD' });
+    expect([res.headers.get('Content-Length'), await res.text()]).toEqual(['9', '']);
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('is not sent after a file that breaks off', async () => {
+    const log = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    let chunks = 0;
+    file(new ReadableStream({ pull: (c) => (chunks++ ? c.error(new Error('cut')) : c.enqueue(new TextEncoder().encode('%P'))) }));
+    await expect((await ask()).text()).rejects.toThrow('cut');
     log.mockRestore();
   });
 });
@@ -288,7 +322,7 @@ describe('the record of an opened document', () => {
       { ...makeEnv(), EDGE_SSR_API_SECRET: 's3cret' },
       { waitUntil },
     );
-    expect(await res.text()).toBe('%PDF');
+    expect(await res.text()).toBe('%PDF+page');
     expect(waitUntil).toHaveBeenCalledTimes(1);
     expect(JSON.parse(body).url).toBe(ORIGINAL);
   });
@@ -300,7 +334,7 @@ describe('the record of an opened document', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { res } = await openFile(how as Parameters<typeof openFile>[0]);
     expect(res.status).toBe(200);
-    expect(await res.text()).toBe('%PDF');
+    expect(await res.text()).toBe('%PDF+page');
     expect(log).toHaveBeenCalledTimes(1);
     expect(log.mock.calls.join(' ')).not.toMatch(/203\.0|1235\.pdf|s3cret/);
     log.mockRestore();
